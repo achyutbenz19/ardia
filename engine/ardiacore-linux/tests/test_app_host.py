@@ -345,13 +345,15 @@ Log("stop_fn_(now)", 'x', 1'000);
         self.assertLess(early_return, guard_close)
         self.assertLess(guard_close, first_work)
 
-    def test_a_page_placed_in_the_app_window_is_shown_to_chromium_without_taking_focus(self):
-        x11_host = (LINUX / 'ac_linux_x11_host.cc').read_text()
-        place = x11_host[x11_host.index('bool ShowX11PageInParent('):x11_host.index('void HideX11PageWindow(')]
-        self.assertIn('if (!window->IsVisible()) {\n      window->ShowInactive();', place)
-        self.assertNotIn('->Show()', place)
-        self.assertLess(place.index('MapWindow({page})'), place.index('ShowInactive()'))
-        self.assertLess(place.index('SetBoundsInPixels('), place.index('ShowInactive()'))
+    def test_a_shown_page_is_shown_to_chromium_without_taking_focus_whoever_placed_it(self):
+        host = (LINUX / 'ac_linux_app_host.cc').read_text()
+        show = host[host.index('base::DictValue ShowTab('):host.index('base::DictValue CloseTab(')]
+        self.assertIn('window && !window->IsVisible()) {\n      window->ShowInactive();', show)
+        self.assertNotIn('->Show()', show)
+        placement = show.index('if (has_frame && !hosted.app_owned_placement) {')
+        placement_end = show.index('hosted.parent = parent;', placement)
+        self.assertLess(placement_end, show.index('ShowInactive()'))
+        self.assertLess(show.index('ShowInactive()'), show.index('NoteTabShownByHost(contents, true);'))
 
     def test_app_host_wires_v2_api_never_dlcloses_and_hooks_lifecycle(self):
         host = (LINUX / 'ac_linux_app_host.cc').read_text()

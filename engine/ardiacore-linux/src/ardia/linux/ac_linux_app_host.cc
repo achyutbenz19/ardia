@@ -1922,6 +1922,10 @@ class LinuxAppHost : public BrowserCollectionObserver,
     if (placed_rect) {
       hosted.place = *placed_rect;
     }
+    if (ui::BaseWindow* window = browser->GetWindow();
+        window && !window->IsVisible()) {
+      window->ShowInactive();
+    }
     hosted.shown = key;
     performance_manager::PageLiveStateDecorator::SetIsActiveTab(contents, true);
     NoteTabInShownSlot(contents);

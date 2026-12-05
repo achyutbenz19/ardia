@@ -33,10 +33,12 @@ Options:
   --timeout-seconds N    control socket startup deadline in seconds (default 90)
   --require-ubo          require Resources/Extensions/ublock/manifest.json in the runtime
   --layout-only          verify package extraction and layout only without launching Chromium
-  --no-xvfb              run directly on the current DISPLAY instead of wrapping in xvfb-run
+  --no-xvfb              run directly on the current DISPLAY instead of wrapping in xvfb-run; the paint check reads
+                         its root window, so it needs a rootful X server (Xorg), not rootless XWayland
   --no-sandbox           pass --no-sandbox to Ardia
   --allow-unpainted      report a page that loaded but never reached the screen as WARN instead of FAIL, for an
-                         engine that isn't this commit's own (Linux CI's nearest engine)
+                         engine that isn't this commit's own (Linux CI's nearest engine); a screen that can't be
+                         read still fails
   --compositor           run on a compositing display (composited-start): reuse the compositing manager that owns
                          _NET_WM_CM_S<default screen> or start xcompmgr and wait for it, so Chromium sees a
                          compositing desktop as on GNOME, KDE and XWayland and hosted pages take the frame-hint path;
@@ -707,9 +709,10 @@ export async function waitForPaint(display, sample, deadline) {
 }
 
 export function paintVerdict(paint, allowUnpainted) {
-  const seen = paint.error
-    ? paint.error.message
-    : `${paint.sample.matched} px of rgb(${SMOKE_RGB.join(",")}) on the ${paint.sample.width}x${paint.sample.height} screen`;
+  if (paint.error) {
+    throw new Error(`could not read the X screen to check the page painted: ${paint.error.message} (screen_color.py reads the root window of a rootful X server such as Xvfb or Xorg, not rootless XWayland)`);
+  }
+  const seen = `${paint.sample.matched} px of rgb(${SMOKE_RGB.join(",")}) on the ${paint.sample.width}x${paint.sample.height} screen`;
   if (paint.painted) return `PASS  page painted -> ${seen}`;
   const missing = `the loaded page never reached the screen: ${seen}, need ${PAINT_MIN_PIXELS}`;
   if (allowUnpainted) return `WARN  ${missing} (allowed by --allow-unpainted)`;
