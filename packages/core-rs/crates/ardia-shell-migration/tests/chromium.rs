@@ -598,6 +598,12 @@ fn copy_tree(src: &Path, dst: &Path) {
             copy_tree(&from, &to);
         } else {
             fs::copy(&from, &to).unwrap();
+            if let Ok(mtime) = fs::metadata(&from).and_then(|meta| meta.modified()) {
+                let _ = fs::OpenOptions::new()
+                    .write(true)
+                    .open(&to)
+                    .and_then(|file| file.set_modified(mtime));
+            }
         }
     }
 }
@@ -626,36 +632,44 @@ fn every_stop_and_relaunch_between_tries_loses_nothing_and_never_rewrites_a_back
     );
 }
 
+struct RelaunchContext<'a> {
+    layout: &'a Layout,
+    sealer: &'a FakeDpapi,
+    seeded: &'a Seeded,
+    rnw_before: &'a Snapshot,
+}
+
 fn finish_relaunch(
-    layout: &Layout,
-    sealer: &FakeDpapi,
-    seeded: &Seeded,
-    rnw_before: &Snapshot,
+    ctx: &RelaunchContext<'_>,
     mut kept: Snapshot,
     mut fresh: u32,
     second: Option<Stop>,
     label: &str,
 ) {
     for stopped in second.into_iter() {
-        let outcome = migrate_chromium(layout, sealer, &faults(Some(stopped))).outcome;
-        assert_write_once(&kept, &kept_snapshot(layout), label);
+        let outcome = migrate_chromium(ctx.layout, ctx.sealer, &faults(Some(stopped))).outcome;
+        assert_write_once(&kept, &kept_snapshot(ctx.layout), label);
         if outcome == Outcome::Migrated {
             break;
         }
-        launch_chromium(layout, &mut fresh);
-        kept = kept_snapshot(layout);
+        launch_chromium(ctx.layout, &mut fresh);
+        kept = kept_snapshot(ctx.layout);
     }
 
-    if read_chromium_marker(&layout.webui_data).is_none() {
-        let last = run(layout, sealer);
+    if read_chromium_marker(&ctx.layout.webui_data).is_none() {
+        let last = run(ctx.layout, ctx.sealer);
         assert_eq!(last.outcome, Outcome::Migrated, "{label}: {}", last.to_json());
-        assert_write_once(&kept, &kept_snapshot(layout), label);
+        assert_write_once(&kept, &kept_snapshot(ctx.layout), label);
     }
-    launch_chromium(layout, &mut fresh);
-    assert_nothing_lost(layout, seeded, label);
-    assert_eq!(snapshot(&layout.rnw_data), *rnw_before, "{label}: RNW untouched");
+    launch_chromium(ctx.layout, &mut fresh);
+    assert_nothing_lost(ctx.layout, ctx.seeded, label);
+    assert_eq!(
+        snapshot(&ctx.layout.rnw_data),
+        *ctx.rnw_before,
+        "{label}: RNW untouched"
+    );
     assert!(
-        !layout.webui_data.join(names::CHROMIUM_STAGING_FOLDER).exists(),
+        !ctx.layout.webui_data.join(names::CHROMIUM_STAGING_FOLDER).exists(),
         "{label}"
     );
 }
@@ -687,7 +701,13 @@ fn stop_and_relaunches(stop: Stop) -> usize {
     if matches!(stop, Stop::FailThenCrashRollingBack(..)) {
         let kept = kept_snapshot(&base_layout);
         let label = format!("{stop:?} then None");
-        finish_relaunch(&base_layout, &sealer, &seeded, &rnw_before, kept, fresh, None, &label);
+        let ctx = RelaunchContext {
+            layout: &base_layout,
+            sealer: &sealer,
+            seeded: &seeded,
+            rnw_before: &rnw_before,
+        };
+        finish_relaunch(&ctx, kept, fresh, None, &label);
         return 1;
     }
 
@@ -709,17 +729,15 @@ fn stop_and_relaunches(stop: Stop) -> usize {
         let branch = Scratch::new("chromium-interleave-branch");
         copy_tree(&base_scratch.0, &branch.0);
         let branch_layout = layout(&branch.0);
+        let branch_rnw_before = snapshot(&branch_layout.rnw_data);
         let kept = kept_snapshot(&branch_layout);
-        finish_relaunch(
-            &branch_layout,
-            &sealer,
-            &seeded,
-            &rnw_before,
-            kept,
-            fresh,
-            second,
-            &label,
-        );
+        let ctx = RelaunchContext {
+            layout: &branch_layout,
+            sealer: &sealer,
+            seeded: &seeded,
+            rnw_before: &branch_rnw_before,
+        };
+        finish_relaunch(&ctx, kept, fresh, second, &label);
     }
     seconds.len()
 }

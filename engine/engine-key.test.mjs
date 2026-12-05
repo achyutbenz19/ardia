@@ -49,6 +49,7 @@ const real = [
 
 const BATCH_RUNNER = `
 import importlib.util, json, sys
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("ek", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -260,7 +261,7 @@ function spawnAsync(cmd, args, { cwd, env, input } = {}) {
 
 function runBatch(scriptPath, items, cwd) {
   return new Promise((resolve, reject) => {
-    const child = execFile('python3', ['-I', '-c', BATCH_RUNNER, scriptPath], { cwd, env: gitEnv, maxBuffer: 1 << 26 }, (err, stdout, stderr) => {
+    const child = execFile('python3', ['-I', '-B', '-c', BATCH_RUNNER, scriptPath], { cwd, env: gitEnv, maxBuffer: 1 << 26 }, (err, stdout, stderr) => {
       if (err) reject(new Error(stderr || err.message))
       else resolve(JSON.parse(stdout))
     })
