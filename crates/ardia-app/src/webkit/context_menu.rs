@@ -920,7 +920,7 @@ impl crate::coordinator::AppCoordinator {
 #[cfg(target_os = "macos")]
 pub(crate) mod mac {
     use std::cell::RefCell;
-    use std::ffi::{CStr, c_void};
+    use std::ffi::CStr;
     use std::rc::Rc;
 
     use block2::RcBlock;
