@@ -178,7 +178,7 @@ test("a page that loads but never reaches the screen fails the smoke", async (t)
   const dir = makeTempDir(t);
   const out = join(dir, "out");
   await assert.rejects(
-    runSmoke({ ...crashOptions(smokeApp(dir), out, join(dir, "no-gdb")), sampleScreen: blankScreen }),
+    runSmoke({ ...crashOptions(smokeApp(dir), out, join(dir, "no-gdb")), sampleScreen: blankScreen, paintSeconds: 1 }),
     /the loaded page never reached the screen: 0 px of rgb\(31,161,91\) on the 1280x1024 screen, need 40000/,
   );
   const report = JSON.parse(readFileSync(join(out, "results.json"), "utf8"));
@@ -188,7 +188,7 @@ test("a page that loads but never reaches the screen fails the smoke", async (t)
 test("--allow-unpainted reports an unpainted page as a warning and the smoke still passes", async (t) => {
   const dir = makeTempDir(t);
   const out = join(dir, "out");
-  const res = await runSmoke({ ...crashOptions(smokeApp(dir), out, join(dir, "no-gdb")), sampleScreen: blankScreen, allowUnpainted: true });
+  const res = await runSmoke({ ...crashOptions(smokeApp(dir), out, join(dir, "no-gdb")), sampleScreen: blankScreen, paintSeconds: 1, allowUnpainted: true });
   assert.equal(res.ok, true);
   assert.ok(res.results.some((line) => /^WARN  the loaded page never reached the screen: .*\(allowed by --allow-unpainted\)$/.test(line)));
   assert.ok(res.results.includes("PASS  quit -> exited cleanly with code 0"));
@@ -217,6 +217,8 @@ test("the X display is read from the processes xvfb-run started, not the one the
   assert.deepEqual(xDisplayOf([xvfbRun, chrome], { DISPLAY: ":0" }), { DISPLAY: ":99", XAUTHORITY: "/tmp/xvfb-run.abc/Xauthority" });
   assert.deepEqual(xDisplayOf(["DISPLAY=:99\0"], {}), { DISPLAY: ":99", XAUTHORITY: "" });
   assert.equal(xDisplayOf([xvfbRun], { DISPLAY: ":0" }), null);
+  const staleInherited = { DISPLAY: ":99" };
+  assert.deepEqual(xDisplayOf(["DISPLAY=:99\0ARDIA_SMOKE_RUN_ID=x\0", chrome], staleInherited), { DISPLAY: ":99", XAUTHORITY: "/tmp/xvfb-run.abc/Xauthority" });
   assert.throws(() => sampleScreenWithX11(null), /no X display found for Ardia/);
 });
 

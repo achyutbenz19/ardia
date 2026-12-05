@@ -666,8 +666,9 @@ export function xDisplayOf(environs, inherited = {}) {
       if (at > 0) vars.set(entry.slice(0, at), entry.slice(at + 1));
     }
     const display = vars.get("DISPLAY");
-    if (!display || display === inherited.DISPLAY) continue;
-    return { DISPLAY: display, XAUTHORITY: vars.get("XAUTHORITY") ?? "" };
+    const xauthority = vars.get("XAUTHORITY") ?? "";
+    if (!display || (display === inherited.DISPLAY && xauthority === (inherited.XAUTHORITY ?? ""))) continue;
+    return { DISPLAY: display, XAUTHORITY: xauthority };
   }
   return null;
 }
@@ -864,7 +865,8 @@ export async function runSmoke(options) {
     const display = options.xvfb
       ? xDisplayOf(markedEnvirons(env[RUN_MARKER]), process.env)
       : { DISPLAY: process.env.DISPLAY ?? "", XAUTHORITY: process.env.XAUTHORITY ?? "" };
-    const paint = await waitForPaint(display, options.sampleScreen ?? sampleScreenWithX11, Date.now() + 15_000);
+    const paint = await waitForPaint(display, options.sampleScreen ?? sampleScreenWithX11, Date.now() + (options.paintSeconds ?? 30) * 1000);
+    if (exitInfo) throw new Error(`Ardia exited early (code=${exitInfo.code}, signal=${exitInfo.signal}) while the smoke checked its page painted`);
     results.push(paintVerdict(paint, options.allowUnpainted));
 
     quitSent = true;
