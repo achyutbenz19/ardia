@@ -456,480 +456,6 @@
    ]
   },
   {
-   "id": "evaluate-result:components/extensions/ActionPopup.tsx",
-   "source": "main-world",
-   "guard": "The extension's own popup page; size clamped to MIN/MAX",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/components/extensions/ActionPopup.tsx"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/commands/commands.ts",
-   "source": "main-world",
-   "guard": "Use Selection for Find: only a string, capped at 500 characters (B5)",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/commands/commands.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/engines/actions.ts",
-   "source": "main-world",
-   "guard": "Unsaved-work check: a boolean that picks a warning",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/engines/actions.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/engines/engineSwap.ts",
-   "source": "main-world",
-   "guard": "Scroll position: finite numbers used to restore scroll",
-   "count": 2,
-   "checks": [
-    "apps/browser/src/state/engines/engineSwap.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/engines/openedPages.ts",
-   "source": "main-world",
-   "guard": "Opener check: the script calls nothing the page can replace (our own post and string literals picked by window.opener's truthiness); only the boolean false lets a page-made tab move engines, true keeps it, anything else retries and then drops the move",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/engines/openedPages.ts#openerAnswer"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/extensions/webStore.ts",
-   "source": "main-world",
-   "guard": "Web Store page only; the id must pass webStoreExtensionId and be installed; removal asks the user (B3)",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/extensions/webStore.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/media/media.ts",
-   "source": "main-world",
-   "guard": "Picture in Picture state: a boolean",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/media/media.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/plugins/channelData.ts",
-   "source": "main-world",
-   "guard": "readActivePage: plugin gesture and permission, re-checked after the read; fields type-checked",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/plugins/channelData.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/reader/reader.ts",
-   "source": "main-world",
-   "guard": "Reader report: observational only; the look is written only from browser controls (B1, R3)",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/reader/reader.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/site/hiddenElements.ts",
-   "source": "main-world",
-   "guard": "Picker answer: acceptedPick needs a native confirmation on the same page; savablePickedSelector and hidingFilter keep it to one plain hiding rule (A1, A3, C1)",
-   "count": 8,
-   "checks": [
-    "apps/browser/src/state/site/hiddenElements.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/site/selection.ts",
-   "source": "main-world",
-   "guard": "Quote link and replace-in-field: arguments JSON-encoded, results only update Find UI or toast copy",
-   "count": 4,
-   "checks": [
-    "apps/browser/src/state/site/selection.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/site/translate.ts",
-   "source": "main-world",
-   "guard": "Translation sample: strings type-checked and capped before the on-device model (B5)",
-   "count": 6,
-   "checks": [
-    "apps/browser/src/state/site/translate.ts"
-   ]
-  },
-  {
-   "id": "evaluate-result:state/telemetry/barLoadFocus.ts",
-   "source": "main-world",
-   "guard": "A boolean for a telemetry timing",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/telemetry/barLoadFocus.ts"
-   ]
-  },
-  {
-   "id": "native-page-event:fullScreenTransition",
-   "source": "native",
-   "guard": "The window's report of a page full-screen transition it started: fullScreenTransitionOf passes only a boolean entering, a finite non-negative waitedMs and a string consent epoch and drops anything else as null; notePageFullScreenTransition counts only a way in whose epoch is the current sharing period, so a transition begun with sharing off or in an earlier period is never counted",
-   "checks": [
-    "packages/ardiacore/src/pageEvents.ts#fullScreenTransitionOf",
-    "apps/browser/src/state/telemetry/windowPlacementCounts.ts#notePageFullScreenTransition"
-   ],
-   "detected": false
-  },
-  {
-   "id": "sync-adapter:adapters.ts#sharedDataAdapter",
-   "source": "sync",
-   "guard": "shareRecord decoder (records.ts)",
-   "checks": [
-    "apps/browser/src/state/sync/adapters.ts#sharedDataAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:adapters.ts#deviceAdapter",
-   "source": "sync",
-   "guard": "deviceRecord decoder; names only",
-   "checks": [
-    "apps/browser/src/state/sync/adapters.ts#deviceAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:adapters.ts#bookmarksAdapter",
-   "source": "sync",
-   "guard": "bookmarkValue decoder; URLs stored as bookmarks and opened only on a click (C4: bookmarklets sync as in Chrome)",
-   "checks": [
-    "apps/browser/src/state/sync/adapters.ts#bookmarksAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:adapters.ts#deviceTabsAdapter",
-   "source": "sync",
-   "guard": "deviceTabs decoder. Open: recent-device tab URLs take any scheme (C5, #3569)",
-   "checks": [
-    "apps/browser/src/state/sync/adapters.ts#deviceTabsAdapter"
-   ],
-   "findings": [
-    "C5"
-   ]
-  },
-  {
-   "id": "sync-adapter:adapters.ts#passwordsAdapter",
-   "source": "sync",
-   "guard": "Sealed records; passwordValue decoder; native unsealing",
-   "checks": [
-    "apps/browser/src/state/sync/adapters.ts#passwordsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:deviceRemoval.ts#alsoDeleting",
-   "source": "sync",
-   "guard": "Wraps another adapter; deletes only keys that adapter owns",
-   "checks": [
-    "apps/browser/src/state/sync/deviceRemoval.ts#alsoDeleting"
-   ]
-  },
-  {
-   "id": "sync-adapter:extensions.ts#extensionsAdapterFor",
-   "source": "sync",
-   "guard": "Web Store ids, version and permission fingerprint checked natively (C3: privileges follow the record)",
-   "checks": [
-    "apps/browser/src/state/sync/extensions.ts#extensionsAdapterFor"
-   ]
-  },
-  {
-   "id": "sync-adapter:groupLooksAdapter.ts#groupLooksAdapter",
-   "source": "sync",
-   "guard": "Colours and icons validated against fixed sets",
-   "checks": [
-    "apps/browser/src/state/sync/groupLooksAdapter.ts#groupLooksAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:historyAdapter.ts#historyAdapter",
-   "source": "sync",
-   "guard": "historyValue decoder; entries recorded, never opened on receipt",
-   "checks": [
-    "apps/browser/src/state/sync/historyAdapter.ts#historyAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter-set:openTabs.ts#openTabsAdapters",
-   "source": "sync",
-   "guard": "Composes the single adapters listed above; adds no decoding of its own",
-   "checks": [
-    "apps/browser/src/state/sync/openTabs.ts#openTabsAdapters"
-   ]
-  },
-  {
-   "id": "sync-adapter-set:pinned.ts#pinnedAreaAdapters",
-   "source": "sync",
-   "guard": "Composes the single adapters listed above; adds no decoding of its own",
-   "checks": [
-    "apps/browser/src/state/sync/pinned.ts#pinnedAreaAdapters"
-   ]
-  },
-  {
-   "id": "sync-adapter:pinned.ts#pinnedAdapter",
-   "source": "sync",
-   "guard": "Pin records applied to sleeping tabs. Open: no scheme policy on pin URLs (C5, #3569)",
-   "checks": [
-    "apps/browser/src/state/sync/pinned.ts#pinnedAdapter"
-   ],
-   "findings": [
-    "C5"
-   ]
-  },
-  {
-   "id": "sync-adapter:pinnedHomesAdapter.ts#pinnedHomesAdapter",
-   "source": "sync",
-   "guard": "syncedHome takes any non-empty string. Open: group homes need a web-only policy (C5, #3569)",
-   "checks": [
-    "apps/browser/src/state/sync/pinnedHomesAdapter.ts#pinnedHomesAdapter"
-   ],
-   "findings": [
-    "C5"
-   ]
-  },
-  {
-   "id": "sync-adapter:pinnedOrderAdapter.ts#pinnedOrderAdapter",
-   "source": "sync",
-   "guard": "Order keys only",
-   "checks": [
-    "apps/browser/src/state/sync/pinnedOrderAdapter.ts#pinnedOrderAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:pinnedRowsAdapter.ts#pinnedRowsAdapter",
-   "source": "sync",
-   "guard": "Row or tile flags only",
-   "checks": [
-    "apps/browser/src/state/sync/pinnedRowsAdapter.ts#pinnedRowsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:profileAdapters.ts#profilesAdapter",
-   "source": "sync",
-   "guard": "profileRecord decoder",
-   "checks": [
-    "apps/browser/src/state/sync/profileAdapters.ts#profilesAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:profileAdapters.ts#profileThemesAdapter",
-   "source": "sync",
-   "guard": "Themes sanitized before use",
-   "checks": [
-    "apps/browser/src/state/sync/profileAdapters.ts#profileThemesAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:profileAdapters.ts#profileTopAppsAdapter",
-   "source": "sync",
-   "guard": "topAppsRecord decoder; a boolean",
-   "checks": [
-    "apps/browser/src/state/sync/profileAdapters.ts#profileTopAppsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:profileAdapters.ts#profileOpenTabsAdapter",
-   "source": "sync",
-   "guard": "openTabsRecord decoder; a boolean",
-   "checks": [
-    "apps/browser/src/state/sync/profileAdapters.ts#profileOpenTabsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter-set:profileAdapters.ts#profileSyncAdapters",
-   "source": "sync",
-   "guard": "Composes the single adapters listed above; adds no decoding of its own",
-   "checks": [
-    "apps/browser/src/state/sync/profileAdapters.ts#profileSyncAdapters"
-   ]
-  },
-  {
-   "id": "sync-adapter:scopeAdapters.ts#extensionsOf",
-   "source": "sync",
-   "guard": "See extensions.ts#extensionsAdapterFor",
-   "checks": [
-    "apps/browser/src/state/sync/scopeAdapters.ts#extensionsOf"
-   ]
-  },
-  {
-   "id": "sync-adapter-set:scopeAdapters.ts#appAdapters",
-   "source": "sync",
-   "guard": "Composes the single adapters listed above; adds no decoding of its own",
-   "checks": [
-    "apps/browser/src/state/sync/scopeAdapters.ts#appAdapters"
-   ]
-  },
-  {
-   "id": "sync-adapter-set:scopeAdapters.ts#profileAdapters",
-   "source": "sync",
-   "guard": "Composes the single adapters listed above; adds no decoding of its own",
-   "checks": [
-    "apps/browser/src/state/sync/scopeAdapters.ts#profileAdapters"
-   ]
-  },
-  {
-   "id": "sync-adapter:sentTabsAdapter.ts#sentTabsAdapter",
-   "source": "sync",
-   "guard": "sendRecord decoder; sendableUrl lets only http(s) open",
-   "checks": [
-    "apps/browser/src/state/sync/sentTabsAdapter.ts#sentTabsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:settingEdits.ts#withSettingEdits",
-   "source": "sync",
-   "guard": "Delegates extraction and every remote read to the wrapped settings adapter, whose SYNCED_SETTINGS and validSettingValue checks guard the records; keepLocal only compares the store's settingsMeta.chosenAt times with record stamps",
-   "checks": [
-    "apps/browser/src/state/sync/settingsAdapter.ts#settingsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:settingsAdapter.ts#settingsAdapter",
-   "source": "sync",
-   "guard": "Only SYNCED_SETTINGS keys; validSettingValue against SETTING_SPECS before updateSettings, which checks again",
-   "checks": [
-    "apps/browser/src/state/sync/settingsAdapter.ts#settingsAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:tileFoldersAdapter.ts#tileFoldersAdapter",
-   "source": "sync",
-   "guard": "Folder ids and names as strings",
-   "checks": [
-    "apps/browser/src/state/sync/tileFoldersAdapter.ts#tileFoldersAdapter"
-   ]
-  },
-  {
-   "id": "sync-adapter:pinnedLettersAdapter.ts#pinnedLettersAdapter",
-   "source": "sync",
-   "guard": "cleanTileLetters keeps at most two visible characters of a string, no control or line-break characters, and drops anything else",
-   "checks": [
-    "apps/browser/src/lib/tileLetter.ts#cleanTileLetters"
-   ]
-  },
-  {
-   "id": "plugin-method:apply",
-   "source": "plugin",
-   "guard": "parseOps with pluginUrlRule: http(s) only for open and group.create (D4); permissions re-checked",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"apply\""
-   ],
-   "findings": [
-    "D4"
-   ]
-  },
-  {
-   "id": "plugin-method:hello",
-   "source": "plugin",
-   "guard": "Session handshake; protocol version only",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"hello\""
-   ]
-  },
-  {
-   "id": "plugin-method:net.fetch",
-   "source": "plugin",
-   "guard": "Needs the network permission and an allowed host list from the manifest",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"net.fetch\""
-   ]
-  },
-  {
-   "id": "plugin-method:open",
-   "source": "plugin",
-   "guard": "pluginWebUrl on every URL: http(s) only, no credentials, no control characters (D4)",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"open\""
-   ],
-   "findings": [
-    "D4"
-   ]
-  },
-  {
-   "id": "plugin-method:page.open",
-   "source": "plugin",
-   "guard": "isPagePath on the path; side from SPLIT_SIDES; tab context needs the tabs permission",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"page.open\""
-   ]
-  },
-  {
-   "id": "plugin-method:programs.relink",
-   "source": "plugin",
-   "guard": "The plugin's own programs only; reserved names need the signed pin",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"programs.relink\""
-   ]
-  },
-  {
-   "id": "plugin-method:programs.status",
-   "source": "plugin",
-   "guard": "Read only",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"programs.status\""
-   ]
-  },
-  {
-   "id": "plugin-method:ready",
-   "source": "plugin",
-   "guard": "Marks the plugin ready; no input",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"ready\""
-   ]
-  },
-  {
-   "id": "plugin-method:result",
-   "source": "plugin",
-   "guard": "Answers a call the browser made, matched by id",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"result\""
-   ]
-  },
-  {
-   "id": "plugin-method:run",
-   "source": "plugin",
-   "guard": "planRun refuses non-runnable commands; the plugin command path shares it",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"run\""
-   ]
-  },
-  {
-   "id": "plugin-method:state.intent",
-   "source": "plugin",
-   "guard": "parseIntent: an allowlist of tab and group intents, each in permissions.state.intents; own-key fields only, ids of eligible tabs, groups and normal windows only, no profiles, URLs or names; intentProblem refuses a move or group that would change a tab's profile or pin state and an unmute of a site muted in settings, checked before the op and again as it runs; mute and unmute touch the tabs only",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"state.intent\"",
-    "apps/browser/src/state/plugins/stateIntents.ts#parseIntent",
-    "apps/browser/src/state/plugins/stateIntentGuards.ts#intentProblem"
-   ]
-  },
-  {
-   "id": "plugin-method:state.subscribe",
-   "source": "plugin",
-   "guard": "Topics in permissions.state.events only, refused whole otherwise; resync only as a boolean; every event is projected through pluginEventRedaction after the commit, coalesced and packed by UTF-8 bytes, with no private window, incognito tab, private download, file, internal or credentialed address and no query whose decoded name looks secret or that doesn't decode",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"state.subscribe\"",
-    "apps/browser/src/state/plugins/stateEvents.ts#subscribeState",
-    "apps/browser/src/state/plugins/pluginEventRedaction.ts#pluginStateUrl"
-   ]
-  },
-  {
-   "id": "plugin-method:tabs.readActivePage",
-   "source": "plugin",
-   "guard": "Plugin gesture and permission, re-checked after the read; page text is data",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"tabs.readActivePage\""
-   ]
-  },
-  {
    "id": "rust-plugin-method:tabs.readActivePage",
    "source": "main-world",
    "guard": "GPUI's tabs.readActivePage for a sidecar: on the main thread, right before the page script starts, the run must be live and approved with activePage, the plugin's gesture must still hold (same window, active tab and URL) and the tab's engine document must be the one from the gesture, or the script never runs; the same check runs again on the answer, the page's result counts only when its text is a string, selection and lang are type-checked and lang is cut to 35 characters, and the reply with the page text is queued under the service lock only while the run is still approved with activePage",
@@ -942,364 +468,6 @@
    "detected": false
   },
   {
-   "id": "plugin-method:tools.call",
-   "source": "plugin",
-   "guard": "The callee's permissions must be a subset of the caller's",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"tools.call\""
-   ]
-  },
-  {
-   "id": "plugin-method:values",
-   "source": "plugin",
-   "guard": "The plugin's own setting values, validated against its manifest",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"values\""
-   ]
-  },
-  {
-   "id": "plugin-method:windows",
-   "source": "plugin",
-   "guard": "URLs minimized unless the plugin has full tab access",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"windows\""
-   ]
-  },
-  {
-   "id": "plugin-method:workspace",
-   "source": "plugin",
-   "guard": "Same op parser and URL rule as apply",
-   "checks": [
-    "apps/browser/src/state/plugins/channelApi.ts#case \"workspace\""
-   ],
-   "findings": [
-    "D4"
-   ]
-  },
-  {
-   "id": "socket-family:core",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:workspace",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:tabs",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:windows",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:profiles",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:splits",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:peek",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:bookmarks",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:history",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:downloads",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:settings",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:sites",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner); ad blocker sites through siteOf (a plain lowercase host: no scheme, port, path, wildcard or line break) and, to be trusted, oneSiteOf (Chromium's registrable domain: no public suffix, private section included, and no IP) before they reach uBlock's trusted list",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem",
-    "apps/browser/src/state/automation/socketSites.ts#siteOf",
-    "apps/browser/src/state/automation/socketSites.ts#oneSiteOf"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:extensions",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:plugins",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:media",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:sync",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:secrets",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:pins",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:favicons",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:shared_folders",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:live",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:presets",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:air_traffic",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:permissions",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:menus",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); URLs through openableUrl; settings through socketSettingRules (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:devtools",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); tabs through tabOf; reload and logpoints only on tabs the command opened (controlOwnsTab); a session sends only INSPECTION_METHODS, never an emulation or network override, and every session ends when its connection closes or control stops (closeInspectionsFor); logpoint conditions always answer false (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem",
-    "apps/browser/src/state/automation/devToolsSession.ts#INSPECTION_METHODS",
-    "apps/browser/src/state/automation/devToolsSession.ts#closeInspectionsFor",
-    "apps/browser/src/state/automation/devToolsLogpoints.ts#logpointCondition",
-    "apps/browser/src/state/automation/socketDevToolsLogpoints.ts#controlOwnsTab"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "socket-family:files",
-   "source": "socket",
-   "guard": "Native listener checks the peer UID and a 0600 socket; params checked against the method's JSON schema (socketSchema.schemaProblem); tabs through tabOf; every path through localPathProblem (absolute, no NUL or line break, at most 1024 bytes, no . or ..), then natively: an upload must be a regular file whose given name isn't a symbolic link, opened O_NOFOLLOW and copied from that descriptor into Ardia's 0700 file-arms folder, and the chooser gets the copy; a download target must not exist and its folder must, a prompted download saves into a fresh 0700 staging folder, and every file lands through PlaceFile (O_NOFOLLOW open, identity check, exclusive rename or exclusive copy) so nothing is replaced or written through a link; a save panel is answered only when it is a download picker (a download of the panel window's profile awaiting its target and no panel message, LooksLikeDownloadPicker), and any panel only for Chromium in a known regular, non-private window showing the armed tab's profile (RankArms); one waiting upload arm per window, one download per once arm and staging-folder ownership are enforced under the registry lock, a registration that started before control went off is refused (generation), and arms end with their tab, their time limit (at most 600 s) or control going off (clearFileArms, right after the socket is cut off) (D3: any same-user process is the owner)",
-   "checks": [
-    "apps/browser/src/state/automation/socketSchema.ts#schemaProblem",
-    "apps/browser/src/state/automation/fileArms.ts#localPathProblem",
-    "apps/browser/src/state/automation/fileArms.ts#clearFileArms"
-   ],
-   "findings": [
-    "D3"
-   ]
-  },
-  {
-   "id": "raw-settings-write:state/engines/actions.ts",
-   "source": "native",
-   "guard": "Sets engineMode to one of the engine modes from a user action",
-   "count": 2,
-   "checks": [
-    "apps/browser/src/state/engines/actions.ts"
-   ]
-  },
-  {
-   "id": "raw-settings-write:state/settings/settings.ts",
-   "source": "native",
-   "guard": "updateSettings applies writableSettingsPatch before anything is derived (R5, R7)",
-   "count": 1,
-   "checks": [
-    "apps/browser/src/state/settings/settings.ts"
-   ]
-  },
-  {
    "id": "gpui-renderer-result:pageHeaderDrag",
    "source": "page",
    "guard": "The Chromium renderer returns a typed boolean after native DOM listener and shadow tree checks. The Objective-C bridge decodes a boolean. The shell revalidates the original document, tab, view and frame after the renderer reply and requires native left-mouse travel before moving.",
@@ -1307,27 +475,6 @@
     "crates/ardia-engine/src/macos/mod.rs#page_window_drag_eligible",
     "crates/ardia-engine/src/macos/mod.rs#page_window_drag_requires_a_boolean_renderer_reply",
     "crates/ardia-app/src/page_window_drag.rs#finish_probe"
-   ],
-   "detected": false
-  },
-  {
-   "id": "external-url:admitIncomingUrl",
-   "source": "other-app",
-   "guard": "Web, file, about:blank and listed ardia: routes only; unsafe characters refused; JavaScript only behind allowJavaScriptFromAppleEvents",
-   "checks": [
-    "apps/browser/src/state/littleArdia/incomingUrls.ts#admitIncomingUrl"
-   ],
-   "findings": [
-    "D5"
-   ],
-   "detected": false
-  },
-  {
-   "id": "extension-manifest:newTabPage",
-   "source": "extension",
-   "guard": "chrome_url_overrides.newtab opens only as a path inside its own extension: a 32-letter a-p id, no scheme, whitespace, backslash, control or separator characters, no empty, . or .. segments, at most 1024 characters, only while the extension is enabled, and never in a private window; the Preferences rank is a finite number used only to order enabled overrides",
-   "checks": [
-    "apps/browser/src/state/extensions/newTabPage.ts#extensionNewTabPage"
    ],
    "detected": false
   },
@@ -1344,37 +491,11 @@
    "detected": false
   },
   {
-   "id": "settings-write:updateSettings",
-   "source": "native",
-   "guard": "writableSettingsPatch validates every key against SETTING_SPECS before anything is derived; unknown and prototype keys dropped",
-   "checks": [
-    "apps/browser/src/state/settings/settings.ts#writableSettingsPatch",
-    "apps/browser/src/state/settings/settingsPatch.ts#checkedSettingsPatch"
-   ],
-   "findings": [
-    "B1",
-    "R5",
-    "R7",
-    "R8"
-   ],
-   "detected": false
-  },
-  {
-   "id": "settings-read:parseSettings",
-   "source": "native",
-   "guard": "Every key read from disk is checked against its spec; invalid values fall back to defaults",
-   "checks": [
-    "apps/browser/src/state/settings/settings.ts#parseSettings"
-   ],
-   "detected": false
-  },
-  {
    "id": "search-engine:customEngineFrom",
    "source": "sync",
    "guard": "Custom engines are rebuilt from their four declared fields; templates must be http(s) with %s; suggestion requests bound to the live extension registry",
    "checks": [
-    "packages/core/src/engines.ts#customEngineFrom",
-    "apps/browser/src/state/omnibox/suggestTransport.ts"
+    "packages/core/src/engines.ts#customEngineFrom"
    ],
    "findings": [
     "C2",
@@ -1387,7 +508,6 @@
    "source": "page",
    "guard": "hidingFilter (one line, picker grammar, 1,024 characters) in the app; savedHidingRule and querySelector in the Mac extension page; HidingRule in the Linux layer and the Mac's savedHidingRule and querySelector in the Linux bridge",
    "checks": [
-    "apps/browser/src/state/site/hiddenElements.ts#hidingFilter",
     "crates/ardia-app/src/content_blocker/scripts.rs#savedHidingRule",
     "engine/ardiacore-linux/content-blocker/ardia-linux-bridge.js#hideElements",
     "engine/ardiacore-linux/src/ardia/linux/ac_linux_site_controls.cc#HidingRule"
@@ -1415,44 +535,10 @@
    "detected": false
   },
   {
-   "id": "content-blocker-lists:filterListAddress",
-   "source": "native",
-   "guard": "One parsed http(s) URL with a dotted host",
-   "checks": [
-    "apps/browser/src/state/site/contentBlocking.ts#filterListAddress"
-   ],
-   "findings": [
-    "C9"
-   ],
-   "detected": false
-  },
-  {
-   "id": "plugin-install:manifest",
-   "source": "plugin",
-   "guard": "Manifest parsed and checked (names, permissions, contributions); consent hash rechecked at the button",
-   "checks": [
-    "apps/browser/src/lib/pluginManifest.ts",
-    "apps/browser/src/state/plugins/lifecycle.ts"
-   ],
-   "detected": false
-  },
-  {
-   "id": "plugin-update:official-auto",
-   "source": "plugin",
-   "guard": "An official update's manifest is approved without a sheet only when the installed copy and the download are the pin's verified copies and every field but cosmetic text is identical to the approved manifest (a first command-bar-only main excepted); anything else, unknown or malformed keeps the prompt",
-   "checks": [
-    "apps/browser/src/state/plugins/officialUpdate.ts#updateWithin",
-    "apps/browser/src/state/plugins/official.ts#officialUpdateVerdict"
-   ],
-   "detected": false
-  },
-  {
    "id": "control-socket:devtools-endpoint",
    "source": "socket",
    "guard": "control.devtoolsEndpoint hands the engine's DevTools port, token and generation only to a connection the control socket admitted (peer UID, then on macOS the bundled ardia, Team-signed code or a doorbell approval; same-user test instances as for every method). Native checks again on the socket queue, before and after reading, that the connection is still open and its approval live (ControlSocket.admits), drops any reply to a connection whose approval ran out (ControlSocket.reply), and checks the approval again before the writer starts each line (ControlConnection mayWrite), so a line queued behind a slow reader never starts after the approval ends. The token is read from the engine's dedicated ac_cli_devtools_endpoint call when the engine has it (callForSecretReply, bytes wiped), never from the shared ac_cli_control status, else from ArdiaControl.json opened O_NOFOLLOW, required a regular file of the user's with no group or other bits and no access list letting others in (PrivateFolder.privateFile), at most 64 KiB, whose port, generation and pid match the running server (DevtoolsEndpoint.read); it must be 16 to 256 base64url characters. Refused while control is off, at arrival and again after the read; turning control off cuts native off synchronously (ControlSocket.cutOff, one lock shared by the writer, replies, admission and the token read) before the asynchronous stop; where the socket has no doorbell (Linux, Windows) the method is unlisted and answers unknown_method. In JS it is a Secret of kind devtoolsToken from the moment it arrives (platform/automation.ts) and is revealed only on that one reply line (socketDevtools.devtoolsEndpointLine). Legacy desktop tests are archived with their app source. The GPUI app asks the engine (ac_cli_devtools_endpoint) for a token bound to the connection's approval: the server's own token only for Ardia's own code and same-user test instances, a token per saved approval (with its 30-minute deadline) for a doorbell-approved program, and a token per connection for Allow Once and for GPUI Windows named pipes; a granted connection never falls back to ArdiaControl.json. The Windows pipe verifies engine revocation support before requesting a grant and revokes grants when the pipe closes or program control turns off. Removing the approval or closing an Allow Once connection revokes the token in the engine (ac_cli_token_revoke), which refuses it and closes its open DevTools connections; a deadline that passes does the same in the engine (TokenGrants). Tests in crates/ardia-app/tests/integration/control_doorbell.rs and engine/chromium/src/chrome/browser/ardia/tests/test_token_grants.py.",
    "checks": [
-    "apps/browser/src/state/automation/socketDevtools.ts#devtoolsEndpointMethod",
-    "apps/browser/src/platform/automation.ts#controlDevtoolsEndpoint",
     "crates/ardia-app/src/ipc.rs#read_devtools_endpoint",
     "crates/ardia-app/src/control_doorbell.rs#control_token_scope",
     "crates/ardia-app/src/control_doorbell.rs#revoke_devtools_grant",
@@ -1513,27 +599,6 @@
   ],
   "detected": false
  },
-  {
-   "id": "import:bookmarks",
-   "source": "import",
-   "guard": "Imported bookmarks keep their URLs; javascript: entries become bookmarklets as in Chrome (C4)",
-   "checks": [
-    "apps/browser/src/state/import/apply.ts"
-   ],
-   "findings": [
-    "C4"
-   ],
-   "detected": false
-  },
-  {
-   "id": "import:tabs",
-   "source": "import",
-   "guard": "Imported session tabs exclude javascript: and data:",
-   "checks": [
-    "apps/browser/src/state/import/tabImport.ts"
-   ],
-   "detected": false
-  },
   {
    "id": "import:files",
    "source": "import",
@@ -1621,39 +686,6 @@
    "checks": [
     "packages/core-rs/crates/ardia-import-core/src/netscape_bookmarks.rs",
     "packages/core-rs/tests/import-netscape/test_import_netscape.py"
-   ],
-   "detected": false
-  },
-  {
-   "id": "setup-code:apply",
-   "source": "other-app",
-   "guard": "Fixed schema of settings and catalog pins; values checked by updateSettings (C7: preview after apply)",
-   "checks": [
-    "apps/browser/src/state/presets/setupCode.ts"
-   ],
-   "findings": [
-    "C7"
-   ],
-   "detected": false
-  },
-  {
-   "id": "engine-call:childProcessCpu",
-   "source": "native",
-   "guard": "The app's own renderer child processes only (proc_listpids by parent pid, extension renderers left out), read with proc_pid_rusage on a background queue; a pid whose parent or start time changed during the read is dropped. JS takes only rows whose pid, start time and CPU time are finite non-negative numbers (validReadings); readings of a reused pid or more than 25 s apart start over",
-   "checks": [
-    "apps/browser/src/state/tabs/busyProcesses.ts#validReadings",
-    "apps/browser/src/state/tabs/busyProcesses.ts#readHeat"
-   ],
-   "detected": false
-  },
-  {
-   "id": "engine-call:tasks:busyTabWatch",
-   "source": "native",
-   "guard": "Chrome's task manager rows: only a numeric pid and string tab ids are read; a tab id must be the store's own key (Object.hasOwn), private tabs are never named, ownership is read again right before a warning and again before Sleep acts, and a page title reaches the toast only through toastName (controls, line breaks and lone surrogates removed, 24 characters)",
-   "checks": [
-    "apps/browser/src/state/tabs/busyTabWatch.ts#freshOwners",
-    "apps/browser/src/state/tabs/busyTabWatch.ts#toastName",
-    "apps/browser/src/state/tabs/busyTabWatch.ts#stillBusyIn"
    ],
    "detected": false
   },
@@ -1754,43 +786,6 @@
    "detected": false
   },
   {
-   "id": "devtools-page-data:trace",
-   "source": "page",
-   "guard": "Trace events describe what the page did: each field is type-checked and length-capped, event count capped at MAX_TRACE_EVENTS; only the inspected tab's main frame navigation, frames and renderer process count, bounded to the selected navigation; only numbers, enums and capped URLs reach the reply; nothing is stored",
-   "checks": [
-    "apps/browser/src/state/automation/devToolsInsights.ts#analyzeTrace"
-   ],
-   "detected": false
-  },
-  {
-   "id": "devtools-page-data:issues",
-   "source": "page",
-   "guard": "Audits issues are read field by field into a fixed shape; codes must be letters only; cookie names, domains and paths only, never the raw cookie line or value; capped at MAX_ISSUES",
-   "checks": [
-    "apps/browser/src/state/automation/devToolsIssues.ts#describeIssue"
-   ],
-   "detected": false
-  },
-  {
-   "id": "devtools-page-data:styles",
-   "source": "page",
-   "guard": "Matched styles are read into a fixed shape with capped strings, rule and inheritance counts; the selector goes to DOM.querySelector as data and property names must match a CSS identifier pattern",
-   "checks": [
-    "apps/browser/src/state/automation/devToolsCascade.ts#cascadeFor"
-   ],
-   "detected": false
-  },
-  {
-   "id": "devtools-page-data:source-maps",
-   "source": "page",
-   "guard": "Source maps come only from what the caller passes (a map, its JSON, a data: URL, or a script's text whose inline data: map is read) or a script's own inline data: sourceMapURL from Debugger.scriptParsed; Ardia fetches nothing, so a page's sourceURL or sourceMappingURL can't make it reach the network. Size, section, line and segment counts capped; all logpoint sessions together keep at most MAX_HELD_MAP_BYTES of maps, each keeps at most MAX_HELD_FRAMES frames, and a navigated frame's scripts are dropped; mappings with a wrong segment length or a negative position, and negative section offsets, are refused",
-   "checks": [
-    "apps/browser/src/state/automation/devToolsSourceMaps.ts#inlineMapText",
-    "apps/browser/src/state/automation/devToolsSourceMaps.ts#parseSourceMap"
-   ],
-   "detected": false
-  },
-  {
    "id": "native:rnw-webui-migration",
    "source": "native",
    "guard": "ardia-webui-migrate (ardia-shell-migration) reads the React Native Windows shell's data folder, config folder, sealed sync keys and Credential Manager items, which any same-user process could have planted or linked, and copies them once into the WebUI host's folder: names follow the RNW stores' own rules (document names, theme names, sync-key accounts) and accounts become lowercase hex file names; every root is walked from the volume root and every folder opened relative to a held handle without following links (openat, NtCreateFile with RootDirectory and FILE_OPEN_REPARSE_POINT), and writes, renames, deletes and the lock go through those handles, files with more than one link and oversized files are skipped; the shared hostile corpus runs through tests/hostile.rs and is checked at the filesystem sink, folders that overlap are refused, every write is staged and renamed, DPAPI runs with CRYPTPROTECT_UI_FORBIDDEN and plaintext is zeroed; the attempt report holds only enums and counts and the UI sends only known enums and capped counts from it; its --chromium-profiles step reads the RNW Chromium profile folders and Local State the same way, copies only RNW-named profile folders (Default, Ardia [a-z0-9-]+) under fixed WebUI names, skips links, hard links and Chromium's caches, carries only os_crypt.encrypted_key and only once it unseals to 32 bytes, refuses to run while either Chromium holds its lockfile and holds both lockfiles itself until it finishes, backs up every live WebUI profile and Local State write-once before the key changes and rolls a failed swap back, and never writes outside the WebUI folder; the hostile corpus runs through it as profile and file names",
@@ -1802,8 +797,7 @@
     "packages/core-rs/crates/ardia-shell-migration/tests/migration.rs",
     "packages/core-rs/crates/ardia-shell-migration/tests/chromium.rs",
     "packages/core-rs/crates/ardia-shell-migration/tests/units.rs",
-    "packages/core-rs/crates/ardia-shell-migration/tests/hostile.rs",
-    "apps/browser/src/state/telemetry/shellMigration.ts"
+    "packages/core-rs/crates/ardia-shell-migration/tests/hostile.rs"
    ],
    "detected": false
   },
@@ -1812,11 +806,6 @@
    "source": "socket",
    "guard": "devtools.attach, send, batch and detach open a full DevTools client of one tab over the control socket for the owner's connection only (plugin sessions are refused by accessProblem; D3: any same-user process the socket let in is the owner, the same trust as control.devtoolsEndpoint's token). Params are checked against the method's schema, the tab through tabOf (private tabs never), the method name against METHOD_NAME, a child sessionId against CHILD_SESSION, params must be an object and a batch holds at most MAX_BATCH commands with only method, params and sessionId. Every engine session is an untrusted DevTools client (IsTrusted false, so Chromium gives it auto-attach only: no Target.getTargets, attachToTarget or createTarget), never attaches to a WebUI or chrome:// page (MayAttachToURL) or to any frame of an off-the-record profile (MayAttachToRenderFrameHost), so it can only reach its own tab and that tab's iframes and workers; at most 4000 events wait in the engine (the rest counted as dropped) and an event over the cap is cut from its prefix before it is parsed. A session belongs to its connection (ownedSession) and the engine checks the owner again (SessionFor); the engine refuses private tabs (CliTabRefusal), needs the RemoteDebuggingAllowed policy at open and at every command (revoking it ends every session at once) and IsInspectionAllowed for the tab, caps sessions (kMaxSessions, kMaxSessionsPerOwner), takes only ValidMethodName names, an inspect session only kInspectionMethods, and passes an event over 900 KiB as cut. Sessions end when their tab closes, the connection closes (closeEngineCliFor, CancelCliOps) or control goes off (CloseAllCliDevToolsSessions)",
    "checks": [
-    "apps/browser/src/state/automation/socketEngineCli.ts#checkedMethod",
-    "apps/browser/src/state/automation/socketEngineCli.ts#checkedChild",
-    "apps/browser/src/state/automation/socketEngineCli.ts#MAX_BATCH",
-    "apps/browser/src/state/automation/engineCli.ts#ownedSession",
-    "apps/browser/src/state/automation/engineCli.ts#closeEngineCliFor",
     "engine/chromium/src/chrome/browser/ardia/ac_cli_devtools_sessions.cc#SessionFor",
     "engine/chromium/src/chrome/browser/ardia/ac_cli_devtools_sessions.cc#ValidMethodName",
     "engine/chromium/src/chrome/browser/ardia/ac_cli_devtools_sessions.cc#kInspectionMethods",
@@ -1833,7 +822,6 @@
    "source": "socket",
    "guard": "tabs.snapshot, waitSettled, hitTest, click and screenshot take the tab through tabOf, a ref only as e<digits>, a point only as finite numbers within 100000 CSS pixels (never with a ref), and limits within the schema's ranges; the engine reads them again (ReadTarget, ReadOwner, ScreenshotOptionsFromArgs), refuses private tabs and tabs DevTools policy keeps from inspection, caps each operation at 15 s (settle at the caller's timeout, at most 60 s), and calls it off when its connection closes (RegisterCliOp, CancelCliOps). A click goes through the same hit test and is held back while something covers the target unless force. Every entry point, screenshot included, refuses private tabs and needs the RemoteDebuggingAllowed policy and IsInspectionAllowed (CliTabRefusal); turning control off or revoking the policy cancels every running operation (CancelAllCliOps). A click is refused unless the hit test reached the target or something inside it, and is checked again after the pointer moves, so a layer that appears meanwhile stops it",
    "checks": [
-    "apps/browser/src/state/automation/socketEngineCli.ts#target",
     "engine/chromium/src/chrome/browser/ardia/ac_cli_tab_ops_calls.cc#ReadTarget",
     "engine/chromium/src/chrome/browser/ardia/ac_cli_tab_ops.cc#kOpDeadline",
     "engine/chromium/src/chrome/browser/ardia/ac_cli_settle.cc#read_ms",
@@ -1967,10 +955,8 @@
   {
    "id": "socket-native:tabs.input",
    "source": "socket",
-   "guard": "tabs.input params pass the method's closed schema, then checkedInput (tabInput.ts): one of eight actions with only that action's fields (clickCount on down and up only), finite coordinates within 0-100000, left or middle buttons (a right click or control-click would open Ardia's own menu), known modifiers (no control or meta on the wheel, which zooms), wheel deltas within \u00b110000, a key that is one printable character or a key name other than ContextMenu (or Shift+F10) and a code that is a key code, and well-formed NUL-free text of at most 4096 units; private and ineligible tabs are refused by tabOf. socketTabTools.test.mjs sends the shared hostile corpus over the socket in every field and checks what reaches the engine call (the sink): only checked shapes, or nothing; tabInput.test.mjs and hostileInputs.test.mjs run it through checkedInput directly. The engine checks again on its own (Build): the same per-action field list (Takes), private and crashed tabs, pages that aren't web pages (TakesInput), points outside the viewport (PointOf), keys it can't map or that open the context menu, NUL in key, code or text (KeyOf, Text), held-button transitions (a second down, an unmatched up, a click on a held button, and a down, up, click or dblclick while another is unanswered, which consumes its prime token and answers busy), present optional fields of the wrong type or value (button, clickCount, deltaX, deltaY, code, prime, token), more than four modifiers, coordinates above 100000, a token on a prime, and a send's prime token, which it spends before any other check so a refused send never holds one of its 16 slots, and a token binding the send to the documents prime saw (Dispatch); keys go with skip_if_unhandled (KeyEvent). packages/ardiacore/scripts/tab-tools-check.mjs exercises live, through the socket and one call at a time: the NUL refusals, out-of-viewport points, right clicks, the sequential held-button transitions (an unmatched up, a second down, a click on a held button), trusted delivery on a hidden background tab and the absence of any activation. No test sends overlapping presses, so the busy answer is unexercised. The engine's own copies of the field, NUL and context-menu checks sit behind the socket guard, so the corpus and the live run reach them only where the guard lets a value through",
+   "guard": "tabs.input params pass the method's closed schema, then checkedInput (tabInput.ts): one of eight actions with only that action's fields (clickCount on down and up only), finite coordinates within 0-100000, left or middle buttons (a right click or control-click would open Ardia's own menu), known modifiers (no control or meta on the wheel, which zooms), wheel deltas within ±10000, a key that is one printable character or a key name other than ContextMenu (or Shift+F10) and a code that is a key code, and well-formed NUL-free text of at most 4096 units; private and ineligible tabs are refused by tabOf. socketTabTools.test.mjs sends the shared hostile corpus over the socket in every field and checks what reaches the engine call (the sink): only checked shapes, or nothing; tabInput.test.mjs and hostileInputs.test.mjs run it through checkedInput directly. The engine checks again on its own (Build): the same per-action field list (Takes), private and crashed tabs, pages that aren't web pages (TakesInput), points outside the viewport (PointOf), keys it can't map or that open the context menu, NUL in key, code or text (KeyOf, Text), held-button transitions (a second down, an unmatched up, a click on a held button, and a down, up, click or dblclick while another is unanswered, which consumes its prime token and answers busy), present optional fields of the wrong type or value (button, clickCount, deltaX, deltaY, code, prime, token), more than four modifiers, coordinates above 100000, a token on a prime, and a send's prime token, which it spends before any other check so a refused send never holds one of its 16 slots, and a token binding the send to the documents prime saw (Dispatch); keys go with skip_if_unhandled (KeyEvent). packages/ardiacore/scripts/tab-tools-check.mjs exercises live, through the socket and one call at a time: the NUL refusals, out-of-viewport points, right clicks, the sequential held-button transitions (an unmatched up, a second down, a click on a held button), trusted delivery on a hidden background tab and the absence of any activation. No test sends overlapping presses, so the busy answer is unexercised. The engine's own copies of the field, NUL and context-menu checks sit behind the socket guard, so the corpus and the live run reach them only where the guard lets a value through",
    "checks": [
-    "apps/browser/src/state/automation/tabInput.ts#checkedInput",
-    "apps/browser/src/state/automation/tabInput.ts#isKeyName",
     "engine/ardiacore/src/ardia/core/ac_tab_input.cc#Dispatch",
     "engine/ardiacore/src/ardia/core/ac_tab_input_events.cc#KeyEvent",
     "engine/ardiacore/src/ardia/core/ac_tab_input_events.cc#KeyOf",
@@ -1987,9 +973,7 @@
    "guard": "The engine records console messages and network requests only from the primary page of tabs that aren't private and that DevTools may inspect (Recordable), into fixed rings of 200 console and 250 network entries per tab freed with the tab, messages clipped to 1000 UTF-16 units and addresses cut to origin and path with no user, password, query or fragment (DiagnosticsUrl); no headers or bodies are kept. Before the socket, redactText and redactUrl replace tokens, keys, passwords, JWTs, private keys and secret-looking path segments with [redacted]",
    "checks": [
     "engine/ardiacore/src/ardia/core/ac_tab_diagnostics.cc#Recordable",
-    "engine/ardiacore/src/ardia/core/ac_tab_diagnostics.cc#DiagnosticsUrl",
-    "apps/browser/src/state/automation/tabDiagnostics.ts#redactText",
-    "apps/browser/src/state/automation/tabDiagnostics.ts#redactUrl"
+    "engine/ardiacore/src/ardia/core/ac_tab_diagnostics.cc#DiagnosticsUrl"
    ],
    "detected": false
   },
@@ -2003,8 +987,7 @@
     "engine/chromium/src/chrome/browser/ardia/ac_extensions.cc#ac_extensions_configure",
     "engine/chromium/src/chrome/browser/ardia/ac_extension_sites.cc#SiteProblem",
     "engine/chromium/src/chrome/browser/ardia/ac_extension_sites.cc#RuntimeSitePattern",
-    "engine/chromium/src/chrome/browser/ardia/ac_extension_sites.cc#ChangeSite",
-    "apps/browser/src/state/extensions/sitePatterns.ts#extensionSitePattern"
+    "engine/chromium/src/chrome/browser/ardia/ac_extension_sites.cc#ChangeSite"
    ],
    "detected": false
   },
@@ -3080,14 +2063,58 @@
    "count": 7
   },
   {
-   "id": "app-document:omnibox-redirects",
-   "source": "page",
-   "guard": "Typed redirects remember a landing page's address, title and favicon, which the page chose, and are read back from omnibox-redirects.json, which the GPUI app also writes: readTypedRedirects ignores a document over 16 MiB, leaves a newer version untouched and never writes over it, keeps at most 256 profiles in a Map (a __proto__ key is a plain profile) and 500 rows each, takes a row only when both addresses are well-formed http(s) addresses (no spaces, controls or credentials, a plain host) on different sites and at most 8 KiB, cuts titles to 1024 characters, keeps a favicon only as an http(s) address of at most 8 KiB and clamps visits and times to finite counts; recordTypedRedirectVisit applies the same limits, writableTypedRedirects drops the oldest rows until a write fits the desktop hosts' 8 MiB limit, and a landing's later title or favicon only updates its own surviving row (updateTypedRedirectLanding), taken only while the tab shows the landing's site",
+   "id": "phone-sync:loginMirror",
+   "source": "sync",
+   "guard": "A desktop sealed pws record reaching the iPhone's app-private password mirror. The companion read-only view validates canonical HTTPS origins, record keys, bounded usernames/seals/owners and escaped-byte budgets. LoginIndex accepts only a bounded regular no-follow file whose authenticated content, activation, connection and digest match the device-only Keychain state. The new in-app vault service owns exactly state and key accounts; deleting them cannot delete unrelated app credentials. The password key requires user presence and is never synchronized. LoginsPublisher's existing rule table, epochs and locks activate a current view, hold transient unavailable reads, and revoke denied/off/disconnected or replaced state. The app-owned persisted opt-in replaces OS provider lookup, invalidates pending attempts immediately, and prevents refresh after opt-out or Remove Passwords. Keychain state/key cleanup, off markers and failed-delete retries retain the reviewed fail-closed behavior. All sync transitions use the existing serial queue, leases and connection serials; a late or timed-out transition cannot publish for a replaced connection. Stop Syncing revokes before deleting sync state; Change Folder clears read-side scopes and file cursors, retaining only queued app writes, and persists folder identity before granting access. A fresh accepted snapshot and its offered-content digest bind both picker rows and the locked handoff to the current folder. Disabled consent removes the enable marker instead of allocating a replacement file. Index, off marker, lock and opt-in are in one private Application Support directory excluded from backup; no credential-provider extension or shared login access group participates.",
    "checks": [
-    "apps/browser/src/state/omnibox/typedRedirectsStore.ts#readTypedRedirects",
-    "apps/browser/src/state/omnibox/typedRedirectsStore.ts#recordTypedRedirectVisit",
-    "apps/browser/src/state/omnibox/typedRedirectsStore.ts#updateTypedRedirectLanding",
-    "apps/browser/src/state/omnibox/typedRedirects.ts#noteTypedRedirectFavicon"
+    "packages/sync/src/companion/logins.ts#fillableOrigin",
+    "packages/sync/src/companion/logins.ts#viewLogins",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginOrigin.swift#fillable",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginRecords.swift#offered",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginRecords.swift#isSeal",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginIndex.swift#open",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginsRules.swift#decide",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginsPublisher.swift#revoke",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginsPublisher.swift#deny",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/KeychainLoginStore.swift#deleteAll",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/KeychainLoginStore.swift#kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/VaultLock.swift#held",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/RegularFile.swift#RegularFile",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaSync/SyncService.swift#dropLoginsConnection",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaSync/SyncService.swift#loginsView",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaSync/LoginsDriver.swift#LoginsDriver",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginRecords.swift#escapedBytes",
+    "packages/sync/src/companion/logins.ts#escapedBytes",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaSync/SyncService.swift#folderGeneration",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaSync/SyncService.swift#enqueue",
+    "packages/phone/ios/PhoneLogins.swift#providerState",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaSyncTests/SyncLoginsTransitionTests.swift#round7_blocker1_aConnectPausedBeforeItForgetsARetiredEngineCanNeverDeleteALaterConnectsState",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaSyncTests/SyncLoginsTransitionTests.swift#round7_blocker2b_aDeletionSeenByADiscardedOldFolderCycleStillShowsAfterChangeFolderToACopy",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaPasswordsTests/LoginsRulesTests.swift#round5_everyInputCombinationDecidesByTheFirstTableRowThatMatches",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaPasswordsTests/LoginRecordTests.swift#round6_blocker4_theWorstListAtTheLimitsFitsTheIndexFile",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaPasswordsTests/PublisherTests.swift#round6_blocker1_aRevokeThatCantTakeTheLockDeniesAtOnceAndStaysPendingUntilALockedPass",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaSyncTests/SyncLoginsParityTests.swift#round6_blocker4_theNativeChargeAndNumbersMatchTheShippedCompanion",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaPasswordsTests/LoginOriginTests.swift#noSharedHostileInputBecomesAnOrigin",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaSyncTests/SyncLoginsParityTests.swift#theNativeOriginRuleMatchesTheShippedCompanionBundle"
+   ],
+   "detected": false
+  },
+  {
+   "id": "phone-passwords:pageFill",
+   "source": "page",
+   "guard": "An explicit Fill Password action in Ardia's shown network page, normal or private. A native session binds the live opted-in driver and sync connection, shown-tab generation, host/window/scene, WebView identity, navigation and committed document. Synthetic HTML, loading/failing/insecure pages and background or replaced hosts are refused. A dedicated main-frame WKContentWorld captures an expiring one-use nonce and original document, focused username/current-password nodes, form owner, values and same-origin form action; prepare and commit require both location.origin and globalThis.origin to equal the native canonical HTTPS origin. Detached, hidden, disabled, readonly, replaced, ambiguous, new-password and cross-frame targets are refused. Native picker metadata comes only from the exact-origin encrypted mirror. One LAContext authenticates device ownership and unlocks the device-only Keychain key. Immediately before synchronous WebKit dispatch, the live session and target are rechecked inside LoginsFill.complete's nonwaiting vault lock. The renderer consumes the nonce and validates the original nodes, document, primary action and submit overrides before any write, preflights native value normalization on detached inputs, with structured arguments and no plaintext in React Native, page-world scripts, telemetry or replies. Dispatch is irreversible; later revocation cannot recall it, but it remains confined to the original authorized document and fields. Success is counted only on a boolean DOM acknowledgement, and private attempts never count.",
+   "checks": [
+    "packages/phone/ios/PageViewPasswords.swift#fillPassword",
+    "packages/phone/ios/PageViewPasswords.swift#current",
+    "packages/phone/ios/PhoneLogins.swift#session",
+    "packages/phone/ios/PhoneLogins.swift#dispatch",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaBrowser/Web/PagePasswordFields.swift#prepare",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaBrowser/Web/PagePasswordFields.swift#commit",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaBrowser/Web/WebTab.swift#loadHTML",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/RequestedOrigin.swift#canonical",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/LoginsFill.swift#complete",
+    "packages/phone/ios/ArdiaKit/Sources/ArdiaPasswords/KeychainLoginStore.swift#deleteAll",
+    "packages/phone/ios/ArdiaKit/Tests/ArdiaPasswordsTests/DestinationFillTests.swift#theHandoffRefusesEveryOtherDestination"
    ],
    "detected": false
   },

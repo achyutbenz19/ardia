@@ -571,8 +571,8 @@ describe('engine-key', { concurrency: true }, () => {
       await git('add', '-A')
       await git('commit', '-q', '-m', 'a ** in the middle')
       const refused = await run(['--platform', 'linux'])
-      assert.notEqual(refused.status, 0)
-      assert.match(refused.stderr, /engine\/\*\*\/tests is not a relative path pattern with \*\* only at its end/)
+      assert.equal(refused.status, 1)
+      assert.match(refused.stderr, /^engine-key: .*engine\/\*\*\/tests is not a relative path pattern with \*\* only at its end/)
     }),
   )
 
@@ -626,19 +626,21 @@ describe('engine-key', { concurrency: true }, () => {
       write('engine/patches/series', series.replace('chromium chromium-linux-only.patch linux', 'chromium chromium-linux-only.patch windows'))
       await assert.rejects(() => commit())
       const unknown = await run(['--platform', 'macos'])
-      assert.notEqual(unknown.status, 0)
-      assert.match(unknown.stderr, /engine\/patches\/series is invalid: series:4: unknown platform windows/)
+      assert.equal(unknown.status, 1)
+      assert.match(unknown.stderr, /^engine-key: .*engine\/patches\/series is invalid: series:4: unknown platform windows/)
       write('engine/patches/series', series)
       write('engine/patches/chromium-unlisted.patch', 'unlisted\n')
       await assert.rejects(() => commit())
-      assert.match((await run(['--platform', 'linux'])).stderr, /patches missing from series: chromium-unlisted\.patch/)
+      const unlisted = await run(['--platform', 'linux'])
+      assert.equal(unlisted.status, 1)
+      assert.match(unlisted.stderr, /^engine-key: .*patches missing from series: chromium-unlisted\.patch/)
     }),
   )
 
   test(
     'the Linux layer apply.sh copies exactly what copies.tsv lists and rejects malformed rows',
     { skip: spawnSync('rsync', ['--version']).status !== 0 && 'needs rsync' },
-    withFixture(async ({ root, keys, write, commitOnly, batch, git, change }) => {
+    withFixture(async ({ root, keys, write, commitOnly, batch, git, change, run }) => {
       const src = mkdtempSync(join(tmpdir(), 'engine-key-src-'))
       try {
         for (const [, target] of copies.filter(([source]) => source.startsWith('engine/chromium/'))) {
@@ -692,6 +694,9 @@ describe('engine-key', { concurrency: true }, () => {
         for (const msg of await batch(badRevs.map((rev) => ['linux', rev]))) {
           assert.match(msg, /^error .*copies\.tsv:2/)
         }
+        const badRowCli = await run(['--platform', 'linux', badRevs[0]])
+        assert.equal(badRowCli.status, 1)
+        assert.match(badRowCli.stderr, /^engine-key: .*copies\.tsv:2/)
       } finally {
         rmSync(src, { recursive: true, force: true })
       }
@@ -741,10 +746,15 @@ describe('engine-key', { concurrency: true }, () => {
       assert.equal(eqLinux.stdout.trim(), linux)
       if (process.platform === 'darwin') assert.equal(native.stdout.trim(), macos)
       if (process.platform === 'linux') assert.equal(native.stdout.trim(), linux)
-      assert.notEqual(badPlat.status, 0)
+      assert.equal(badPlat.status, 1)
+      assert.match(badPlat.stderr, /^engine-key: unknown platform bsd: macos, linux or win/)
       assert.notEqual(bogus.status, 0)
+      assert.match(bogus.stderr, /unrecognized arguments: --bogus/)
       assert.equal(help.status, 0)
       assert.match(platHelp.stdout, /--platform macos\|linux\|win/)
+      const badRev = await run(['--platform', 'macos', 'no-such-commit'])
+      assert.equal(badRev.status, 1)
+      assert.match(badRev.stderr, /^engine-key: no-such-commit isn't a commit or tree/)
 
       await change('engine/patches/chromium-shared.patch', 'later\n')
       assert.equal(await key('macos', 'HEAD~1'), macos)
@@ -753,15 +763,17 @@ describe('engine-key', { concurrency: true }, () => {
 
       await git('rm', '-q', 'packages/ardiacore/ios/page_script.js')
       await git('commit', '-q', '-m', 'no page script')
-      assert.match((await run(['--platform', 'linux'])).stderr, /copies packages\/ardiacore\/ios\/page_script\.js, which is not there/)
+      const noPageScript = await run(['--platform', 'linux'])
+      assert.equal(noPageScript.status, 1)
+      assert.match(noPageScript.stderr, /^engine-key: .*copies packages\/ardiacore\/ios\/page_script\.js, which is not there/)
       assert.equal((await run(['--platform', 'macos'])).status, 0)
       write('packages/ardiacore/ios/page_script.js', 'page\n')
       await commit()
       await git('rm', '-q', '-r', '--cached', 'apps/browser/assets/offline-game')
       await git('commit', '-q', '-m', 'no game')
       const result = await run(['--platform', 'macos'])
-      assert.notEqual(result.status, 0)
-      assert.match(result.stderr, /has no apps\/browser\/assets\/offline-game/)
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, /^engine-key: .*has no apps\/browser\/assets\/offline-game/)
     }),
   )
 
@@ -1149,6 +1161,14 @@ describe('engine-key', { concurrency: true }, () => {
         assert.match(out[off + 1], /^[0-9a-f]{40}$/, `${line} macos`)
         assert.match(out[off + 2], /^[0-9a-f]{40}$/, `${line} linux`)
       })
+      const [invalidCli, extraCli] = await Promise.all([
+        fx.run(['--platform', 'win', badRevs[0]]),
+        fx.run(['--platform', 'win', extraRevs[0]]),
+      ])
+      assert.equal(invalidCli.status, 1)
+      assert.match(invalidCli.stderr, /^engine-key: .*trees must be a list of relative paths/)
+      assert.equal(extraCli.status, 1)
+      assert.match(extraCli.stderr, /^engine-key: .*engine\/ardiacore-extra` is a layer for win/)
 
       if (process.platform !== 'win32') {
         rmSync(join(fx.root, 'scripts/windows/engine/inputs/Ardia.ico'))
@@ -1160,12 +1180,20 @@ describe('engine-key', { concurrency: true }, () => {
         rmSync(listed)
         symlinkSync('series-win.real', listed)
         const symSeries = await fx.commitOnly('a symlinked series-win')
-        const [iconRes, seriesRes] = await fx.batch([
-          ['win', symIcon],
-          ['win', symSeries],
+        const [iconRes, seriesRes, iconCli] = await Promise.all([
+          fx.batch([
+            ['win', symIcon],
+            ['win', symSeries],
+          ]),
+          fx.run(['--platform', 'win', symSeries]),
+          fx.run(['--platform', 'win', symIcon]),
         ])
-        assert.match(iconRes, /scripts\/windows\/engine\/inputs\/Ardia\.ico are symlinks/)
-        assert.match(seriesRes, /scripts\/windows\/engine\/series-win is a symlink/)
+        assert.match(iconRes[0], /scripts\/windows\/engine\/inputs\/Ardia\.ico are symlinks/)
+        assert.match(iconRes[1], /scripts\/windows\/engine\/series-win is a symlink/)
+        assert.equal(iconCli.status, 1)
+        assert.match(iconCli.stderr, /^engine-key: .*scripts\/windows\/engine\/inputs\/Ardia\.ico are symlinks/)
+        assert.equal(seriesRes.status, 1)
+        assert.match(seriesRes.stderr, /^engine-key: .*scripts\/windows\/engine\/series-win is a symlink/)
       }
     }),
   )
@@ -1248,6 +1276,9 @@ describe('engine-key', { concurrency: true }, () => {
       }
       const badOut = await fx.batch(badRevs.flatMap((rev) => ['macos', 'linux', 'win'].map((p) => [p, rev])))
       for (const msg of badOut) assert.match(msg, /^error .*unknown platform/)
+      const badSelCli = await fx.run(['--platform', 'macos', badRevs[0]])
+      assert.equal(badSelCli.status, 1)
+      assert.match(badSelCli.stderr, /^engine-key: .*unknown platform/)
     }),
   )
 

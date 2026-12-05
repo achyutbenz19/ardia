@@ -61,3 +61,44 @@ pub(super) fn drawable_fits(drawable: Size<DevicePixels>, view: Size<DevicePixel
     drawable == view && drawable.width.0 > 0 && drawable.height.0 > 0
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::size;
+
+    #[test]
+    fn only_one_first_frame_is_drawn_synchronously() {
+        let mut first_frame = FirstFrame::from_setting(None);
+        assert!(first_frame.claim());
+        assert!(!first_frame.claim());
+        assert!(!first_frame.claim());
+    }
+
+    #[test]
+    fn the_kill_switch_hands_every_frame_to_the_frame_source() {
+        let mut first_frame = FirstFrame::from_setting(Some("0"));
+        assert!(!first_frame.claim());
+        assert!(FirstFrame::from_setting(Some("1")).claim());
+        assert!(!FirstFrame::from_setting(Some(" 0 ")).claim());
+    }
+
+    #[test]
+    fn a_window_that_already_drew_keeps_its_frame_source() {
+        let mut first_frame = FirstFrame::from_setting(None);
+        first_frame.forgo();
+        assert!(!first_frame.claim());
+    }
+
+    #[test]
+    fn a_mismatched_or_empty_drawable_is_not_used() {
+        let view = size(DevicePixels(2200), DevicePixels(1480));
+        assert!(drawable_fits(view, view));
+        assert!(!drawable_fits(
+            size(DevicePixels(1100), DevicePixels(740)),
+            view
+        ));
+        assert!(!drawable_fits(size(DevicePixels(1), DevicePixels(1)), view));
+        let empty = size(DevicePixels(0), DevicePixels(0));
+        assert!(!drawable_fits(empty, empty));
+    }
+}

@@ -905,6 +905,11 @@ impl BrowserState {
         if update.url.is_some() || update.engine_tab_id.is_some() || update.requested.is_some() {
             return false;
         }
+        if self.settings.share_tabs_across_windows
+            && (update.title.is_some() || update.favicon.is_some() || update.security.is_some())
+        {
+            return false;
+        }
         let Some(tab) = self.tabs.get(id) else {
             return false;
         };

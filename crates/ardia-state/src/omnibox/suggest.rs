@@ -13,6 +13,7 @@ use crate::omnibox::url::{
 };
 use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
 use std::borrow::Cow;
+use std::collections::HashMap;
 
 const DAY_MS: f64 = 86_400_000.0;
 const MAX_INDEXED_SHOWN: usize = 2048;
@@ -348,11 +349,11 @@ impl Candidate {
 #[derive(Clone, Debug, Default)]
 pub struct SuggestionIndex {
     pages: Vec<Candidate>,
-    by_key: FxHashMap<String, usize>,
-    trigrams: FxHashMap<[u8; 3], Vec<u32>>,
+    by_key: HashMap<String, usize>,
+    trigrams: HashMap<[u8; 3], Vec<u32>>,
 }
 
-fn push_trigrams(map: &mut FxHashMap<[u8; 3], Vec<u32>>, text: &str, idx: u32) {
+fn push_trigrams(map: &mut HashMap<[u8; 3], Vec<u32>>, text: &str, idx: u32) {
     let bytes = text.as_bytes();
     if bytes.len() < 3 {
         return;
@@ -386,8 +387,7 @@ impl SuggestionIndex {
                 c
             })
             .collect();
-        let marked: FxHashMap<&str, &Candidate> =
-            marks.iter().map(|c| (c.key.as_str(), c)).collect();
+        let marked: HashMap<&str, &Candidate> = marks.iter().map(|c| (c.key.as_str(), c)).collect();
         for h in history {
             let mut c = Candidate::new(h.url, h.title, h.favicon);
             if index.by_key.contains_key(&c.key) {
@@ -541,7 +541,7 @@ struct Query<'q> {
     word: bool,
     segment_starts: Option<[String; 2]>,
     spaced_tokens: Vec<(String, bool, bool)>,
-    spaced_q: String,
+    spaced_q: Option<String>,
 }
 
 fn is_word(text: &str) -> bool {
@@ -568,11 +568,7 @@ impl<'q> Query<'q> {
             word: is_word(q),
             needle,
             spaced_tokens,
-            spaced_q: if tokens.len() == 1 && q.chars().count() < 2 {
-                format!(" {q}")
-            } else {
-                String::new()
-            },
+            spaced_q: (tokens.len() == 1 && q.chars().count() < 2).then(|| format!(" {q}")),
             tokens,
             q,
         }
@@ -641,7 +637,15 @@ impl<'q> Query<'q> {
         match ti {
             Some(0) => s += 40.0,
             Some(_) if long => s += 20.0,
-            _ if !long && self.word && c.title_words.contains(self.spaced_q.as_str()) => s += 20.0,
+            _ if !long
+                && self.word
+                && self
+                    .spaced_q
+                    .as_deref()
+                    .is_some_and(|spaced| c.title_words.contains(spaced)) =>
+            {
+                s += 20.0
+            }
             _ => {}
         }
         s

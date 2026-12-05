@@ -3150,8 +3150,8 @@ pub fn settle_after(
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DropLanes {
     pub order: Rc<Vec<TabId>>,
-    pub pins: Rc<HashMap<TabId, Option<TabPin>>>,
-    pub groups: Rc<HashMap<TabId, GroupId>>,
+    pub pins: Rc<FxHashMap<TabId, Option<TabPin>>>,
+    pub groups: Rc<FxHashMap<TabId, GroupId>>,
     pub splits: SplitRows,
     pub folded: FoldedHeads,
 }

@@ -337,3 +337,359 @@ impl Element for EffectLayer {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        BackdropGradient, BackdropGradients, Context, GrainLayer, GrainTexture, IntoElement,
+        LiquidGlassStyle, Render, RequestFrameOptions, ScaledPixels, TestAppContext,
+        VisualEffectRegion, WindowBackgroundAppearance, WindowHandle, liquid_glass, point,
+        prelude::*, rgb, rgba, size,
+    };
+
+    struct EffectView {
+        shown: bool,
+        opacity: f32,
+        clip: bool,
+    }
+
+    impl Render for EffectView {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let mut root = div().size_full().opacity(self.opacity);
+            if self.shown {
+                root = root
+                    .child(
+                        visual_effect(VisualEffectMaterial::HudWindow)
+                            .absolute()
+                            .left(px(10.))
+                            .top(px(20.))
+                            .w(px(100.))
+                            .h(px(50.))
+                            .rounded_tl(px(12.))
+                            .rounded_br(px(400.))
+                            .bg(rgb(0x202020))
+                            .blending(VisualEffectBlending::WithinWindow)
+                            .state(VisualEffectState::Active)
+                            .emphasized(true)
+                            .child(div().size(px(10.)).bg(rgb(0xff0000))),
+                    )
+                    .child(
+                        liquid_glass()
+                            .absolute()
+                            .left(px(190.))
+                            .top(px(0.))
+                            .size(px(30.))
+                            .style(LiquidGlassStyle::Regular),
+                    )
+                    .child(
+                        div()
+                            .absolute()
+                            .left(px(200.))
+                            .top(px(0.))
+                            .size(px(40.))
+                            .when(self.clip, |this| this.overflow_hidden().w(px(20.)))
+                            .child(
+                                visual_effect(VisualEffectMaterial::Sidebar)
+                                    .id("named")
+                                    .size(px(40.))
+                                    .material(VisualEffectMaterial::Menu),
+                            ),
+                    );
+            }
+            root
+        }
+    }
+
+    fn open(cx: &mut TestAppContext, composites: bool) -> WindowHandle<EffectView> {
+        let window = cx.add_window(|_, _| EffectView {
+            shown: true,
+            opacity: 1.,
+            clip: false,
+        });
+        let platform_window = cx.test_window(window.into());
+        platform_window.set_composites_visual_effects(composites);
+        platform_window.set_composites_liquid_glass(composites);
+        window
+            .update(cx, |_, window, _| {
+                window.set_background_appearance(WindowBackgroundAppearance::Transparent);
+                window.refresh();
+            })
+            .unwrap();
+        cx.run_until_parked();
+        window
+    }
+
+    fn change(
+        cx: &mut TestAppContext,
+        window: WindowHandle<EffectView>,
+        update: impl FnOnce(&mut EffectView),
+    ) {
+        window
+            .update(cx, |view, _, cx| {
+                update(view);
+                cx.notify();
+            })
+            .unwrap();
+        cx.run_until_parked();
+    }
+
+    fn shown<V: 'static>(
+        cx: &mut TestAppContext,
+        window: WindowHandle<V>,
+    ) -> Vec<VisualEffectRegion> {
+        let platform_window = cx.test_window(window.into());
+        platform_window.simulate_frame_request(RequestFrameOptions {
+            require_presentation: true,
+            ..RequestFrameOptions::default()
+        });
+        platform_window.visual_effects()
+    }
+
+    fn scaled(x: f32, y: f32, width: f32, height: f32) -> Bounds<ScaledPixels> {
+        Bounds {
+            origin: point(ScaledPixels(x), ScaledPixels(y)),
+            size: size(ScaledPixels(width), ScaledPixels(height)),
+        }
+    }
+
+    #[crate::test]
+    fn visual_effects_are_shown_beneath_their_children_in_paint_order(cx: &mut TestAppContext) {
+        let window = open(cx, true);
+        let regions = shown(cx, window);
+        assert_eq!(regions.len(), 2);
+
+        let hud = regions[0].clone();
+        assert_eq!(hud.bounds, scaled(20., 40., 200., 100.));
+        assert_eq!(hud.material, VisualEffectMaterial::HudWindow);
+        assert_eq!(hud.blending, VisualEffectBlending::WithinWindow);
+        assert_eq!(hud.state, VisualEffectState::Active);
+        assert!(hud.emphasized);
+        assert_eq!(
+            hud.corner_radii,
+            Corners {
+                top_left: ScaledPixels(24.),
+                top_right: ScaledPixels(0.),
+                bottom_right: ScaledPixels(50.),
+                bottom_left: ScaledPixels(0.),
+            }
+        );
+        assert_ne!(hud.id & (1 << 63), 0);
+
+        let named = regions[1].clone();
+        assert_eq!(named.bounds, scaled(400., 0., 80., 80.));
+        assert_eq!(named.material, VisualEffectMaterial::Menu);
+        assert_eq!(named.blending, VisualEffectBlending::BehindWindow);
+        assert_eq!(named.state, VisualEffectState::FollowsWindowActiveState);
+        assert!(!named.emphasized);
+        assert!(!named.is_clipped());
+        assert_eq!(named.id & (1 << 63), 0);
+        assert_eq!(named.appearance, BackdropAppearance::System);
+        assert_eq!(named.layers, None);
+        assert_eq!(named.alpha, 1.);
+
+        window
+            .update(cx, |_, window, _| {
+                let scene = &window.rendered_frame.scene;
+                let glass = scene.liquid_glass_regions[0];
+                assert!(glass.order < named.order);
+                let red = scene
+                    .quads
+                    .iter()
+                    .find(|quad| quad.bounds == scaled(20., 40., 20., 20.))
+                    .expect("the child is painted");
+                assert!(red.order > hud.order);
+                let background = scene
+                    .quads
+                    .iter()
+                    .find(|quad| quad.bounds == hud.bounds)
+                    .expect("the element's own background is painted");
+                assert!(background.order <= hud.order);
+                assert_eq!(scene.attached_native_views().count(), 0);
+            })
+            .unwrap();
+    }
+
+    #[crate::test]
+    fn visual_effects_follow_bounds_and_clipping_and_go_when_not_painted(cx: &mut TestAppContext) {
+        let window = open(cx, true);
+        let ids = shown(cx, window)
+            .iter()
+            .map(|region| region.id)
+            .collect::<Vec<_>>();
+
+        change(cx, window, |view| view.clip = true);
+        let named = shown(cx, window)[1].clone();
+        assert!(named.is_clipped());
+        assert_eq!(named.visible_bounds(), scaled(400., 0., 40., 80.));
+
+        change(cx, window, |view| view.opacity = 0.5);
+        let faded = shown(cx, window);
+        assert_eq!(
+            faded.iter().map(|region| region.id).collect::<Vec<_>>(),
+            ids,
+            "a material fading with its element stays native, even partly over the glass"
+        );
+        assert!(faded.iter().all(|region| region.alpha == 0.5));
+        window
+            .update(cx, |_, window, _| {
+                let glass = &window.rendered_frame.scene.liquid_glass_regions;
+                assert_eq!(glass.len(), 1);
+                assert_eq!(glass[0].alpha, 0.5);
+            })
+            .unwrap();
+
+        change(cx, window, |view| view.opacity = 0.);
+        assert!(shown(cx, window).is_empty());
+
+        change(cx, window, |view| view.opacity = 1.);
+        let opaque = shown(cx, window);
+        assert_eq!(
+            opaque.iter().map(|region| region.id).collect::<Vec<_>>(),
+            ids
+        );
+        assert!(opaque.iter().all(|region| region.alpha == 1.));
+
+        change(cx, window, |view| view.shown = false);
+        assert!(shown(cx, window).is_empty());
+        window
+            .update(cx, |_, window, _| {
+                assert!(window.rendered_frame.scene.native_views.is_empty());
+            })
+            .unwrap();
+    }
+
+    #[crate::test]
+    fn visual_effects_only_paint_their_children_where_the_platform_has_no_materials(
+        cx: &mut TestAppContext,
+    ) {
+        let window = open(cx, false);
+        assert!(shown(cx, window).is_empty());
+        window
+            .update(cx, |_, window, _| {
+                assert!(!window.composites_visual_effects());
+                let scene = &window.rendered_frame.scene;
+                assert!(scene.visual_effect_regions.is_empty());
+                assert!(
+                    scene
+                        .quads
+                        .iter()
+                        .any(|quad| quad.bounds == scaled(20., 40., 20., 20.))
+                );
+            })
+            .unwrap();
+    }
+
+    struct FloatingPanel {
+        opacity: f32,
+        x: f32,
+    }
+
+    fn panel_layers() -> VisualEffectLayers {
+        VisualEffectLayers {
+            tint: Some(rgba(0x10101040)),
+            gradients: BackdropGradients {
+                base: Some(BackdropGradient::even(
+                    &[rgba(0xff0000ff), rgba(0x0000ffff)],
+                    [0.5, 1.],
+                    [0.5, 0.],
+                )),
+                overlay: None,
+                opacity: 0.6,
+            },
+            grain: Some(GrainLayer {
+                texture: GrainTexture::Sand,
+                intensity: 0.3,
+                seed: 7,
+            }),
+            display_p3: true,
+        }
+    }
+
+    impl Render for FloatingPanel {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .size_full()
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(self.x))
+                        .top(px(0.))
+                        .w(px(120.))
+                        .h(px(200.))
+                        .opacity(self.opacity)
+                        .child(
+                            visual_effect(VisualEffectMaterial::Raw(29))
+                                .id("panel")
+                                .size_full()
+                                .emphasized(true)
+                                .appearance(BackdropAppearance::Dark)
+                                .layers(panel_layers())
+                                .child(div().size(px(10.)).bg(rgb(0x00ff00))),
+                        ),
+                )
+                .child(
+                    liquid_glass()
+                        .absolute()
+                        .left(px(20.))
+                        .top(px(20.))
+                        .size(px(40.)),
+                )
+        }
+    }
+
+    #[crate::test]
+    fn a_floating_panel_keeps_its_raw_material_appearance_and_layers_while_it_fades(
+        cx: &mut TestAppContext,
+    ) {
+        let window = cx.add_window(|_, _| FloatingPanel { opacity: 1., x: 0. });
+        let platform_window = cx.test_window(window.into());
+        platform_window.set_composites_visual_effects(true);
+        platform_window.set_composites_liquid_glass(true);
+        window
+            .update(cx, |_, window, _| {
+                window.set_background_appearance(WindowBackgroundAppearance::Transparent);
+                window.refresh();
+            })
+            .unwrap();
+        cx.run_until_parked();
+
+        let panel = shown(cx, window)[0].clone();
+        assert_eq!(panel.material, VisualEffectMaterial::Raw(29));
+        assert!(panel.emphasized);
+        assert_eq!(panel.appearance, BackdropAppearance::Dark);
+        assert_eq!(panel.layers.as_deref(), Some(&panel_layers()));
+        assert_eq!(panel.alpha, 1.);
+
+        for (opacity, x) in [(0.25, 30.), (0.7, 10.)] {
+            window
+                .update(cx, |view, _, cx| {
+                    view.opacity = opacity;
+                    view.x = x;
+                    cx.notify();
+                })
+                .unwrap();
+            cx.run_until_parked();
+            let regions = shown(cx, window);
+            assert_eq!(regions.len(), 1);
+            let fading = &regions[0];
+            assert_eq!(fading.id, panel.id);
+            assert_eq!(fading.alpha, opacity);
+            assert_eq!(fading.material, VisualEffectMaterial::Raw(29));
+            assert_eq!(fading.layers, panel.layers);
+            window
+                .update(cx, |_, window, _| {
+                    let scene = &window.rendered_frame.scene;
+                    let glass = &scene.liquid_glass_regions[0];
+                    assert!(glass.visible_bounds().intersects(&fading.visible_bounds()));
+                    assert!(glass.order > fading.order);
+                    let child = scene
+                        .quads
+                        .iter()
+                        .find(|quad| quad.bounds == scaled(x * 2., 0., 20., 20.))
+                        .expect("the child is painted");
+                    assert!(child.order > fading.order);
+                })
+                .unwrap();
+        }
+    }
+}

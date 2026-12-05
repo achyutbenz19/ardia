@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import baseline from "./gpui-invariants-baseline.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -81,9 +82,27 @@ test("desktop internal URLs are routed and native routes render through the GPUI
   assert.deepEqual([...new Set(unrouted)], []);
 });
 
+test("desktop settings panes, sections and deep-link targets have a native counterpart", () => {
+  const rows = read(`${ui}/settings/rows.rs`);
+  const sections = new Set(matches(rows, /\brow\(\s*"([a-z]+)\.[^"]+"\s*,\s*\w+\s*,\s*"[^"]+"/g));
+  requireParity(baseline.settingsPanes, sections);
+  const nativeSections = new Set([...rows.matchAll(/\brow\(\s*"([a-z]+)\.[^"]+"\s*,\s*\w+\s*,\s*"([^"]+)"/g)].map(([, pane, title]) => `${pane}/${title}`));
+  requireParity(baseline.settingsSections, nativeSections, {
+    "appearance/Window buttons": "Desktop compositor-specific title bar controls",
+    "profiles/For all profiles": "GPUI places the shared profile controls in their feature sections",
+  });
+  for (const section of baseline.settingsLinks) assert.ok(settingsTargets().has(section.toLowerCase()), `Settings destination ${section}`);
+});
+
 test("desktop default shortcuts and native menu actions are registered in GPUI", () => {
   const rustCatalog = read(`${state}/commands.rs`);
   const ids = new Map([...rustCatalog.matchAll(/^    (\w+) = "([^"]+)",/gm)].map(([, variant, id]) => [variant, id]));
+  const nativeKeys = new Set();
+  for (const [, id, rest] of rustCatalog.matchAll(/^    \w+ = "([^"]+)",([^\n]+);/gm)) {
+    for (const [, keys] of rest.matchAll(/\bkeys\(([^)]+)\)/g)) {
+      for (const key of quoted(keys)) nativeKeys.add(`${id} ${key}`);
+    }
+  }
   const nativeMenus = production(read("crates/ardia-engine/src/macos/menu.rs"));
   const actions = new Set(matches(nativeMenus, /\bcommand\(\s*(?:&?format!\([^\n]+?\)|&entry\.title|"[^"]+")\s*,\s*"([^"]+)"/g));
   for (const id of matches(nativeMenus, /\bentries\(\s*&context\.\w+\s*,\s*"([^"]+)"/g)) actions.add(id);
@@ -91,8 +110,11 @@ test("desktop default shortcuts and native menu actions are registered in GPUI",
   const appMenuActions = matches(menuBridge, /^\s*"([^"]+)"(?:\s*\|\s*"[^"]+")*\s*=>/gm);
   requireParity([...actions], new Set([...ids.values(), ...appMenuActions]));
   const macSwitcher = block(rustCatalog, /const SWITCHER: [^=]+=[^\[]*\[([\s\S]*?)\];/, "GPUI tab switcher variants");
-  const switcherVariants = [...macSwitcher.matchAll(/\b(?:var|variant)\("([^"]+)",/g)];
-  assert.ok(switcherVariants.length > 0, "GPUI declares tab switcher variants");
+  for (const [, variant, keys] of macSwitcher.matchAll(/\b(?:var|variant)\("([^"]+)"[\s\S]*?&\[((?:"[^"\n]+"(?:\s*,\s*)?)*)\]/g)) {
+    for (const key of quoted(keys)) nativeKeys.add(`tabSwitcher:${variant} ${key}`);
+  }
+  assert.ok(baseline.defaultShortcuts.some((key) => key.startsWith("tabSwitcher:")), "the baseline declares tab switcher keys");
+  requireParity(baseline.defaultShortcuts, nativeKeys);
 });
 
 function expressionAt(source, start) {

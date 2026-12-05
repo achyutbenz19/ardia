@@ -118,18 +118,17 @@ fn start(dir: &Path, poster: Arc<Capture>) -> ardia_telemetry::ClientSession {
 }
 
 fn flush_until_sent(poster: &Capture, events: &[&str]) -> bool {
-    if let Some(client) = ardia_telemetry::client() {
-        let _ = client.flush_now(Duration::from_secs(2));
-    } else {
-        ardia_telemetry::flush();
-    }
-    let has_all = || {
+    wait_for(SETTLE, || {
+        if let Some(client) = ardia_telemetry::client() {
+            let _ = client.flush_now(Duration::from_secs(2));
+        } else {
+            ardia_telemetry::flush();
+        }
         let names = poster.names();
         events
             .iter()
             .all(|event| names.iter().any(|name| name == event))
-    };
-    has_all() || wait_for(Duration::from_millis(250), has_all)
+    })
 }
 
 fn flush_sends_nothing(poster: &Capture) -> bool {

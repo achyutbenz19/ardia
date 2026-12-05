@@ -587,3 +587,551 @@ fn point_from_etagere(value: etagere::Point) -> Point<DevicePixels> {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use dispatch2::DispatchQueueAttr;
+    use gpui::{PlatformAtlas, point, size};
+    use objc2_metal::{MTLCreateSystemDefaultDevice, MTLGPUFamily};
+    use std::borrow::Cow;
+    use std::sync::atomic::AtomicUsize;
+
+    #[test]
+    fn test_remove_clears_stale_keys_from_tiles_by_key() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+
+        let small = Size {
+            width: DevicePixels(64),
+            height: DevicePixels(64),
+        };
+
+        let key_a = make_image_key(1, 0);
+        let key_b = make_image_key(2, 0);
+        let key_c = make_image_key(3, 0);
+
+        let tile_a = insert_tile(&atlas, key_a.clone(), small);
+        let tile_b = insert_tile(&atlas, key_b.clone(), small);
+        let tile_c = insert_tile(&atlas, key_c.clone(), small);
+
+        assert_eq!(tile_a.texture_id, tile_b.texture_id);
+        assert_eq!(tile_b.texture_id, tile_c.texture_id);
+
+        // Remove A: texture still has B and C, so it stays.
+        // The key for A must be removed from tiles_by_key.
+        atlas.remove(&key_a);
+
+        // Remove B: texture still has C.
+        atlas.remove(&key_b);
+
+        // Remove C: texture becomes unreferenced and is deleted.
+        atlas.remove(&key_c);
+
+        // Re-inserting A must allocate a fresh tile on a new texture,
+        // NOT return a stale tile referencing the deleted texture.
+        let tile_a2 = insert_tile(&atlas, key_a, small);
+        assert_eq!(tile_a2.texture_id, tile_a.texture_id);
+
+        // The texture must actually exist — this would panic before the fix.
+        assert!(atlas.metal_texture(tile_a2.texture_id).is_some());
+    }
+
+    #[test]
+    fn test_metal_texture_is_none_after_last_tile_removed() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+
+        let key = make_image_key(1, 0);
+        let tile = insert_tile(
+            &atlas,
+            key.clone(),
+            Size {
+                width: DevicePixels(64),
+                height: DevicePixels(64),
+            },
+        );
+        assert!(atlas.metal_texture(tile.texture_id).is_some());
+
+        // A scene built before the removal may still carry `tile`; looking its
+        // texture up must report the gap instead of panicking.
+        atlas.remove(&key);
+        assert!(atlas.metal_texture(tile.texture_id).is_none());
+    }
+
+    #[test]
+    fn test_remove_deallocates_tile_space_for_reuse() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+
+        let small = Size {
+            width: DevicePixels(64),
+            height: DevicePixels(64),
+        };
+        let big = Size {
+            width: DevicePixels(350),
+            height: DevicePixels(350),
+        };
+
+        let keeper_key = make_image_key(1, 0);
+        let big_key_a = make_image_key(2, 0);
+        let big_key_b = make_image_key(3, 0);
+
+        let keeper_tile = insert_tile(&atlas, keeper_key, small);
+        let tile_a = insert_tile(&atlas, big_key_a.clone(), big);
+        assert_eq!(keeper_tile.texture_id, tile_a.texture_id);
+
+        atlas.remove(&big_key_a);
+        let tile_b = insert_tile(&atlas, big_key_b, big);
+        assert_eq!(tile_b.texture_id, keeper_tile.texture_id);
+    }
+
+    #[test]
+    fn a_removed_tile_is_not_reused_until_frames_that_read_it_finish() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let big = Size {
+            width: DevicePixels(350),
+            height: DevicePixels(350),
+        };
+        let small = Size {
+            width: DevicePixels(64),
+            height: DevicePixels(64),
+        };
+        let keeper = insert_tile(&atlas, make_image_key(1, 0), small);
+        let old_key = make_image_key(2, 0);
+        let old_tile = insert_tile(&atlas, old_key.clone(), big);
+        assert_eq!(old_tile.texture_id, keeper.texture_id);
+
+        let gpu_reads = atlas.gpu_reads();
+        let in_flight = gpu_reads.begin();
+        atlas.remove(&old_key);
+        assert_eq!(atlas.retired_tile_count(), 1);
+        assert!(atlas.metal_texture(old_tile.texture_id).is_some());
+
+        let while_reading = insert_tile(&atlas, make_image_key(3, 0), big);
+        assert_ne!(
+            while_reading.texture_id, old_tile.texture_id,
+            "a frame still reads the old tile, so its space stays allocated"
+        );
+
+        gpu_reads.finish(in_flight);
+        let after_reading = insert_tile(&atlas, make_image_key(4, 0), big);
+        assert_eq!(atlas.retired_tile_count(), 0);
+        assert_eq!(after_reading.texture_id, old_tile.texture_id);
+    }
+
+    #[test]
+    fn finished_frames_free_retired_tiles_without_another_insert() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let atlas = Arc::new(atlas);
+        let reclaimer = AtlasReclaimer::new(&atlas);
+        let notified = Arc::new(AtomicUsize::new(0));
+        let counted = notified.clone();
+        atlas.gpu_reads().notify_reclaimable_with(Arc::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }));
+        let small = Size {
+            width: DevicePixels(64),
+            height: DevicePixels(64),
+        };
+        let first = make_image_key(1, 0);
+        let second = make_image_key(2, 0);
+        let tile = insert_tile(&atlas, first.clone(), small);
+        insert_tile(&atlas, second.clone(), small);
+
+        let gpu_reads = atlas.gpu_reads();
+        let in_flight = gpu_reads.begin();
+        atlas.remove(&first);
+        atlas.remove(&second);
+        assert_eq!(atlas.retired_tile_count(), 2);
+        assert!(atlas.metal_texture(tile.texture_id).is_some());
+
+        gpu_reads.finish(in_flight);
+        assert_eq!(
+            notified.load(Ordering::SeqCst),
+            1,
+            "the finished frame asks for the retired tiles to be reclaimed"
+        );
+        reclaimer.reclaim_now();
+        assert_eq!(atlas.retired_tile_count(), 0);
+        assert!(
+            atlas.metal_texture(tile.texture_id).is_none(),
+            "the emptied texture is released with no further insert"
+        );
+
+        let idle = gpu_reads.begin();
+        gpu_reads.finish(idle);
+        assert_eq!(
+            notified.load(Ordering::SeqCst),
+            1,
+            "frames with nothing retired don't wake the main queue"
+        );
+    }
+
+    #[test]
+    fn a_frame_finishing_while_a_tile_retires_never_strands_the_tile() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let atlas = Arc::new(atlas);
+        let gpu_reads = atlas.gpu_reads();
+        let woken = Arc::new(AtomicUsize::new(0));
+        let counted = woken.clone();
+        gpu_reads.notify_reclaimable_with(Arc::new(move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+        }));
+        let small = Size {
+            width: DevicePixels(16),
+            height: DevicePixels(16),
+        };
+        for round in 0..400 {
+            let key = make_image_key(round + 10, 0);
+            insert_tile(&atlas, key.clone(), small);
+            let serial = gpu_reads.begin();
+            let woken_before = woken.load(Ordering::SeqCst);
+            let finishing = gpu_reads.clone();
+            let finisher = std::thread::spawn(move || finishing.finish(serial));
+            atlas.remove(&key);
+            finisher.join().expect("the finishing thread");
+            assert!(
+                atlas.retired_tile_count() == 0 || woken.load(Ordering::SeqCst) > woken_before,
+                "round {round}: a retired tile was left with no wake to reclaim it"
+            );
+            atlas.reclaim_finished_tiles();
+            assert_eq!(atlas.retired_tile_count(), 0, "round {round}");
+        }
+    }
+
+    #[test]
+    fn a_reclaimer_dropped_mid_callback_keeps_its_context_until_the_callback_ends() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let atlas = Arc::new(atlas);
+        let queue = DispatchQueue::new("atlas-reclaim-test", DispatchQueueAttr::SERIAL);
+        let reclaimer = AtlasReclaimer::on_queue(&atlas, &queue);
+        let gpu_reads = atlas.gpu_reads();
+        let held = atlas.0.lock();
+        let notify = gpu_reads
+            .on_reclaimable
+            .lock()
+            .clone()
+            .expect("the reclaimer listens for finished frames");
+        notify();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while Arc::strong_count(&atlas) < 2 && std::time::Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        assert_eq!(
+            Arc::strong_count(&atlas),
+            2,
+            "the callback is running and waits on the atlas"
+        );
+        drop(reclaimer);
+        assert_eq!(
+            Arc::weak_count(&atlas),
+            1,
+            "cancelling doesn't free the context a running callback still reads"
+        );
+        drop(held);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while Arc::weak_count(&atlas) > 0 && std::time::Instant::now() < deadline {
+            std::thread::yield_now();
+        }
+        assert_eq!(
+            Arc::weak_count(&atlas),
+            0,
+            "the cancel handler frees the context once the callback ends"
+        );
+    }
+
+    #[test]
+    fn removing_many_tiles_during_one_frame_checks_the_retired_queue_once_each() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let small = Size {
+            width: DevicePixels(8),
+            height: DevicePixels(8),
+        };
+        let keys: Vec<_> = (0..600).map(|id| make_image_key(id + 100, 0)).collect();
+        for key in &keys {
+            insert_tile(&atlas, key.clone(), small);
+        }
+        let gpu_reads = atlas.gpu_reads();
+        let in_flight = gpu_reads.begin();
+        for key in &keys {
+            atlas.remove(key);
+        }
+        let examined = atlas.0.lock().backend.retired_tiles_examined;
+        assert_eq!(atlas.retired_tile_count(), keys.len());
+        assert!(
+            examined <= keys.len(),
+            "{examined} retired-queue checks for {} removals",
+            keys.len()
+        );
+        gpu_reads.finish(in_flight);
+        atlas.reclaim_finished_tiles();
+        assert_eq!(atlas.retired_tile_count(), 0);
+    }
+
+    #[test]
+    fn an_abandoned_read_releases_its_hold_without_finishing_older_reads() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let gpu_reads = atlas.gpu_reads();
+        let older = gpu_reads.begin();
+        let abandoned = gpu_reads.read();
+        let key = make_image_key(1, 0);
+        insert_tile(
+            &atlas,
+            key.clone(),
+            Size {
+                width: DevicePixels(16),
+                height: DevicePixels(16),
+            },
+        );
+        atlas.remove(&key);
+        assert_eq!(atlas.retired_tile_count(), 1);
+        drop(abandoned);
+        atlas.reclaim_finished_tiles();
+        assert_eq!(
+            atlas.retired_tile_count(),
+            1,
+            "the older frame may still read the tile"
+        );
+        gpu_reads.finish(older);
+        atlas.reclaim_finished_tiles();
+        assert_eq!(atlas.retired_tile_count(), 0);
+        assert_eq!(gpu_reads.outstanding_reads(), 0);
+    }
+
+    #[test]
+    fn test_remove_nonexistent_key_is_noop() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let key = make_image_key(999, 0);
+        atlas.remove(&key);
+    }
+
+    #[test]
+    fn test_invalid_upload_does_not_allocate() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let mut state = atlas.0.lock();
+        for (key, short_bytes, short_error) in [
+            (
+                AtlasKey::Svg(gpui::RenderSvgParams {
+                    path: "invalid-upload".into(),
+                    size: size(DevicePixels(1), DevicePixels(1)),
+                }),
+                &[][..],
+                "atlas upload byte length is 0, expected at least 1",
+            ),
+            (
+                make_image_key(1, 0),
+                &[0][..],
+                "atlas upload byte length is 1, expected at least 4",
+            ),
+        ] {
+            for (width, height, bytes, expected_error) in [
+                (1, 1, short_bytes, short_error),
+                (0, 1, &[][..], "atlas dimensions must be positive"),
+                (1, 0, &[][..], "atlas dimensions must be positive"),
+                (i32::MIN, 1, &[][..], "atlas dimensions must be positive"),
+                (1, i32::MIN, &[][..], "atlas dimensions must be positive"),
+            ] {
+                assert_eq!(
+                    state
+                        .backend
+                        .insert_for_key(
+                            &key,
+                            size(DevicePixels(width), DevicePixels(height)),
+                            bytes
+                        )
+                        .err()
+                        .map(|error| error.to_string()),
+                    Some(expected_error.to_owned())
+                );
+                for textures in [
+                    &state.backend.monochrome_textures,
+                    &state.backend.polychrome_textures,
+                ] {
+                    assert_eq!((textures.textures.len(), textures.free_list.len()), (0, 0));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn test_texture_upload_preserves_pixel_layout() -> Result<()> {
+        let Some(atlas) = create_atlas() else {
+            return Ok(());
+        };
+        let mut state = atlas.0.lock();
+        for (kind, format, bytes_per_pixel) in [
+            (AtlasTextureKind::Monochrome, MTLPixelFormat::A8Unorm, 1),
+            (AtlasTextureKind::Polychrome, MTLPixelFormat::BGRA8Unorm, 4),
+            (AtlasTextureKind::Polychrome, MTLPixelFormat::RGBA16Float, 8),
+        ] {
+            let half_float = format == MTLPixelFormat::RGBA16Float;
+            let texture =
+                state
+                    .backend
+                    .push_texture(size(DevicePixels(8), DevicePixels(8)), kind, format)?;
+            texture.upload(
+                Point::default(),
+                &AtlasUpload::new(
+                    kind,
+                    half_float,
+                    size(DevicePixels(8), DevicePixels(8)),
+                    &vec![0; 8 * 8 * bytes_per_pixel],
+                )?,
+            )?;
+            let pixels = (1..=3 * 2 * bytes_per_pixel)
+                .map(|value| value as u8)
+                .collect::<Vec<_>>();
+            texture.upload(
+                point(DevicePixels(2), DevicePixels(3)),
+                &AtlasUpload::new(
+                    kind,
+                    half_float,
+                    size(DevicePixels(3), DevicePixels(2)),
+                    &pixels,
+                )?,
+            )?;
+            let mut actual = vec![0; 8 * 8 * bytes_per_pixel];
+            unsafe {
+                texture
+                    .metal_texture
+                    .getBytes_bytesPerRow_fromRegion_mipmapLevel(
+                        NonNull::from(actual.as_mut_slice()).cast(),
+                        8 * bytes_per_pixel,
+                        MTLRegion {
+                            origin: MTLOrigin { x: 0, y: 0, z: 0 },
+                            size: MTLSize {
+                                width: 8,
+                                height: 8,
+                                depth: 1,
+                            },
+                        },
+                        0,
+                    );
+            }
+            let mut expected = vec![0; actual.len()];
+            for row in 0..2 {
+                let start = ((row + 3) * 8 + 2) * bytes_per_pixel;
+                let source = row * 3 * bytes_per_pixel;
+                expected[start..start + 3 * bytes_per_pixel]
+                    .copy_from_slice(&pixels[source..source + 3 * bytes_per_pixel]);
+            }
+            assert_eq!(actual, expected);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn half_float_images_get_their_own_rgba16_float_texture() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let tile_size = size(DevicePixels(4), DevicePixels(4));
+        let eight_bit = insert_tile(&atlas, make_image_key(1, 0), tile_size);
+        let pixels: Vec<u8> = (0..4 * 4 * 8).map(|value| value as u8).collect();
+        let half = atlas
+            .get_or_insert_with(make_half_float_image_key(2), &mut || {
+                Ok(Some((tile_size, Cow::Owned(pixels.clone()))))
+            })
+            .expect("inserting a half-float tile")
+            .expect("a half-float tile");
+        let another_eight_bit = insert_tile(&atlas, make_image_key(3, 0), tile_size);
+        assert_ne!(half.texture_id, eight_bit.texture_id);
+        assert_eq!(another_eight_bit.texture_id, eight_bit.texture_id);
+        let eight_bit_texture = atlas
+            .metal_texture(eight_bit.texture_id)
+            .expect("a texture");
+        let half_texture = atlas.metal_texture(half.texture_id).expect("a texture");
+        assert_eq!(eight_bit_texture.pixelFormat(), MTLPixelFormat::BGRA8Unorm);
+        assert_eq!(half_texture.pixelFormat(), MTLPixelFormat::RGBA16Float);
+        let mut actual = vec![0u8; pixels.len()];
+        unsafe {
+            half_texture.getBytes_bytesPerRow_fromRegion_mipmapLevel(
+                NonNull::from(actual.as_mut_slice()).cast(),
+                4 * 8,
+                MTLRegion {
+                    origin: MTLOrigin {
+                        x: half.bounds.origin.x.0 as usize,
+                        y: half.bounds.origin.y.0 as usize,
+                        z: 0,
+                    },
+                    size: MTLSize {
+                        width: 4,
+                        height: 4,
+                        depth: 1,
+                    },
+                },
+                0,
+            );
+        }
+        assert_eq!(actual, pixels);
+    }
+
+    #[test]
+    fn an_eight_bit_image_with_trailing_bytes_stays_eight_bit() {
+        let Some(atlas) = create_atlas() else {
+            return;
+        };
+        let tile_size = size(DevicePixels(1), DevicePixels(1));
+        let bgra_with_trailing_bytes = [0u8, 0, 255, 255, 0, 0, 0, 0];
+        let tile = atlas
+            .get_or_insert_with(make_image_key(4, 0), &mut || {
+                Ok(Some((tile_size, Cow::Borrowed(&bgra_with_trailing_bytes))))
+            })
+            .expect("inserting an eight-bit tile")
+            .expect("an eight-bit tile");
+        let texture = atlas.metal_texture(tile.texture_id).expect("a texture");
+        assert_eq!(texture.pixelFormat(), MTLPixelFormat::BGRA8Unorm);
+    }
+
+    fn create_atlas() -> Option<MetalAtlas> {
+        let device = MTLCreateSystemDefaultDevice()?;
+        let supports_shared_storage =
+            cfg!(target_os = "ios") || device.supportsFamily(MTLGPUFamily::Apple1);
+        Some(MetalAtlas::new(device, supports_shared_storage))
+    }
+
+    fn make_image_key(image_id: usize, frame_index: usize) -> AtlasKey {
+        AtlasKey::Image(gpui::RenderImageParams {
+            image_id: gpui::ImageId(image_id),
+            frame_index,
+            half_float: false,
+        })
+    }
+
+    fn make_half_float_image_key(image_id: usize) -> AtlasKey {
+        AtlasKey::Image(gpui::RenderImageParams {
+            image_id: gpui::ImageId(image_id),
+            frame_index: 0,
+            half_float: true,
+        })
+    }
+
+    fn insert_tile(atlas: &MetalAtlas, key: AtlasKey, size: Size<DevicePixels>) -> AtlasTile {
+        atlas
+            .get_or_insert_with(key, &mut || {
+                let byte_count = (size.width.0 as usize) * (size.height.0 as usize) * 4;
+                Ok(Some((size, Cow::Owned(vec![0u8; byte_count]))))
+            })
+            .expect("inserting atlas tile")
+            .expect("retrieving inserted atlas tile")
+    }
+}

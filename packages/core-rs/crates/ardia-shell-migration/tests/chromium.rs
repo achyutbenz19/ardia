@@ -691,6 +691,12 @@ fn stop_and_relaunches(stop: Stop) -> usize {
         return 1;
     }
 
+    assert_eq!(
+        snapshot(&base_layout.rnw_data),
+        rnw_before,
+        "{stop:?}: first attempt mutated 0.2.49 before branching"
+    );
+
     let seconds = [
         None,
         Some(Stop::Crash(1)),
@@ -703,13 +709,12 @@ fn stop_and_relaunches(stop: Stop) -> usize {
         let branch = Scratch::new("chromium-interleave-branch");
         copy_tree(&base_scratch.0, &branch.0);
         let branch_layout = layout(&branch.0);
-        let branch_rnw_before = snapshot(&branch_layout.rnw_data);
         let kept = kept_snapshot(&branch_layout);
         finish_relaunch(
             &branch_layout,
             &sealer,
             &seeded,
-            &branch_rnw_before,
+            &rnw_before,
             kept,
             fresh,
             second,

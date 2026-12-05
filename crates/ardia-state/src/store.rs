@@ -172,7 +172,7 @@ impl Drop for Subscription {
                 .entries
                 .iter()
                 .position(|(id, _, _)| *id == self.id)
-                .map(|idx| listeners.entries.swap_remove(idx))
+                .map(|idx| listeners.entries.remove(idx))
         };
         drop(removed);
     }

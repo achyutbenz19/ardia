@@ -963,7 +963,7 @@ impl Client {
 
     pub fn flush_now(&self, deadline: Duration) -> bool {
         let (ack, done) = mpsc::sync_channel(1);
-        self.tx.send(Msg::Flush(Some(ack))).is_ok() && done.recv_timeout(deadline).is_ok()
+        self.tx.try_send(Msg::Flush(Some(ack))).is_ok() && done.recv_timeout(deadline).is_ok()
     }
 
     pub fn every(

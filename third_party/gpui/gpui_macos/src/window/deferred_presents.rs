@@ -261,3 +261,187 @@ fn present_ready(window_state: &Rc<Mutex<MacWindowState>>) {
     native_views::check_pointer_after_frame(window_state);
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    struct Frame {
+        number: u32,
+        ready: Rc<Cell<bool>>,
+        stale: Rc<Cell<bool>>,
+        presented: Rc<Cell<Vec<u32>>>,
+    }
+
+    impl Frame {
+        fn present(self) {
+            let mut presented = self.presented.take();
+            presented.push(self.number);
+            self.presented.set(presented);
+        }
+    }
+
+    impl Pending for Frame {
+        fn is_ready(&self) -> bool {
+            self.ready.get()
+        }
+
+        fn is_stale(&self) -> bool {
+            self.stale.get()
+        }
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct Placements(Vec<u32>);
+
+    impl Supersedes for Placements {
+        fn over(self, older: Self) -> Self {
+            let mut placements = older.0;
+            placements.extend(self.0);
+            Placements(placements)
+        }
+    }
+
+    type Readies = Vec<Rc<Cell<bool>>>;
+    type Presented = Rc<Cell<Vec<u32>>>;
+
+    fn frames(count: u32) -> (Vec<Frame>, Readies, Presented) {
+        let presented = Rc::new(Cell::new(Vec::new()));
+        let readies = (0..count)
+            .map(|_| Rc::new(Cell::new(false)))
+            .collect::<Vec<_>>();
+        let frames = readies
+            .iter()
+            .enumerate()
+            .map(|(index, ready)| Frame {
+                number: index as u32 + 1,
+                ready: ready.clone(),
+                stale: Rc::new(Cell::new(false)),
+                presented: presented.clone(),
+            })
+            .collect();
+        (frames, readies, presented)
+    }
+
+    #[test]
+    fn each_layout_presents_with_its_own_frame_in_order() {
+        let (frames, readies, presented) = frames(3);
+        let mut queue = DeferredPresents::default();
+        for frame in frames {
+            let number = frame.number;
+            queue.push(frame, Placements(vec![number]));
+        }
+        assert!(
+            queue.take_ready().is_none(),
+            "nothing presents before the GPU schedules it"
+        );
+        for (ready, expected) in readies.iter().zip(1..) {
+            ready.set(true);
+            let (frame, layout) = queue.take_ready().expect("the scheduled frame");
+            assert_eq!(layout, Placements(vec![expected]));
+            frame.present();
+            assert!(queue.take_ready().is_none());
+        }
+        assert_eq!(presented.take(), vec![1, 2, 3]);
+        assert_eq!((queue.presented(), queue.superseded()), (3, 0));
+        assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn a_newer_ready_frame_drops_the_older_ones_and_keeps_their_layouts() {
+        let (frames, readies, presented) = frames(3);
+        let mut queue = DeferredPresents::default();
+        for frame in frames {
+            let number = frame.number;
+            queue.push(frame, Placements(vec![number]));
+        }
+        readies[0].set(true);
+        readies[1].set(true);
+        let (frame, layout) = queue.take_ready().expect("the newest scheduled frame");
+        assert_eq!(frame.number, 2);
+        assert_eq!(layout, Placements(vec![1, 2]));
+        frame.present();
+        assert_eq!(queue.len(), 1);
+        assert_eq!((queue.presented(), queue.superseded()), (1, 1));
+        let layout = queue.supersede_all(Placements(vec![4]));
+        assert_eq!(layout, Placements(vec![3, 4]));
+        assert!(queue.is_empty());
+        readies[2].set(true);
+        assert!(queue.take_ready().is_none());
+        assert_eq!(presented.take(), vec![2]);
+        assert_eq!((queue.presented(), queue.superseded()), (1, 2));
+    }
+
+    #[test]
+    fn a_cleared_queue_presents_nothing_once_its_frames_are_scheduled() {
+        let (frames, readies, presented) = frames(2);
+        let mut queue = DeferredPresents::default();
+        for frame in frames {
+            queue.push(frame, Placements(Vec::new()));
+        }
+        queue.clear();
+        for ready in &readies {
+            ready.set(true);
+        }
+        assert!(queue.take_ready().is_none());
+        assert!(presented.take().is_empty());
+    }
+
+    #[test]
+    fn a_frame_drawn_before_a_format_change_never_presents_and_hands_its_layout_on() {
+        let (frames, readies, presented) = frames(2);
+        let stale = frames[0].stale.clone();
+        let mut queue = DeferredPresents::default();
+        for frame in frames {
+            let number = frame.number;
+            queue.push(frame, Placements(vec![number]));
+        }
+        stale.set(true);
+        readies[0].set(true);
+        assert!(
+            queue.take_ready().is_none(),
+            "the old-format frame is ready but must not present"
+        );
+        assert_eq!(queue.len(), 1, "the old-format frame is released at once");
+        readies[1].set(true);
+        let (frame, layout) = queue.take_ready().expect("the new-format frame");
+        assert_eq!(frame.number, 2);
+        assert_eq!(layout, Placements(vec![1, 2]));
+        frame.present();
+        assert!(!queue.holds_layouts());
+        assert_eq!(presented.take(), vec![2]);
+        assert_eq!((queue.presented(), queue.superseded()), (1, 1));
+    }
+
+    #[test]
+    fn released_stale_frames_stop_blocking_the_next_drawable_and_keep_their_layouts() {
+        let (frames, _readies, presented) = frames(2);
+        let stales: Vec<_> = frames.iter().map(|frame| frame.stale.clone()).collect();
+        let mut queue = DeferredPresents::default();
+        for frame in frames {
+            let number = frame.number;
+            queue.push(frame, Placements(vec![number]));
+        }
+        assert!(
+            !queue.is_empty(),
+            "a queued frame holds back the next drawable"
+        );
+        for stale in &stales {
+            stale.set(true);
+        }
+        queue.release_stale();
+        assert!(
+            queue.is_empty(),
+            "no stale frame is left to hold back the replacement drawable"
+        );
+        assert!(
+            queue.holds_layouts(),
+            "their layouts still wait to be placed"
+        );
+        let layout = queue.supersede_all(Placements(vec![3]));
+        assert_eq!(layout, Placements(vec![1, 2, 3]));
+        assert!(!queue.holds_layouts());
+        assert!(presented.take().is_empty());
+        assert_eq!((queue.presented(), queue.superseded()), (0, 2));
+    }
+}

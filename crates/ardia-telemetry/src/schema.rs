@@ -144,6 +144,12 @@ mod tests {
             assert!(!parsed.not_yet.contains(key), "{key}");
             assert!(!parsed.port_only.contains_key(key), "{key}");
         }
+        assert!(
+            !std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("port-fields")
+                .exists(),
+            "crates/ardia-telemetry/port-fields/ was replaced by port-fields.json"
+        );
     }
 
     #[test]

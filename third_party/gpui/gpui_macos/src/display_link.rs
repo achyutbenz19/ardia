@@ -1014,3 +1014,278 @@ mod sys {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use objc2::AnyThread;
+    use objc2_quartz_core::CAMetalDisplayLink;
+
+    #[test]
+    fn metal_frames_pause_only_when_gpui_neither_draws_nor_asks_again() {
+        let frames = MetalFrames::default();
+
+        frames.begin_frame();
+        assert!(
+            !frames.end_frame(true),
+            "a frame that drew keeps the link running"
+        );
+
+        frames.begin_frame();
+        frames.wake();
+        assert!(
+            !frames.end_frame(false),
+            "a wake during the update, like a throttled frame's retry, keeps it running"
+        );
+
+        frames.wake();
+        frames.begin_frame();
+        assert!(
+            frames.end_frame(false),
+            "a wake before the update was served by it"
+        );
+
+        frames.begin_frame();
+        assert!(frames.end_frame(false), "an idle update pauses the link");
+    }
+
+    #[test]
+    fn a_gesture_tick_delay_never_panics_on_an_unusable_interval() {
+        assert_eq!(tick_delay(0.004, 1.0 / 60.0), 0.004);
+        assert_eq!(tick_delay(-1.0, 1.0 / 60.0), 0.001);
+        assert_eq!(tick_delay(1.0, 1.0 / 60.0), 1.0 / 60.0);
+        assert_eq!(tick_delay(0.004, 0.0), 0.001);
+        assert_eq!(tick_delay(f64::NAN, 1.0 / 60.0), 1.0 / 60.0);
+        assert!(tick_delay(0.004, f64::NAN).is_finite());
+    }
+
+    fn gesture_frames() -> MetalFrames {
+        MetalFrames {
+            gesture: Some(GestureFrames::default()),
+            ..MetalFrames::default()
+        }
+    }
+
+    #[test]
+    fn gesture_present_is_on_unless_turned_off() {
+        assert!(gesture_present_enabled(None));
+        assert!(gesture_present_enabled(Some("1")));
+        assert!(!gesture_present_enabled(Some("0")));
+        assert!(!gesture_present_enabled(Some(" 0 ")));
+        let frames = MetalFrames::default();
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        assert_eq!(
+            frames.gesture_after_event(GesturePhase::Moving),
+            GestureTransition::Stay,
+            "frames without gesture present never enter"
+        );
+    }
+
+    #[test]
+    fn a_scroll_that_invalidates_the_window_enters_gesture_mode() {
+        let frames = gesture_frames();
+        frames.wake();
+        frames.begin_dispatch();
+        frames.end_dispatch(false);
+        assert_eq!(
+            frames.gesture_after_event(GesturePhase::Moving),
+            GestureTransition::Stay,
+            "a wake outside the dispatch doesn't count"
+        );
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        assert_eq!(
+            frames.gesture_after_event(GesturePhase::Moving),
+            GestureTransition::Enter
+        );
+        assert!(frames.is_in_gesture_mode());
+    }
+
+    #[test]
+    fn a_scroll_that_changes_an_already_dirty_window_enters_gesture_mode() {
+        let frames = gesture_frames();
+        frames.wake();
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        assert_eq!(
+            frames.gesture_after_event(GesturePhase::Moving),
+            GestureTransition::Enter,
+            "the invalidator wakes only on a clean-to-dirty change, so the event's own invalidation decides"
+        );
+    }
+
+    #[test]
+    fn gesture_frames_present_once_per_refresh_and_only_when_wanted() {
+        let frames = gesture_frames();
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        frames.gesture_after_event(GesturePhase::Moving);
+        let mut renderer =
+            crate::renderer::MetalRenderer::new(Default::default(), false, false).unwrap();
+        frames.enter_gesture_mode(&mut renderer, 10.0);
+        assert!(frames.gesture_frame_due());
+        frames
+            .gesture
+            .as_ref()
+            .unwrap()
+            .presenter
+            .borrow_mut()
+            .presented(host_time_seconds(), host_time_seconds());
+        frames.gesture.as_ref().unwrap().wanted.set(false);
+        frames.wake();
+        assert!(
+            !frames.gesture_frame_due(),
+            "a frame already presented this refresh, so the next one waits"
+        );
+        assert!(frames.schedule_gesture_tick().is_some());
+        assert_eq!(frames.schedule_gesture_tick(), None, "one timer at a time");
+        frames.gesture_tick_fired();
+        assert!(frames.schedule_gesture_tick().is_some());
+    }
+
+    #[test]
+    fn a_throttled_gesture_frame_survives_the_gesture_ending() {
+        let frames = gesture_frames();
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        frames.gesture_after_event(GesturePhase::Moving);
+        let mut renderer =
+            crate::renderer::MetalRenderer::new(Default::default(), false, false).unwrap();
+        let refresh = 0.004;
+        frames.enter_gesture_mode(&mut renderer, refresh);
+        let gesture = frames.gesture.as_ref().unwrap();
+        gesture
+            .presenter
+            .borrow_mut()
+            .presented(host_time_seconds(), host_time_seconds());
+        gesture.wanted.set(false);
+
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        frames.gesture_after_event(GesturePhase::Moving);
+        assert!(
+            !frames.gesture_frame_due(),
+            "the frame waits for the next refresh"
+        );
+
+        frames.begin_dispatch();
+        assert_eq!(
+            frames.gesture_after_event(GesturePhase::Finished),
+            GestureTransition::Stay
+        );
+        std::thread::sleep(Duration::from_secs_f64(refresh * 2.0));
+        assert!(
+            frames.gesture_frame_due(),
+            "an end event that dirties nothing keeps the frame GPUI still wants"
+        );
+    }
+
+    #[test]
+    fn a_gesture_frame_that_draws_nothing_is_not_a_present() {
+        let frames = gesture_frames();
+        frames.begin_dispatch();
+        frames.end_dispatch(true);
+        frames.gesture_after_event(GesturePhase::Moving);
+        let mut renderer =
+            crate::renderer::MetalRenderer::new(Default::default(), false, false).unwrap();
+        frames.enter_gesture_mode(&mut renderer, 10.0);
+        frames.end_gesture_frame(false, false);
+        frames.wake();
+        assert!(frames.gesture_frame_due());
+        let gesture = frames.gesture.as_ref().unwrap();
+        gesture.frame_started.set(host_time_seconds());
+        frames.end_gesture_frame(true, false);
+        assert!(
+            !frames.gesture_frame_due(),
+            "the frame counts from when it started drawing"
+        );
+    }
+
+    #[test]
+    fn gesture_mode_detaches_the_link_and_presents_with_the_transaction() {
+        let frames = gesture_frames();
+        let mut renderer =
+            crate::renderer::MetalRenderer::new(Default::default(), false, false).unwrap();
+        renderer.set_display_link_attached(true);
+        frames.enter_gesture_mode(&mut renderer, 1.0 / 120.0);
+        assert!(!frames.is_attached());
+        assert!(!renderer.is_display_link_attached());
+        assert!(renderer.presents_with_transaction());
+        assert!(
+            renderer.layer().unwrap().presentsWithTransaction(),
+            "the layer presents with the transaction too"
+        );
+        frames.exit_gesture_mode(&mut renderer);
+        assert!(!renderer.presents_with_transaction());
+        assert!(!renderer.layer().unwrap().presentsWithTransaction());
+    }
+
+    #[test]
+    fn a_renderer_draws_normally_after_its_display_link_is_invalidated() {
+        if !MetalFrameSource::is_available() {
+            return;
+        }
+        let mut renderer =
+            crate::renderer::MetalRenderer::new(Default::default(), false, false).unwrap();
+        renderer.update_drawable_size(gpui::size(gpui::DevicePixels(64), gpui::DevicePixels(64)));
+        let layer = renderer.layer().expect("window renderer has a layer");
+        // The link is never added to a run loop: attaching it to the layer is
+        // the state under test.
+        let link = CAMetalDisplayLink::initWithMetalLayer(CAMetalDisplayLink::alloc(), layer);
+        renderer.set_display_link_attached(true);
+        renderer.draw(&gpui::Scene::default());
+
+        link.invalidate();
+        renderer.set_display_link_attached(false);
+        renderer.draw(&gpui::Scene::default());
+    }
+
+    #[test]
+    fn host_timestamp_preserves_request_age_at_different_clock_rates() {
+        let received_at = Instant::now();
+        for (host_time, current_host_time, frequency, age) in [
+            (4_000_000, 10_000_000, 1e9, Duration::from_millis(6)),
+            (1_760_000, 2_000_000, 24e6, Duration::from_millis(10)),
+        ] {
+            let timestamp = timestamp(host_time);
+            assert_eq!(
+                frame_request_instant(Some(&timestamp), current_host_time, frequency, received_at),
+                received_at - age,
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_host_timestamps_fall_back_to_receipt_time() {
+        let received_at = Instant::now();
+        let valid = timestamp(1_000);
+        let mut missing_host_time = valid;
+        missing_host_time.flags = 0;
+        let mut unknown_version = valid;
+        unknown_version.version = 1;
+        for timestamp in [None, Some(&missing_host_time), Some(&unknown_version)] {
+            assert_eq!(
+                frame_request_instant(timestamp, 2_000, 1e9, received_at),
+                received_at,
+            );
+        }
+        assert_eq!(
+            frame_request_instant(Some(&valid), 999, 1e9, received_at),
+            received_at,
+        );
+        for frequency in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::MIN_POSITIVE] {
+            assert_eq!(
+                frame_request_instant(Some(&valid), 2_000, frequency, received_at),
+                received_at,
+            );
+        }
+    }
+
+    fn timestamp(host_time: u64) -> sys::CVTimeStamp {
+        sys::CVTimeStamp {
+            host_time,
+            flags: sys::kCVTimeStampHostTimeValid,
+            ..Default::default()
+        }
+    }
+}

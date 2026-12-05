@@ -42,3 +42,25 @@ fn warm() {
     });
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prewarm_is_on_unless_switched_off() {
+        assert!(allowed_by(None));
+        assert!(allowed_by(Some("1")));
+        assert!(allowed_by(Some("")));
+        for off in ["0", "false", "off", "no", " 0 "] {
+            assert!(!allowed_by(Some(off)), "{off:?} should switch prewarm off");
+        }
+    }
+
+    #[test]
+    fn prewarm_starts_once() {
+        let started = AtomicBool::new(false);
+        assert!(claim(&started));
+        assert!(!claim(&started));
+        assert!(!claim(&started));
+    }
+}

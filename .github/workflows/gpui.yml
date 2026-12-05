@@ -30,7 +30,6 @@ on:
       - ".github/actions/rust-cache-save/**"
       - "scripts/gpui-checks.sh"
       - "scripts/gpui-patch.sh"
-      - "patches/gpui-liquid-glass.patch"
       - "scripts/lint-patterns.sh"
       - "sgconfig.yml"
       - "tools/lint-rules/**"
@@ -43,8 +42,6 @@ on:
       - "engine/ardiacore/src/ardia/core/**"
       - "engine/patches/build/env.sh"
       - "apps/browser/official-plugins.json"
-      - "apps/browser/src/state/settings/configAllowlist.ts"
-      - "apps/browser/src/state/**"
       - ".github/workflows/gpui.yml"
   push:
     branches: [main]

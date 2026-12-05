@@ -263,3 +263,265 @@ fn encode_read_back(
     })
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{mip_level_for, render_scene_to_float_image, render_scene_to_image, wait_for_gpu};
+    use crate::renderer;
+    use gpui::{
+        Bounds, ContentMask, DevicePixels, PaintSurface, Quad, ScaledPixels, Scene, point, px, size,
+    };
+    use objc2_core_foundation::CFRetained;
+    use objc2_core_video::{CVPixelBufferCreate, kCVPixelFormatType_32BGRA, kCVReturnSuccess};
+    use std::ptr::{self, NonNull};
+
+    fn bounds(width: f32, height: f32) -> Bounds<ScaledPixels> {
+        Bounds::new(point(px(0.), px(0.)), size(px(width), px(height))).scale(1.)
+    }
+
+    fn renderer_for(width: i32, height: i32) -> renderer::Renderer {
+        deep_renderer_for(width, height, false)
+    }
+
+    fn deep_renderer_for(width: i32, height: i32, deep_color: bool) -> renderer::Renderer {
+        let mut renderer = renderer::new_renderer(Default::default(), false, false, deep_color)
+            .expect("a Metal renderer");
+        renderer.update_drawable_size(size(DevicePixels(width), DevicePixels(height)));
+        renderer
+    }
+
+    #[test]
+    fn renders_a_scene_into_an_image() {
+        let mut renderer = renderer_for(64, 64);
+        let mut scene = Scene::default();
+        scene.insert_primitive(Quad {
+            bounds: bounds(64., 64.),
+            content_mask: ContentMask {
+                bounds: bounds(64., 64.),
+            },
+            background: gpui::red().into(),
+            ..Default::default()
+        });
+        scene.finish();
+        let image = render_scene_to_image(&mut renderer, &scene, 1.).expect("a snapshot");
+        assert_eq!(image.dimensions(), (64, 64));
+        assert_eq!(image.get_pixel(32, 32).0, [255, 0, 0, 255]);
+    }
+
+    fn grey_steps(width: f32, height: f32, levels: &[f32]) -> Scene {
+        let step = width / levels.len() as f32;
+        let mut scene = Scene::default();
+        for (index, level) in levels.iter().enumerate() {
+            let bounds = Bounds::new(
+                point(px(index as f32 * step), px(0.)),
+                size(px(step), px(height)),
+            )
+            .scale(1.);
+            scene.insert_primitive(Quad {
+                bounds,
+                content_mask: ContentMask { bounds },
+                background: gpui::Rgba {
+                    r: *level,
+                    g: *level,
+                    b: *level,
+                    a: 1.,
+                }
+                .into(),
+                ..Default::default()
+            });
+        }
+        scene.finish();
+        scene
+    }
+
+    const FINE_STEPS: [f32; 8] = [0.3, 0.3005, 0.301, 0.3015, 0.302, 0.3025, 0.303, 0.3035];
+
+    #[test]
+    fn a_deep_color_window_snapshots_its_drawable_in_float() {
+        let mut renderer = deep_renderer_for(64, 8, true);
+        let scene = grey_steps(64., 8., &FINE_STEPS);
+        let image = render_scene_to_float_image(&mut renderer, &scene, 1.).expect("a snapshot");
+        assert_eq!(image.dimensions(), (64, 8));
+        let greens: Vec<f32> = (0..FINE_STEPS.len() as u32)
+            .map(|index| image.get_pixel(index * 8 + 4, 4).0[1])
+            .collect();
+        assert!(
+            greens.windows(2).all(|pair| pair[0] < pair[1]),
+            "every step finer than 8 bits reads apart: {greens:?}"
+        );
+        for (index, level) in FINE_STEPS.iter().enumerate() {
+            let [red, green, blue, alpha] = image.get_pixel(index as u32 * 8 + 4, 4).0;
+            for channel in [red, green, blue] {
+                assert!(
+                    (channel - level).abs() < 0.00025,
+                    "step {index}: {channel} for {level}"
+                );
+            }
+            assert_eq!(alpha, 1.);
+        }
+        let half = render_scene_to_float_image(&mut renderer, &scene, 0.5).expect("a snapshot");
+        assert_eq!(half.dimensions(), (32, 4));
+        let [_, green, _, _] = half.get_pixel(6, 2).0;
+        assert!((green - FINE_STEPS[1]).abs() < 0.00025, "{green}");
+        let eight_bit = render_scene_to_image(&mut renderer, &scene, 1.).expect("a snapshot");
+        for (index, green) in greens.iter().enumerate() {
+            let level = (green * 255.).round() as u8;
+            assert_eq!(
+                eight_bit.get_pixel(index as u32 * 8 + 4, 4).0,
+                [level, level, level, 255]
+            );
+        }
+    }
+
+    #[test]
+    fn a_standard_window_snapshots_in_float_at_eight_bits() {
+        let mut renderer = renderer_for(64, 8);
+        let scene = grey_steps(64., 8., &FINE_STEPS);
+        let image = render_scene_to_float_image(&mut renderer, &scene, 1.).expect("a snapshot");
+        for index in 0..FINE_STEPS.len() as u32 {
+            let [_, green, _, _] = image.get_pixel(index * 8 + 4, 4).0;
+            let level = green * 255.;
+            assert!(
+                (level - level.round()).abs() < 1e-3,
+                "{green} is an 8-bit level"
+            );
+        }
+    }
+
+    #[test]
+    fn a_scene_the_renderer_fails_to_draw_is_an_error() {
+        let mut renderer = renderer_for(64, 64);
+        let mut buffer = ptr::null_mut();
+        let status = unsafe {
+            CVPixelBufferCreate(
+                None,
+                16,
+                16,
+                kCVPixelFormatType_32BGRA,
+                None,
+                NonNull::from(&mut buffer),
+            )
+        };
+        assert_eq!(status, kCVReturnSuccess);
+        let image_buffer =
+            unsafe { CFRetained::from_raw(NonNull::new(buffer).expect("a pixel buffer")) };
+        let mut scene = Scene::default();
+        scene.insert_primitive(PaintSurface {
+            order: 0,
+            bounds: bounds(16., 16.),
+            content_mask: ContentMask {
+                bounds: bounds(64., 64.),
+            },
+            image_buffer,
+        });
+        scene.finish();
+        assert!(
+            render_scene_to_image(&mut renderer, &scene, 1.).is_err(),
+            "a surface in a pixel format the renderer rejects fails the snapshot"
+        );
+    }
+
+    #[test]
+    fn a_snapshot_waits_for_its_render_and_fails_when_the_gpu_does() {
+        use objc2_metal::MTLCommandBufferStatus;
+        use std::cell::Cell;
+        let polls = Cell::new(0);
+        let finishing = || {
+            polls.set(polls.get() + 1);
+            if polls.get() < 3 {
+                MTLCommandBufferStatus::Scheduled
+            } else {
+                MTLCommandBufferStatus::Completed
+            }
+        };
+        assert!(wait_for_gpu(finishing, || None).is_ok());
+        assert_eq!(polls.get(), 3);
+        assert!(
+            wait_for_gpu(|| MTLCommandBufferStatus::Error, || None).is_err(),
+            "a render the GPU failed is not a snapshot"
+        );
+        assert!(wait_for_gpu(|| MTLCommandBufferStatus::Committed, || None).is_err());
+    }
+
+    #[test]
+    fn a_snapshot_gives_up_on_a_stalled_gpu_at_its_deadline() {
+        use std::time::{Duration, Instant};
+        let mut renderer = renderer_for(16, 16);
+        let mut scene = Scene::default();
+        scene.insert_primitive(Quad {
+            bounds: bounds(16., 16.),
+            content_mask: ContentMask {
+                bounds: bounds(16., 16.),
+            },
+            background: gpui::red().into(),
+            ..Default::default()
+        });
+        scene.finish();
+        let stall = renderer.stall_gpu_queue().expect("a stalled queue");
+        let releaser = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(4));
+            stall.release();
+        });
+        let started = Instant::now();
+        let snapshot = render_scene_to_image(&mut renderer, &scene, 1.);
+        let waited = started.elapsed();
+        releaser.join().unwrap();
+        assert!(
+            snapshot.is_err() && waited < Duration::from_millis(2600),
+            "a snapshot behind a stalled GPU returned {:?} after {waited:?}",
+            snapshot.map(|image| image.dimensions())
+        );
+    }
+
+    #[test]
+    fn a_fractional_float_snapshot_keeps_extended_values() {
+        let snapshot = super::Snapshot {
+            width: 4,
+            height: 4,
+            output_width: 3,
+            output_height: 3,
+            format: objc2_metal::MTLPixelFormat::RGBA16Float,
+            bytes: Vec::new(),
+        };
+        let pixel = image::Rgba([1.25f32, -0.25, 0.5, 1.0]);
+        let image = image::Rgba32FImage::from_pixel(4, 4, pixel);
+        let fitted = snapshot.fit_float(Some(image)).expect("a fitted image");
+        assert_eq!(fitted.dimensions(), (3, 3));
+        let [red, green, blue, alpha] = fitted.get_pixel(1, 1).0;
+        assert!(
+            (red - 1.25).abs() < 1e-5
+                && (green + 0.25).abs() < 1e-5
+                && (blue - 0.5).abs() < 1e-5
+                && (alpha - 1.).abs() < 1e-5,
+            "resizing {:?} to 3x3 gave {:?}",
+            pixel.0,
+            [red, green, blue, alpha]
+        );
+    }
+
+    #[test]
+    fn an_unscaled_float_snapshot_keeps_its_pixels_with_mixed_range() {
+        let snapshot = super::Snapshot {
+            width: 4,
+            height: 4,
+            output_width: 4,
+            output_height: 4,
+            format: objc2_metal::MTLPixelFormat::RGBA16Float,
+            bytes: Vec::new(),
+        };
+        let pixel = image::Rgba([-65504f32, 0.000_05, 2., 0.255_126_95]);
+        let image = image::Rgba32FImage::from_pixel(4, 4, pixel);
+        let fitted = snapshot.fit_float(Some(image)).expect("a fitted image");
+        assert_eq!(*fitted.get_pixel(1, 1), pixel);
+    }
+
+    #[test]
+    fn picks_the_smallest_mip_level_at_least_as_large_as_the_scale() {
+        assert_eq!(mip_level_for(1., 1600), 0);
+        assert_eq!(mip_level_for(0.75, 1600), 0);
+        assert_eq!(mip_level_for(0.5, 1600), 1);
+        assert_eq!(mip_level_for(0.3, 1600), 1);
+        assert_eq!(mip_level_for(0.25, 1600), 2);
+        assert_eq!(mip_level_for(0.001, 4), 2);
+        assert_eq!(mip_level_for(0.5, 1), 0);
+    }
+}

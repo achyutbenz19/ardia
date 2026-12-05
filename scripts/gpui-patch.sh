@@ -18,6 +18,7 @@ root=$(git rev-parse --show-toplevel)
 case "${1:-}" in
   check)
     test -f "$root/third_party/gpui/gpui/Cargo.toml"
+    test ! -e "$root/patches/gpui-liquid-glass.patch"
     echo "gpui-patch: third_party/gpui is tracked directly in-tree"
     ;;
   write)
