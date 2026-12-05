@@ -194,7 +194,7 @@ test("--allow-unpainted reports an unpainted page as a warning and the smoke sti
   assert.ok(res.results.includes("PASS  quit -> exited cleanly with code 0"));
 });
 
-test("the paint check keeps sampling until the page shows, and names the last error when it never does", async () => {
+test("the paint check keeps sampling until the page shows, and a screen it can't read fails even with --allow-unpainted", async () => {
   let calls = 0;
   const later = await waitForPaint({ DISPLAY: ":9" }, () => {
     calls += 1;
@@ -206,8 +206,9 @@ test("the paint check keeps sampling until the page shows, and names the last er
     throw new Error("XGetImage failed on :9");
   }, Date.now());
   assert.equal(broken.painted, false);
-  assert.throws(() => paintVerdict(broken, false), /never reached the screen: XGetImage failed on :9, need 40000/);
-  assert.match(paintVerdict(broken, true), /^WARN  .*XGetImage failed on :9/);
+  for (const allowUnpainted of [false, true]) {
+    assert.throws(() => paintVerdict(broken, allowUnpainted), /could not read the X screen to check the page painted: XGetImage failed on :9/);
+  }
 });
 
 test("the X display is read from the processes xvfb-run started, not the one the smoke inherited", () => {
