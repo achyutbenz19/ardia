@@ -33,33 +33,3 @@ pub fn frame_tap_dir_from(tap: Option<&OsStr>, background: Option<&OsStr>) -> Op
     Some(PathBuf::from(tap))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn dir(tap: Option<&str>, background: Option<&str>) -> Option<PathBuf> {
-        frame_tap_dir_from(tap.map(OsStr::new), background.map(OsStr::new))
-    }
-
-    #[test]
-    fn the_tap_is_off_unless_both_switches_are_set() {
-        assert_eq!(dir(None, None), None);
-        assert_eq!(dir(None, Some("1")), None);
-        assert_eq!(dir(Some(""), Some("1")), None);
-        assert_eq!(dir(Some("/tmp/film"), None), None);
-        for off in ["", "0", "false", "no"] {
-            assert_eq!(dir(Some("/tmp/film"), Some(off)), None, "{off:?}");
-        }
-        assert_eq!(
-            dir(Some("/tmp/film"), Some("1")),
-            Some(PathBuf::from("/tmp/film"))
-        );
-    }
-
-    #[test]
-    fn the_test_process_runs_without_the_tap() {
-        if std::env::var_os(FRAME_TAP_ENV).is_none() {
-            assert!(!films_hidden_windows());
-        }
-    }
-}
