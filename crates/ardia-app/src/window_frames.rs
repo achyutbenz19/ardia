@@ -161,7 +161,6 @@ pub type FrameSink = std::rc::Rc<dyn Fn(WindowId, Frame, bool)>;
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::RefCell;
-    use std::collections::HashMap;
     use std::ffi::c_void;
     use std::path::Path;
     use std::time::Duration;
@@ -220,8 +219,8 @@ mod mac {
 
     #[derive(Default)]
     struct Book {
-        watched: HashMap<usize, Watched>,
-        aux: HashMap<usize, Aux>,
+        watched: rustc_hash::FxHashMap<usize, Watched>,
+        aux: rustc_hash::FxHashMap<usize, Aux>,
         last_placed: Option<(usize, Weak<AnyObject>)>,
         next_registration: u64,
         defaults: Option<Retained<AnyObject>>,

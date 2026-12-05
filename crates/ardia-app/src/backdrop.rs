@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -110,12 +110,12 @@ impl BackdropKey {
 
 #[derive(Default)]
 pub struct BackdropCache {
-    ready: HashMap<BackdropKey, (Arc<RenderImage>, u64)>,
-    blurred: HashMap<u64, (Arc<BlurredIcon>, u64)>,
+    ready: FxHashMap<BackdropKey, (Arc<RenderImage>, u64)>,
+    blurred: FxHashMap<u64, (Arc<BlurredIcon>, u64)>,
     uses: u64,
-    blurring: HashSet<u64>,
-    failed: HashSet<u64>,
-    drawn: HashSet<u64>,
+    blurring: FxHashSet<u64>,
+    failed: FxHashSet<u64>,
+    drawn: FxHashSet<u64>,
     retired: Vec<Arc<RenderImage>>,
 }
 

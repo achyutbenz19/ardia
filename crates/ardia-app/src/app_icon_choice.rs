@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -126,9 +126,9 @@ pub fn checked(saved: Option<&str>) -> &'static str {
         .map_or("default", |variant| variant.id)
 }
 
-fn previews() -> &'static Mutex<HashMap<&'static str, Arc<gpui::Image>>> {
-    static PREVIEWS: OnceLock<Mutex<HashMap<&'static str, Arc<gpui::Image>>>> = OnceLock::new();
-    PREVIEWS.get_or_init(|| Mutex::new(HashMap::new()))
+fn previews() -> &'static Mutex<FxHashMap<&'static str, Arc<gpui::Image>>> {
+    static PREVIEWS: OnceLock<Mutex<FxHashMap<&'static str, Arc<gpui::Image>>>> = OnceLock::new();
+    PREVIEWS.get_or_init(|| Mutex::new(FxHashMap::default()))
 }
 
 fn downscale_png(bytes: &[u8], pixels: u32) -> Option<Vec<u8>> {

@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 use ardia_engine::ArmedPanel;
@@ -86,7 +87,7 @@ pub fn accepted(mimes: &[String], extensions: &[String]) -> Vec<Accepted> {
         let ext = ext.strip_prefix('.').unwrap_or(ext);
         (!ext.is_empty()).then(|| Accepted::Extension(ext.to_owned()))
     });
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = FxHashSet::default();
     by_mime
         .chain(by_extension)
         .filter(|item| seen.insert(item.clone()))

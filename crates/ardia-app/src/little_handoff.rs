@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 use std::time::Instant;
 
@@ -65,15 +65,15 @@ pub enum Closed<A> {
 
 #[derive(Debug)]
 pub struct Returns<A> {
-    apps: HashMap<WindowId, A>,
-    asked: HashMap<WindowId, (bool, Instant)>,
+    apps: FxHashMap<WindowId, A>,
+    asked: FxHashMap<WindowId, (bool, Instant)>,
 }
 
 impl<A> Default for Returns<A> {
     fn default() -> Self {
         Self {
-            apps: HashMap::new(),
-            asked: HashMap::new(),
+            apps: FxHashMap::default(),
+            asked: FxHashMap::default(),
         }
     }
 }
@@ -133,8 +133,8 @@ impl<A> Returns<A> {
 
 #[derive(Default)]
 struct Pending {
-    link_opens: HashMap<WindowId, Option<LinkReturn>>,
-    summons: HashSet<WindowId>,
+    link_opens: FxHashMap<WindowId, Option<LinkReturn>>,
+    summons: FxHashSet<WindowId>,
 }
 
 thread_local! {
@@ -311,7 +311,7 @@ mod mac {
     struct Handoff {
         coordinator: Option<ArcWeak<AppCoordinator>>,
         returns: Returns<Retained<AnyObject>>,
-        close_consent: HashMap<WindowId, crate::counted::Token>,
+        close_consent: FxHashMap<WindowId, crate::counted::Token>,
         last_other_app: Option<Retained<AnyObject>>,
         activated_at: Option<Instant>,
     }

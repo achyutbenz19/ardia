@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::time::Duration;
 
 use crate::primitives::a11y::Accessible;
@@ -113,7 +114,7 @@ pub struct ReplaceRow<'a> {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ReplaceDrafts {
     live: Option<TabId>,
-    kept: std::collections::HashMap<TabId, String>,
+    kept: FxHashMap<TabId, String>,
 }
 
 impl ReplaceDrafts {

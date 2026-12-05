@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -280,7 +281,6 @@ pub fn from_page(text: &str, view: &str) -> Option<String> {
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::RefCell;
-    use std::collections::HashMap;
     use std::time::Instant;
 
     use ardia_engine::NativeViewHandle;
@@ -332,7 +332,7 @@ mod mac {
     type Cancelled = std::sync::Arc<std::sync::atomic::AtomicBool>;
 
     thread_local! {
-        static SERVING: RefCell<HashMap<u64, (Task, Cancelled)>> = RefCell::new(HashMap::new());
+        static SERVING: RefCell<FxHashMap<u64, (Task, Cancelled)>> = RefCell::new(FxHashMap::default());
         static NEXT_TASK: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     }
 
@@ -651,7 +651,7 @@ mod mac {
     }
 
     thread_local! {
-        static PAGES: RefCell<HashMap<String, Page>> = RefCell::new(HashMap::new());
+        static PAGES: RefCell<FxHashMap<String, Page>> = RefCell::new(FxHashMap::default());
     }
 
     fn build(mtm: MainThreadMarker, key: &str, spec: &PageSpec) -> Option<Page> {

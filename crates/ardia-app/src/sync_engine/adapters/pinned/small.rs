@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
 use ardia_state::closed::ParkedPins;
@@ -51,22 +51,36 @@ pub fn with_tile_folder(pin: Option<&TabPin>, folder: Option<TileFolder>) -> Opt
     }
 }
 
-pub struct TileFoldersAdapter {
-    cx: CycleContext,
-    profile: ProfileId,
+macro_rules! profile_adapter {
+    ($($name:ident),+ $(,)?) => {
+        $(
+            pub struct $name {
+                cx: CycleContext,
+                profile: ProfileId,
+            }
+
+            impl $name {
+                pub fn new(cx: &CycleContext, profile: &ProfileId) -> Self {
+                    Self {
+                        cx: cx.clone(),
+                        profile: profile.clone(),
+                    }
+                }
+            }
+        )+
+    };
 }
 
-impl TileFoldersAdapter {
-    pub fn new(cx: &CycleContext, profile: &ProfileId) -> Self {
-        TileFoldersAdapter {
-            cx: cx.clone(),
-            profile: profile.clone(),
-        }
-    }
-}
+profile_adapter!(
+    TileFoldersAdapter,
+    RowsAdapter,
+    OrderAdapter,
+    GroupLooksAdapter,
+    HomesAdapter,
+);
 
 #[derive(Default)]
-struct LocalFolders(HashMap<String, HashSet<String>>);
+struct LocalFolders(FxHashMap<String, FxHashSet<String>>);
 
 impl Adapter for TileFoldersAdapter {
     fn prefix(&self) -> &str {
@@ -76,12 +90,12 @@ impl Adapter for TileFoldersAdapter {
     fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
         let s = self.cx.view.profile_view(&self.profile)?;
         let mut values = IndexMap::new();
-        let mut known: HashSet<String> = HashSet::new();
+        let mut known: FxHashSet<String> = FxHashSet::default();
         let mut local: IndexMap<String, TileFolder> = IndexMap::new();
         let mut mark = |key: &str,
                         folder: Option<&TileFolder>,
                         values: &mut IndexMap<String, Value>,
-                        known: &mut HashSet<String>| {
+                        known: &mut FxHashSet<String>| {
             known.insert(key.to_owned());
             let Some(folder) = folder else { return };
             values.insert(format!("{TILE_FOLDER}{key}"), json!({ "f": folder.id }));
@@ -143,13 +157,13 @@ impl Adapter for TileFoldersAdapter {
             );
             had
         };
-        let unpinned: HashSet<String> = cx
+        let unpinned: FxHashSet<String> = cx
             .base_keys(TILE_FOLDER)
             .iter()
             .map(|k| key_of(TILE_FOLDER, k).to_owned())
             .filter(|k| unpinned_remotely(cx, k))
             .collect();
-        let base_tabs: HashSet<String> = cx
+        let base_tabs: FxHashSet<String> = cx
             .base_keys(PIN_TAB)
             .iter()
             .map(|k| key_of(PIN_TAB, k).to_owned())
@@ -171,12 +185,12 @@ impl Adapter for TileFoldersAdapter {
     ) -> bool {
         let host = self.cx.host.clone();
         host.update_state(|s| {
-            let touched: HashSet<&str> = changed
+            let touched: FxHashSet<&str> = changed
                 .iter()
                 .filter(|k| !k.starts_with(FOLDER_NAME))
                 .map(|k| key_of(TILE_FOLDER, k))
                 .collect();
-            let names: HashMap<String, String> = visible
+            let names: FxHashMap<String, String> = visible
                 .iter()
                 .filter_map(|(k, v)| {
                     k.strip_prefix(FOLDER_NAME)
@@ -252,20 +266,6 @@ impl Adapter for TileFoldersAdapter {
     }
 }
 
-pub struct RowsAdapter {
-    cx: CycleContext,
-    profile: ProfileId,
-}
-
-impl RowsAdapter {
-    pub fn new(cx: &CycleContext, profile: &ProfileId) -> Self {
-        RowsAdapter {
-            cx: cx.clone(),
-            profile: profile.clone(),
-        }
-    }
-}
-
 pub fn arrange_window(
     next: &mut BrowserState,
     window: &ardia_state::WindowId,
@@ -292,7 +292,7 @@ impl Adapter for RowsAdapter {
     fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
         let s = self.cx.view.profile_view(&self.profile)?;
         let mut values = IndexMap::new();
-        let mut known: HashSet<String> = HashSet::new();
+        let mut known: FxHashSet<String> = FxHashSet::default();
         let chosen = choices(&s, &self.profile);
         let mark = |key: &str, row: bool, values: &mut IndexMap<String, Value>| {
             if row {
@@ -321,18 +321,18 @@ impl Adapter for RowsAdapter {
                 mark(&p.id, is_row(p.snapshot.pin.as_ref()), &mut values);
             }
         }
-        let base_tabs: HashSet<String> = cx
+        let base_tabs: FxHashSet<String> = cx
             .base_keys(PIN_TAB)
             .iter()
             .map(|k| key_of(PIN_TAB, k).to_owned())
             .collect();
-        let republished: HashSet<String> = cx
+        let republished: FxHashSet<String> = cx
             .base_keys(PIN_ROW)
             .into_iter()
             .chain(values.keys().cloned())
             .filter(|k| choice_still_out(&chosen, key_of(PIN_ROW, k), cx.stamp(k)) && !cx.queued(k))
             .collect();
-        let kept: HashSet<String> = cx
+        let kept: FxHashSet<String> = cx
             .base_keys(PIN_ROW)
             .into_iter()
             .chain(values.keys().cloned())
@@ -371,13 +371,13 @@ impl Adapter for RowsAdapter {
     ) -> bool {
         let host = self.cx.host.clone();
         host.update_state(|s| {
-            let rows: HashSet<&str> = visible
+            let rows: FxHashSet<&str> = visible
                 .iter()
                 .filter(|(_, v)| v.as_i64() == Some(ROW))
                 .map(|(k, _)| key_of(PIN_ROW, k))
                 .collect();
-            let still: HashSet<&str> = visible.keys().map(|k| key_of(PIN_ROW, k)).collect();
-            let touched: HashSet<&str> = changed
+            let still: FxHashSet<&str> = visible.keys().map(|k| key_of(PIN_ROW, k)).collect();
+            let touched: FxHashSet<&str> = changed
                 .iter()
                 .map(|k| key_of(PIN_ROW, k))
                 .filter(|k| still.contains(k))
@@ -466,19 +466,7 @@ impl Adapter for RowsAdapter {
     }
 }
 
-pub struct OrderAdapter {
-    cx: CycleContext,
-    profile: ProfileId,
-}
-
 impl OrderAdapter {
-    pub fn new(cx: &CycleContext, profile: &ProfileId) -> Self {
-        OrderAdapter {
-            cx: cx.clone(),
-            profile: profile.clone(),
-        }
-    }
-
     fn shown_in(&self, s: &BrowserState) -> Vec<Arc<ardia_state::windows::BrowserWindow>> {
         main_windows(s)
             .into_iter()
@@ -504,7 +492,7 @@ impl Adapter for OrderAdapter {
             .as_ref()
             .and_then(|h| shown_windows.iter().find(|w| w.id == *h))
             .cloned();
-        let gone: HashSet<String> = cx
+        let gone: FxHashSet<String> = cx
             .base_keys(PIN_ORDER)
             .iter()
             .map(|k| key_of(PIN_ORDER, k).to_owned())
@@ -526,7 +514,7 @@ impl Adapter for OrderAdapter {
             (None, None) => Vec::new(),
         };
         let anchors = area::anchors_of(&keys);
-        let rows: HashSet<String> = keys
+        let rows: FxHashSet<String> = keys
             .iter()
             .filter_map(|k| match k {
                 BlockKey::Row(id) => Some(id.clone()),
@@ -569,7 +557,7 @@ impl Adapter for OrderAdapter {
             };
             values.insert(key, value);
         }
-        let republished: HashSet<String> = values
+        let republished: FxHashSet<String> = values
             .keys()
             .filter(|k| {
                 choice_still_out(
@@ -580,7 +568,7 @@ impl Adapter for OrderAdapter {
             })
             .cloned()
             .collect();
-        let kept: HashSet<String> = values
+        let kept: FxHashSet<String> = values
             .keys()
             .filter(|k| {
                 choice_still_out(
@@ -654,20 +642,6 @@ impl Adapter for OrderAdapter {
     }
 }
 
-pub struct GroupLooksAdapter {
-    cx: CycleContext,
-    profile: ProfileId,
-}
-
-impl GroupLooksAdapter {
-    pub fn new(cx: &CycleContext, profile: &ProfileId) -> Self {
-        GroupLooksAdapter {
-            cx: cx.clone(),
-            profile: profile.clone(),
-        }
-    }
-}
-
 impl Adapter for GroupLooksAdapter {
     fn prefix(&self) -> &str {
         GROUP_LOOK
@@ -676,7 +650,7 @@ impl Adapter for GroupLooksAdapter {
     fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
         let s = self.cx.view.profile_view(&self.profile)?;
         let mut values = IndexMap::new();
-        let mut known: HashSet<String> = HashSet::new();
+        let mut known: FxHashSet<String> = FxHashSet::default();
         let mut offer =
             |key: &str, color: Option<GroupColor>, values: &mut IndexMap<String, Value>| {
                 if !known.insert(key.to_owned()) {
@@ -702,7 +676,7 @@ impl Adapter for GroupLooksAdapter {
                 format!("{PIN_NEST_GROUP}{key}"),
             ]
         };
-        let gone: HashSet<String> = cx
+        let gone: FxHashSet<String> = cx
             .base_keys(GROUP_LOOK)
             .iter()
             .map(|k| key_of(GROUP_LOOK, k).to_owned())
@@ -723,7 +697,7 @@ impl Adapter for GroupLooksAdapter {
         changed: &IndexSet<String>,
         _records: &ApplyRecords,
     ) -> bool {
-        let touched: HashSet<&str> = changed.iter().map(|k| key_of(GROUP_LOOK, k)).collect();
+        let touched: FxHashSet<&str> = changed.iter().map(|k| key_of(GROUP_LOOK, k)).collect();
         if touched.is_empty() {
             return true;
         }
@@ -770,20 +744,6 @@ impl Adapter for GroupLooksAdapter {
     }
 }
 
-pub struct HomesAdapter {
-    cx: CycleContext,
-    profile: ProfileId,
-}
-
-impl HomesAdapter {
-    pub fn new(cx: &CycleContext, profile: &ProfileId) -> Self {
-        HomesAdapter {
-            cx: cx.clone(),
-            profile: profile.clone(),
-        }
-    }
-}
-
 impl Adapter for HomesAdapter {
     fn prefix(&self) -> &str {
         PIN_HOME
@@ -796,8 +756,8 @@ impl Adapter for HomesAdapter {
     fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
         let s = self.cx.view.profile_view(&self.profile)?;
         let mut values = IndexMap::new();
-        let mut known: HashSet<String> = HashSet::new();
-        let mut held: HashSet<String> = HashSet::new();
+        let mut known: FxHashSet<String> = FxHashSet::default();
+        let mut held: FxHashSet<String> = FxHashSet::default();
         let mut offer =
             |key: &str, member: bool, home: Option<&str>, values: &mut IndexMap<String, Value>| {
                 if !known.insert(key.to_owned()) || !member {
@@ -841,12 +801,12 @@ impl Adapter for HomesAdapter {
                 offer(&p.id, p.group_id.is_some(), Some(&home), &mut values);
             }
         }
-        let base_tabs: HashSet<String> = cx
+        let base_tabs: FxHashSet<String> = cx
             .base_keys(PIN_TAB)
             .iter()
             .map(|k| key_of(PIN_TAB, k).to_owned())
             .collect();
-        let unpinned: HashSet<String> = cx
+        let unpinned: FxHashSet<String> = cx
             .base_keys(PIN_HOME)
             .iter()
             .map(|k| key_of(PIN_HOME, k).to_owned())
@@ -865,7 +825,7 @@ impl Adapter for HomesAdapter {
         changed: &IndexSet<String>,
         records: &ApplyRecords,
     ) -> bool {
-        let incoming: HashMap<&str, String> = changed
+        let incoming: FxHashMap<&str, String> = changed
             .iter()
             .filter_map(|k| synced_home(visible.get(k)).map(|h| (key_of(PIN_HOME, k), h)))
             .collect();
@@ -936,7 +896,7 @@ impl Adapter for HomesAdapter {
 pub struct LettersAdapter {
     cx: CycleContext,
     profile: ProfileId,
-    unpinned: HashSet<String>,
+    unpinned: FxHashSet<String>,
 }
 
 impl LettersAdapter {
@@ -944,13 +904,13 @@ impl LettersAdapter {
         LettersAdapter {
             cx: cx.clone(),
             profile: profile.clone(),
-            unpinned: HashSet::new(),
+            unpinned: FxHashSet::default(),
         }
     }
 
-    fn local_pin_keys(&self, s: &BrowserState) -> HashSet<String> {
+    fn local_pin_keys(&self, s: &BrowserState) -> FxHashSet<String> {
         let members = pinned_members(s);
-        let mut keys: HashSet<String> = s
+        let mut keys: FxHashSet<String> = s
             .tabs
             .values()
             .filter(|t| {
@@ -977,7 +937,7 @@ impl Adapter for LettersAdapter {
     fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
         let s = self.cx.view.profile_view(&self.profile)?;
         let mut values = IndexMap::new();
-        let mut known: HashSet<String> = HashSet::new();
+        let mut known: FxHashSet<String> = FxHashSet::default();
         let mut offer = |key: &str, letters: Option<&str>, values: &mut IndexMap<String, Value>| {
             if !known.insert(key.to_owned()) {
                 return;
@@ -1023,7 +983,7 @@ impl Adapter for LettersAdapter {
             .map(str::to_owned)
             .collect();
         let unpinned = self.unpinned.clone();
-        let base_tabs: HashSet<String> = cx
+        let base_tabs: FxHashSet<String> = cx
             .base_keys(PIN_TAB)
             .iter()
             .map(|k| key_of(PIN_TAB, k).to_owned())
@@ -1043,7 +1003,7 @@ impl Adapter for LettersAdapter {
         let host = self.cx.host.clone();
         host.update_state(|s| {
             let pins = self.local_pin_keys(s);
-            let mut incoming: HashMap<String, Option<String>> = HashMap::new();
+            let mut incoming: FxHashMap<String, Option<String>> = FxHashMap::default();
             for k in changed {
                 let letters = clean_letters(visible.get(k));
                 let key = key_of(PIN_LETTERS, k);

@@ -325,85 +325,45 @@ enum CoalesceKey {
     Overscroll(ViewToken),
 }
 
-impl EngineEvent {
-    pub fn tab(&self) -> Option<EngineTabId> {
-        use EngineEvent::*;
-        match self {
-            PermissionRequested { tab, .. }
-            | ExtensionSidePanel { tab, .. }
-            | ExtensionActionPopup { tab, .. }
-            | ExtensionActionShortcut { tab, .. }
-            | ExtensionInstallPrompt { tab, .. }
-            | ExtensionInstallFailed { tab, .. }
-            | ExtensionFilesDropped { tab, .. }
-            | DeviceChooser { tab, .. }
-            | CastDialog { tab, .. } => *tab,
-            TabInserted { tab, .. }
-            | TabRemoved { tab, .. }
-            | TabActivated { tab, .. }
-            | DevToolsChanged { tab, .. }
-            | FullscreenChanged { tab, .. }
-            | PasswordPrompt { tab, .. }
-            | AutofillPrompt { tab, .. }
-            | TitleChanged { tab, .. }
-            | ShownTitleChanged { tab, .. }
-            | UrlChanged { tab, .. }
-            | LoadingChanged { tab, .. }
-            | ProgressChanged { tab, .. }
-            | FaviconChanged { tab, .. }
-            | NavigationStateChanged { tab, .. }
-            | FindMatches { tab, .. }
-            | PageMessage { tab, .. }
-            | TabWillClose { tab }
-            | RendererGone { tab, .. }
-            | LoadFailed { tab, .. }
-            | StatusText { tab, .. }
-            | AppUrlRequested { tab, .. }
-            | ThemeColorChanged { tab, .. }
-            | DocumentCommitted { tab }
-            | FocusGained { tab }
-            | AudioChanged { tab, .. }
-            | SecurityChanged { tab }
-            | ZoomChanged { tab, .. }
-            | PopupBlocked { tab, .. }
-            | PreferredSizeChanged { tab, .. }
-            | ExternalAppRequest { tab, .. }
-            | ActivationRequested { tab, .. }
-            | PipActivity { tab, .. }
-            | PipChanged { tab, .. }
-            | AutofillSuggestionsShown { tab, .. }
-            | RequestsBlocked { tab, .. }
-            | ContextMenuCommand { tab, .. }
-            | ShareFromContextMenu { tab, .. }
-            | NotificationRefused { tab, .. }
-            | ContextMenuShown { tab, .. }
-            | NavigationBecameDownload { tab, .. }
-            | DiscardedChanged { tab, .. }
-            | Unresponsive { tab }
-            | Responsive { tab }
-            | MediaAccessChanged { tab, .. } => Some(*tab),
+macro_rules! field_getter {
+    ($self:expr, $field:ident; opt: [$($o:ident),* $(,)?]; req: [$($r:ident),* $(,)?]) => {
+        match $self {
+            $(EngineEvent::$o { $field, .. } => *$field,)*
+            $(EngineEvent::$r { $field, .. } => Some(*$field),)*
             _ => None,
         }
+    };
+}
+
+impl EngineEvent {
+    pub fn tab(&self) -> Option<EngineTabId> {
+        field_getter!(self, tab;
+            opt: [
+                PermissionRequested, ExtensionSidePanel, ExtensionActionPopup, ExtensionActionShortcut,
+                ExtensionInstallPrompt, ExtensionInstallFailed, ExtensionFilesDropped, DeviceChooser, CastDialog
+            ];
+            req: [
+                TabInserted, TabRemoved, TabActivated, DevToolsChanged, FullscreenChanged, PasswordPrompt,
+                AutofillPrompt, TitleChanged, ShownTitleChanged, UrlChanged, LoadingChanged, ProgressChanged,
+                FaviconChanged, NavigationStateChanged, FindMatches, PageMessage, TabWillClose, RendererGone,
+                LoadFailed, StatusText, AppUrlRequested, ThemeColorChanged, DocumentCommitted, FocusGained,
+                AudioChanged, SecurityChanged, ZoomChanged, PopupBlocked, PreferredSizeChanged, ExternalAppRequest,
+                ActivationRequested, PipActivity, PipChanged, AutofillSuggestionsShown, RequestsBlocked,
+                ContextMenuCommand, ShareFromContextMenu, NotificationRefused, ContextMenuShown,
+                NavigationBecameDownload, DiscardedChanged, Unresponsive, Responsive, MediaAccessChanged
+            ]
+        )
     }
 
     pub fn window(&self) -> Option<EngineWindowId> {
-        use EngineEvent::*;
-        match self {
-            WindowCreatedByEngine { window, .. }
-            | TabInserted { window, .. }
-            | TabRemoved { window, .. }
-            | TabActivated { window, .. }
-            | DevToolsChanged { window, .. }
-            | FullscreenChanged { window, .. }
-            | PasswordPrompt { window, .. }
-            | AutofillPrompt { window, .. }
-            | ShowRequested { window, .. }
-            | WindowCloseCancelled { window }
-            | WindowCanTakeTabs { window }
-            | ConfirmCloseWithDownloads { window, .. }
-            | WindowClosed { window } => Some(*window),
-            _ => None,
-        }
+        field_getter!(self, window;
+            opt: [];
+            req: [
+                WindowCreatedByEngine, TabInserted, TabRemoved, TabActivated, DevToolsChanged, FullscreenChanged,
+                PasswordPrompt, AutofillPrompt, ShowRequested, WindowCloseCancelled, WindowCanTakeTabs,
+                ConfirmCloseWithDownloads, WindowClosed
+            ]
+        )
     }
 
     fn coalesce_key(&self) -> Option<CoalesceKey> {

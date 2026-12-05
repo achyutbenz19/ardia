@@ -1,4 +1,5 @@
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -546,7 +547,7 @@ enum Opener {
     Gone,
 }
 
-type Answers = Arc<parking_lot::Mutex<HashMap<EngineTabId, VecDeque<Opener>>>>;
+type Answers = Arc<parking_lot::Mutex<FxHashMap<EngineTabId, VecDeque<Opener>>>>;
 
 fn bridged(code: &str, text: &str) -> Option<Value> {
     let payload = code

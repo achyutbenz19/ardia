@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeMap;
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
@@ -1011,8 +1012,8 @@ fn loaded_from(ext: &Value, path: &str) -> bool {
 }
 
 fn display_names(bases: &[String]) -> Vec<String> {
-    let reserved: HashSet<&str> = bases.iter().map(String::as_str).collect();
-    let mut used: HashSet<String> = HashSet::new();
+    let reserved: FxHashSet<&str> = bases.iter().map(String::as_str).collect();
+    let mut used: FxHashSet<String> = FxHashSet::default();
     let mut names = Vec::with_capacity(bases.len());
     for base in bases {
         if used.insert(base.clone()) {
@@ -1397,7 +1398,7 @@ struct Inner {
     seeded: bool,
     last_status: Option<String>,
     last_targets: BTreeMap<String, Target>,
-    applied: HashMap<String, Applied>,
+    applied: FxHashMap<String, Applied>,
     request: u64,
     reply: Option<(u64, EngineReply)>,
     passes: u64,
@@ -1408,7 +1409,7 @@ struct Inner {
     watch_attempts: u32,
     watch_retry_at: Option<Instant>,
     watch_starts: u64,
-    keep_disabled: HashSet<String>,
+    keep_disabled: FxHashSet<String>,
     refresh_live: bool,
     status_failures: u32,
     failed_status: Option<String>,
@@ -2645,7 +2646,7 @@ mod tests {
         );
         assert_eq!(names(&["A", "A", "A"]), ["A", "A (2)", "A (3)"]);
         let all = names(&["W", "W (2)", "W", "W (3)", "W"]);
-        let unique: HashSet<_> = all.iter().collect();
+        let unique: FxHashSet<_> = all.iter().collect();
         assert_eq!(unique.len(), all.len());
     }
 

@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -83,14 +83,14 @@ impl FoldedHead {
 }
 
 fn in_a_group(
-    groups: &HashMap<TabId, GroupId>,
-    folded: &HashMap<TabId, FoldedHead>,
+    groups: &FxHashMap<TabId, GroupId>,
+    folded: &FxHashMap<TabId, FoldedHead>,
     tab: &TabId,
 ) -> bool {
     groups.contains_key(tab) || folded.values().any(|head| head.members.contains(tab))
 }
 
-pub type FoldedHeads = Rc<HashMap<TabId, FoldedHead>>;
+pub type FoldedHeads = Rc<FxHashMap<TabId, FoldedHead>>;
 
 pub fn drags_split(s: &DragState) -> bool {
     s.dragging
@@ -111,7 +111,7 @@ impl SplitRow {
     }
 }
 
-pub type SplitRows = Rc<HashMap<TabId, SplitRow>>;
+pub type SplitRows = Rc<FxHashMap<TabId, SplitRow>>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SplitHalf {
@@ -294,7 +294,7 @@ pub struct DragState {
     pub into: Option<ardia_state::GroupId>,
     pub hold: Option<FolderHold>,
     pub group: Option<ardia_state::GroupId>,
-    pub group_members: Rc<HashSet<TabId>>,
+    pub group_members: Rc<FxHashSet<TabId>>,
     pub group_height: f32,
     pub group_tops: Rc<Vec<(GroupId, f32)>>,
     pub folder: Option<(String, Rc<Vec<TabId>>)>,
@@ -310,7 +310,7 @@ pub struct DragState {
     pub hold_groups: bool,
     pub group_preview: Option<Preview>,
     pub pane: Option<PaneDrag>,
-    pub pane_slots: HashMap<TabId, PaneSlot>,
+    pub pane_slots: FxHashMap<TabId, PaneSlot>,
 }
 
 pub fn begin_folder(window: &str, folder: &str, members: Vec<TabId>) {
@@ -329,7 +329,7 @@ pub fn dragged_folder(window: &str) -> Option<String> {
 pub fn begin_group(
     window: &str,
     group: &ardia_state::GroupId,
-    members: HashSet<TabId>,
+    members: FxHashSet<TabId>,
     height: f32,
 ) {
     with_drag(window, |s| {
@@ -471,7 +471,7 @@ pub fn external_index(window: &str, tab_ids: &[TabId]) -> Option<usize> {
 }
 
 thread_local! {
-    static DRAGS: RefCell<HashMap<String, DragState>> = RefCell::new(HashMap::new());
+    static DRAGS: RefCell<FxHashMap<String, DragState>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn with_drag<R>(window: &str, f: impl FnOnce(&mut DragState) -> R) -> R {
@@ -619,7 +619,7 @@ pub fn cancel(window: &str, win: &mut Window, cx: &mut App) -> bool {
 }
 
 thread_local! {
-    static PRESSES: RefCell<HashMap<String, Point<Pixels>>> = RefCell::new(HashMap::new());
+    static PRESSES: RefCell<FxHashMap<String, Point<Pixels>>> = RefCell::new(FxHashMap::default());
     static SERIALS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -632,8 +632,8 @@ pub fn note_press(window: &str, at: Point<Pixels>) {
 }
 
 thread_local! {
-    static WHOLE_SPLIT_PRESSES: RefCell<HashMap<String, Rc<std::cell::Cell<bool>>>> =
-        RefCell::new(HashMap::new());
+    static WHOLE_SPLIT_PRESSES: RefCell<FxHashMap<String, Rc<std::cell::Cell<bool>>>> =
+        RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {
@@ -831,8 +831,8 @@ pub fn follow_page(
 }
 
 type LaneTables = (
-    Rc<HashMap<TabId, Option<TabPin>>>,
-    Rc<HashMap<TabId, GroupId>>,
+    Rc<FxHashMap<TabId, Option<TabPin>>>,
+    Rc<FxHashMap<TabId, GroupId>>,
     SplitRows,
     FoldedHeads,
 );
@@ -843,7 +843,7 @@ pub fn row_snapshot(
     lanes: &LaneTables,
 ) -> (Vec<RowFrame>, Option<RowFrame>) {
     let (pins, groups, splits, folded_heads) = lanes;
-    let panes: HashSet<&TabId> = splits
+    let panes: FxHashSet<&TabId> = splits
         .iter()
         .filter(|(key, _)| split_row_id(key).is_some())
         .flat_map(|(_, s)| s.panes.iter())
@@ -1929,8 +1929,8 @@ pub fn split_halves(half: SplitHalf, fill: Hsla) -> AnyElement {
 pub struct DropContext {
     pub window: String,
     pub emit: Emit,
-    pub pins: Rc<HashMap<TabId, Option<TabPin>>>,
-    pub groups: Rc<HashMap<TabId, GroupId>>,
+    pub pins: Rc<FxHashMap<TabId, Option<TabPin>>>,
+    pub groups: Rc<FxHashMap<TabId, GroupId>>,
     pub tiles: Rc<Vec<TabId>>,
     pub order: Rc<Vec<TabId>>,
     pub profile: ardia_state::ProfileId,
@@ -1954,8 +1954,8 @@ pub fn page_of(
 }
 
 type DropTables = (
-    Rc<HashMap<TabId, Option<TabPin>>>,
-    Rc<HashMap<TabId, GroupId>>,
+    Rc<FxHashMap<TabId, Option<TabPin>>>,
+    Rc<FxHashMap<TabId, GroupId>>,
     Rc<Vec<TabId>>,
     Rc<Vec<TabId>>,
     SplitRows,
@@ -2148,10 +2148,10 @@ impl DropContext {
         state: &ardia_state::BrowserState,
         sections: &crate::sidebar::model::Sections,
     ) -> DropTables {
-        let mut pins = HashMap::new();
-        let mut groups = HashMap::new();
-        let mut splits = HashMap::new();
-        let mut folded = HashMap::new();
+        let mut pins = FxHashMap::default();
+        let mut groups = FxHashMap::default();
+        let mut splits = FxHashMap::default();
+        let mut folded = FxHashMap::default();
         let order = sections.ordered_tabs();
         for id in &order {
             if let Some(tab) = state.tab(id.as_str()) {
@@ -2703,7 +2703,7 @@ impl DropContext {
         &self,
         group: ardia_state::GroupId,
         spot: &DropSpot,
-        members: &HashSet<TabId>,
+        members: &FxHashSet<TabId>,
     ) -> Vec<Msg> {
         group_drop_messages(
             &self.order,
@@ -2717,7 +2717,7 @@ impl DropContext {
     }
 }
 
-fn pins_on_drop(spot: &DropSpot, pins: &HashMap<TabId, Option<TabPin>>) -> bool {
+fn pins_on_drop(spot: &DropSpot, pins: &FxHashMap<TabId, Option<TabPin>>) -> bool {
     match spot {
         DropSpot::Tile(_) | DropSpot::Folder(..) => true,
         DropSpot::BeforeRow(target) | DropSpot::AfterRow(target) => {
@@ -2748,7 +2748,10 @@ pub fn pane_swaps(from: &[TabId], to: &[TabId]) -> Vec<Msg> {
     out
 }
 
-pub fn split_lane_joined(messages: &[Msg], pins: &HashMap<TabId, Option<TabPin>>) -> Option<bool> {
+pub fn split_lane_joined(
+    messages: &[Msg],
+    pins: &FxHashMap<TabId, Option<TabPin>>,
+) -> Option<bool> {
     #[derive(PartialEq)]
     enum Lane {
         Row,
@@ -2852,9 +2855,9 @@ fn pinned_row_messages(moving: &[TabId], before: Option<TabId>) -> Vec<Msg> {
 pub fn folder_drop_messages(
     tiles: &[TabId],
     order: &[TabId],
-    pins: &HashMap<TabId, Option<TabPin>>,
-    groups: &HashMap<TabId, GroupId>,
-    folded: &HashMap<TabId, FoldedHead>,
+    pins: &FxHashMap<TabId, Option<TabPin>>,
+    groups: &FxHashMap<TabId, GroupId>,
+    folded: &FxHashMap<TabId, FoldedHead>,
     window: &str,
     spot: &DropSpot,
     members: &[TabId],
@@ -2968,12 +2971,12 @@ pub fn cross_profile_group_drop(
 
 pub fn group_drop_messages(
     order: &[TabId],
-    pins: &HashMap<TabId, Option<TabPin>>,
-    groups: &HashMap<TabId, GroupId>,
-    folded: &HashMap<TabId, FoldedHead>,
+    pins: &FxHashMap<TabId, Option<TabPin>>,
+    groups: &FxHashMap<TabId, GroupId>,
+    folded: &FxHashMap<TabId, FoldedHead>,
     group: ardia_state::GroupId,
     spot: &DropSpot,
-    members: &HashSet<TabId>,
+    members: &FxHashSet<TabId>,
 ) -> Vec<Msg> {
     group_drop_place(order, pins, groups, folded, &group, spot, members)
         .map(|place| {
@@ -2990,12 +2993,12 @@ pub fn group_drop_messages(
 
 pub fn group_drop_place(
     order: &[TabId],
-    pins: &HashMap<TabId, Option<TabPin>>,
-    groups: &HashMap<TabId, GroupId>,
-    folded: &HashMap<TabId, FoldedHead>,
+    pins: &FxHashMap<TabId, Option<TabPin>>,
+    groups: &FxHashMap<TabId, GroupId>,
+    folded: &FxHashMap<TabId, FoldedHead>,
     group: &GroupId,
     spot: &DropSpot,
-    members: &HashSet<TabId>,
+    members: &FxHashSet<TabId>,
 ) -> Option<ardia_state::actions::GroupPlace> {
     let after = |target: &TabId| {
         order
@@ -3218,7 +3221,7 @@ pub struct GridTarget {
     pub balanced: bool,
     pub heads: Rc<Vec<(TabId, bool)>>,
     pub folders: bool,
-    pub can_folder: Rc<HashSet<TabId>>,
+    pub can_folder: Rc<FxHashSet<TabId>>,
     pub current: bool,
     pub floor: f32,
 }
@@ -4668,9 +4671,11 @@ mod tests {
         use super::*;
         let (a, b, c) = (TabId::from("a"), TabId::from("b"), TabId::from("c"));
         let key = split_row_key("s1");
-        let pins: HashMap<TabId, Option<TabPin>> =
-            [(a.clone(), None), (b.clone(), None), (c.clone(), None)].into();
-        let splits: HashMap<TabId, SplitRow> = [(
+        let pins: FxHashMap<TabId, Option<TabPin>> =
+            [(a.clone(), None), (b.clone(), None), (c.clone(), None)]
+                .into_iter()
+                .collect();
+        let splits: FxHashMap<TabId, SplitRow> = [(
             key.clone(),
             SplitRow {
                 panes: vec![a.clone(), b],
@@ -4678,7 +4683,8 @@ mod tests {
                 stacked: false,
             },
         )]
-        .into();
+        .into_iter()
+        .collect();
         let lanes: LaneTables = (Rc::new(pins), Rc::default(), Rc::new(splits), Rc::default());
         let rows = vec![
             (a, 40.0, 0.0, 100.0),
@@ -4774,13 +4780,14 @@ mod tests {
     #[test]
     fn a_split_drop_names_the_lane_the_dragged_tab_joins_like_the_old_app() {
         let (list, row, other, tile) = (id("list"), id("row"), id("other"), id("tile"));
-        let pins: HashMap<TabId, Option<TabPin>> = [
+        let pins: FxHashMap<TabId, Option<TabPin>> = [
             (list.clone(), None),
             (other.clone(), None),
             (row.clone(), Some(TabPin::Row)),
             (tile.clone(), Some(TabPin::Tile { folder: None })),
         ]
-        .into();
+        .into_iter()
+        .collect();
         let split = |tab: &TabId, anchor: &TabId| {
             vec![Msg::Store(Action::DropIntoSplit {
                 tab: tab.clone(),
@@ -4889,15 +4896,15 @@ mod tests {
     #[test]
     fn a_dropped_group_lands_before_the_row_after_its_gap() {
         let order = vec![id("a"), id("g1"), id("g2"), id("b"), id("c")];
-        let groups: HashMap<TabId, GroupId> = [(id("c"), ardia_state::GroupId::new("other"))]
+        let groups: FxHashMap<TabId, GroupId> = [(id("c"), ardia_state::GroupId::new("other"))]
             .into_iter()
             .collect();
-        let pins = HashMap::new();
-        let folded = HashMap::new();
-        let messages = |group: GroupId, spot: DropSpot, members: &HashSet<TabId>| {
+        let pins = FxHashMap::default();
+        let folded = FxHashMap::default();
+        let messages = |group: GroupId, spot: DropSpot, members: &FxHashSet<TabId>| {
             group_drop_messages(&order, &pins, &groups, &folded, group, &spot, members)
         };
-        let members: HashSet<TabId> = [id("g1"), id("g2")].into_iter().collect();
+        let members: FxHashSet<TabId> = [id("g1"), id("g2")].into_iter().collect();
         let group = ardia_state::GroupId::new("g");
         let after = messages(group.clone(), DropSpot::AfterRow(id("a")), &members);
         assert!(
@@ -4922,9 +4929,10 @@ mod tests {
     fn a_dropped_group_beside_a_folded_pinned_group_resolves_its_tabs_and_stays_pinned() {
         let order = vec![id("a1"), id("a2"), id("b1"), id("b2"), id("u1")];
         let key = drag_motion::group_row_key(&GroupId::new("top"));
-        let pins: HashMap<TabId, Option<TabPin>> = [(key.clone(), Some(TabPin::Row))].into();
-        let groups = HashMap::new();
-        let folded: HashMap<TabId, FoldedHead> = [(
+        let pins: FxHashMap<TabId, Option<TabPin>> =
+            [(key.clone(), Some(TabPin::Row))].into_iter().collect();
+        let groups = FxHashMap::default();
+        let folded: FxHashMap<TabId, FoldedHead> = [(
             key.clone(),
             FoldedHead {
                 first: id("a1"),
@@ -4934,8 +4942,9 @@ mod tests {
                 collapsed: true,
             },
         )]
-        .into();
-        let members: HashSet<TabId> = [id("b1"), id("b2")].into_iter().collect();
+        .into_iter()
+        .collect();
+        let members: FxHashSet<TabId> = [id("b1"), id("b2")].into_iter().collect();
         let group = GroupId::new("bottom");
         let before = group_drop_messages(
             &order,
@@ -4969,9 +4978,11 @@ mod tests {
     fn a_first_nested_group_dropped_before_its_parent_head_anchors_before_the_parents_next_tab() {
         let order = vec![id("a1"), id("a2"), id("rest"), id("outside")];
         let parent_key = drag_motion::group_row_key(&GroupId::new("outer"));
-        let pins: HashMap<TabId, Option<TabPin>> = [(parent_key.clone(), Some(TabPin::Row))].into();
-        let groups = HashMap::new();
-        let folded: HashMap<TabId, FoldedHead> = [(
+        let pins: FxHashMap<TabId, Option<TabPin>> = [(parent_key.clone(), Some(TabPin::Row))]
+            .into_iter()
+            .collect();
+        let groups = FxHashMap::default();
+        let folded: FxHashMap<TabId, FoldedHead> = [(
             parent_key.clone(),
             FoldedHead {
                 first: id("a1"),
@@ -4981,8 +4992,9 @@ mod tests {
                 collapsed: false,
             },
         )]
-        .into();
-        let members: HashSet<TabId> = [id("a1"), id("a2")].into_iter().collect();
+        .into_iter()
+        .collect();
+        let members: FxHashSet<TabId> = [id("a1"), id("a2")].into_iter().collect();
         let before = group_drop_messages(
             &order,
             &pins,
@@ -5002,7 +5014,7 @@ mod tests {
     fn a_folder_dropped_before_a_pinned_row_becomes_pinned_rows() {
         let tiles = vec![id("f1"), id("f2")];
         let order = vec![id("f1"), id("f2"), id("r"), id("l")];
-        let pins: HashMap<TabId, Option<TabPin>> = [
+        let pins: FxHashMap<TabId, Option<TabPin>> = [
             (id("f1"), Some(TabPin::TILE)),
             (id("f2"), Some(TabPin::TILE)),
             (id("r"), Some(TabPin::Row)),
@@ -5010,8 +5022,8 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let groups = HashMap::new();
-        let folded = HashMap::new();
+        let groups = FxHashMap::default();
+        let folded = FxHashMap::default();
         let members = vec![id("f1"), id("f2")];
         let onto_row = folder_drop_messages(
             &tiles,
@@ -5050,7 +5062,7 @@ mod tests {
         let tiles = vec![id("f1"), id("f2")];
         let order = vec![id("f1"), id("f2"), id("g1"), id("g2"), id("n1"), id("n2")];
         let members = vec![id("f1"), id("f2")];
-        let pins: HashMap<TabId, Option<TabPin>> = [
+        let pins: FxHashMap<TabId, Option<TabPin>> = [
             (id("f1"), Some(TabPin::TILE)),
             (id("f2"), Some(TabPin::TILE)),
             (id("g1"), None),
@@ -5060,7 +5072,7 @@ mod tests {
         ]
         .into_iter()
         .collect();
-        let groups: HashMap<TabId, GroupId> = [
+        let groups: FxHashMap<TabId, GroupId> = [
             (id("g1"), GroupId::new("g")),
             (id("g2"), GroupId::new("g")),
             (id("n1"), GroupId::new("inner")),
@@ -5070,7 +5082,7 @@ mod tests {
         .collect();
         let g_key = drag_motion::group_row_key(&GroupId::new("g"));
         let n_key = drag_motion::group_row_key(&GroupId::new("inner"));
-        let folded: HashMap<TabId, FoldedHead> = [
+        let folded: FxHashMap<TabId, FoldedHead> = [
             (
                 g_key.clone(),
                 FoldedHead {
@@ -5145,12 +5157,12 @@ mod tests {
         let tiles = vec![id("a"), id("f1"), id("f2"), id("b")];
         let order = vec![id("a"), id("f1"), id("f2"), id("b"), id("r")];
         let members = vec![id("f1"), id("f2")];
-        let groups = HashMap::new();
-        let folded = HashMap::new();
+        let groups = FxHashMap::default();
+        let folded = FxHashMap::default();
         let first = folder_drop_messages(
             &tiles,
             &order,
-            &HashMap::new(),
+            &FxHashMap::default(),
             &groups,
             &folded,
             "w",
@@ -5164,7 +5176,7 @@ mod tests {
         let rows = folder_drop_messages(
             &tiles,
             &order,
-            &HashMap::new(),
+            &FxHashMap::default(),
             &groups,
             &folded,
             "w",
@@ -5272,18 +5284,18 @@ mod tests {
         let incognito = ardia_state::ProfileId::incognito(&ardia_state::WindowId::new("w1"), &work);
         let group = GroupId::new("g1");
         let order = vec![id("pinned"), id("w1"), id("w2")];
-        let pins = HashMap::from([
+        let pins = FxHashMap::from_iter([
             (id("pinned"), Some(TabPin::Row)),
             (id("w1"), None),
             (id("w2"), None),
         ]);
-        let members = HashSet::from([id("g-a"), id("g-b")]);
+        let members = FxHashSet::from_iter([id("g-a"), id("g-b")]);
         let drop_on = |target: &ardia_state::ProfileId, spot: DropSpot| {
             let place = group_drop_place(
                 &order,
                 &pins,
-                &HashMap::new(),
-                &HashMap::new(),
+                &FxHashMap::default(),
+                &FxHashMap::default(),
                 &group,
                 &spot,
                 &members,
@@ -5353,7 +5365,7 @@ mod tests {
 
     #[test]
     fn only_tile_spots_and_pinned_rows_pin_on_drop() {
-        let mut pins = HashMap::new();
+        let mut pins = FxHashMap::default();
         pins.insert(id("row"), Some(TabPin::Row));
         pins.insert(id("plain"), None);
         assert!(pins_on_drop(&DropSpot::Tile(0), &pins));

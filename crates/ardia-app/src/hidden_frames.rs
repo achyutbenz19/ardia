@@ -1,5 +1,5 @@
+use rustc_hash::FxHashSet;
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -31,7 +31,7 @@ pub fn keep_drawing(cx: &mut App) {
 
 fn nudge_on_demand(cx: &mut App, nudge: impl Fn(&mut Window) + 'static) {
     let nudge: Rc<dyn Fn(&mut Window)> = Rc::new(nudge);
-    let scheduled: Rc<RefCell<HashSet<AnyWindowHandle>>> = Rc::default();
+    let scheduled: Rc<RefCell<FxHashSet<AnyWindowHandle>>> = Rc::default();
     let executor = cx.foreground_executor().clone();
     let async_cx = cx.to_async();
     cx.on_frame_demand(move |handle| {

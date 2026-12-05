@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -99,7 +99,7 @@ pub enum RoomKey {
 
 #[derive(Clone, Debug, Default)]
 pub struct Room {
-    slides: HashMap<RoomKey, Slide>,
+    slides: FxHashMap<RoomKey, Slide>,
 }
 
 impl Room {
@@ -566,7 +566,7 @@ pub struct Settle {
 }
 
 thread_local! {
-    static SETTLES: RefCell<HashMap<String, Settle>> = RefCell::new(HashMap::new());
+    static SETTLES: RefCell<FxHashMap<String, Settle>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn settle(window: &str, settle: Settle) {
@@ -649,7 +649,7 @@ pub fn busy(window: &str) -> bool {
 }
 
 thread_local! {
-    static INCOMING: RefCell<HashMap<(String, TabId), (Slide, Slide)>> = RefCell::new(HashMap::new());
+    static INCOMING: RefCell<FxHashMap<(String, TabId), (Slide, Slide)>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

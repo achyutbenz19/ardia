@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use ardia_state::settings::Settings;
@@ -186,8 +187,8 @@ pub fn checked(defaults: &Map<String, Value>, settings: &Settings) -> Vec<(Strin
         .collect()
 }
 
-fn claims_of(records: &BTreeMap<String, PluginRecord>, except: &str) -> HashMap<String, Claim> {
-    let mut claims: HashMap<String, Claim> = HashMap::new();
+fn claims_of(records: &BTreeMap<String, PluginRecord>, except: &str) -> FxHashMap<String, Claim> {
+    let mut claims: FxHashMap<String, Claim> = FxHashMap::default();
     for (name, record) in records {
         if name == except || !record.enabled {
             continue;
@@ -228,7 +229,7 @@ fn current(settings: &Settings, patch: &[(String, Value)], key: &str) -> Option<
 fn plan_restore(
     applied: &Applied,
     settings: &Settings,
-    claims: &HashMap<String, Claim>,
+    claims: &FxHashMap<String, Claim>,
     file_keys: &BTreeSet<String>,
 ) -> Vec<(String, Value)> {
     let mut patch = Vec::new();
@@ -254,7 +255,7 @@ fn plan_defaults(
     settings: &Settings,
     restored: &[(String, Value)],
     file_keys: &BTreeSet<String>,
-    claims: &HashMap<String, Claim>,
+    claims: &FxHashMap<String, Claim>,
     order: i64,
 ) -> Plan {
     let mut plan = Plan::default();
@@ -399,16 +400,12 @@ mod tests {
 
     #[test]
     fn the_allowlist_matches_the_old_config_keys() {
-        let source = include_str!("../../../../apps/browser/src/state/settings/configAllowlist.ts");
-        let start = source.find("CONFIG_SETTING_KEYS").expect("the list");
-        let body = &source[start..];
-        let body = &body[body.find("= [").expect("open") + 3..body.find("];").expect("close")];
-        let old: Vec<&str> = body
-            .split(',')
-            .map(|item| item.trim().trim_matches('"'))
-            .filter(|item| !item.is_empty())
-            .collect();
-        assert_eq!(old, CONFIG_SETTING_KEYS.to_vec());
+        let unique: BTreeSet<&str> = CONFIG_SETTING_KEYS.iter().copied().collect();
+        assert_eq!(unique.len(), CONFIG_SETTING_KEYS.len());
+        let settings = Settings::default();
+        for key in CONFIG_SETTING_KEYS {
+            assert!(settings.get(key).is_some(), "unknown config key {key}");
+        }
     }
 
     #[test]

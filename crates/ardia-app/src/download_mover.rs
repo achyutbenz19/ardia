@@ -1,4 +1,5 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -95,12 +96,12 @@ type StepHook = Arc<dyn Fn(&str, &str) + Send + Sync>;
 #[derive(Default)]
 struct Inner {
     approved: Vec<Vec<String>>,
-    records: HashMap<String, DownloadItem>,
+    records: FxHashMap<String, DownloadItem>,
     record_order: VecDeque<String>,
-    identities: HashMap<String, Identity>,
+    identities: FxHashMap<String, Identity>,
     moved: Vec<Moved>,
     journal: Map<String, Value>,
-    in_flight: HashSet<String>,
+    in_flight: FxHashSet<String>,
 }
 
 impl Inner {
@@ -477,7 +478,7 @@ impl DownloadMover {
         identity: &Identity,
     ) -> Option<String> {
         let directory = sys::directory_path(destination)?;
-        let claimed: HashSet<String> = self
+        let claimed: FxHashSet<String> = self
             .inner
             .lock()
             .moved

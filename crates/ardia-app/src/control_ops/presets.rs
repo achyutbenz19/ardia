@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use ardia_state::WindowId;
 use ardia_state::actions::{Action, ProfilePatch};
 use ardia_state::settings::SettingsPatch;
@@ -5,8 +6,6 @@ use ardia_ui::onboarding::setup_code::{self, SetupChoices};
 use serde_json::{Value, json};
 
 use super::kit::{NORMAL, bad, didnt, now, window_of};
-use super::old;
-use super::table::{Run, SocketMethod};
 use crate::control_methods::eligible_kind;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
@@ -84,23 +83,7 @@ fn apply(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
     }
     Ok(json!({ "ok": true, "window": window, "lines": setup_code::describe(&choices) }))
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "presets.describe",
-        mutates: false,
-        description: "What a setup code would change, without changing anything",
-        params: || old::params("presets.describe"),
-        result: "{preset, settings, color, pins, lines}",
-        run: Run::Now(describe),
-        wait: None,
-    },
-    SocketMethod {
-        name: "presets.apply",
-        mutates: true,
-        description: "Apply a setup code as Settings › Apply a setup code does: layout and look settings, the window's profile colour and its pinned apps",
-        params: || old::params("presets.apply"),
-        result: "{ok, window, lines}",
-        run: Run::Now(apply),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "presets.describe", false, "What a setup code would change, without changing anything", "{preset, settings, color, pins, lines}", describe ),
+    old_now( "presets.apply", true, "Apply a setup code as Settings › Apply a setup code does: layout and look settings, the window's profile colour and its pinned apps", "{ok, window, lines}", apply ),
+}

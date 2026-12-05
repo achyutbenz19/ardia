@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -42,8 +43,8 @@ pub const COMPACTED_TO_FIT: &str = "sync_store_compacted_to_fit";
 
 #[derive(Default)]
 struct Dirty {
-    records: HashMap<String, u64>,
-    base: HashMap<String, u64>,
+    records: FxHashMap<String, u64>,
+    base: FxHashMap<String, u64>,
 }
 
 struct ReadFrame {
@@ -73,14 +74,14 @@ pub struct SyncStore {
     snapshot_bytes: u64,
     bytes: u64,
     compacted_at: i64,
-    dirty: HashMap<String, Dirty>,
+    dirty: FxHashMap<String, Dirty>,
     owe_seq: u64,
     acks_queued: Vec<EffectId>,
     closed: bool,
     pending_read: Option<(ReadSnapshot, Vec<ReadFrame>)>,
     recovered: bool,
     unsynced: Vec<PathBuf>,
-    stale_marks: HashSet<EffectId>,
+    stale_marks: FxHashSet<EffectId>,
     owed_on_confirm: Vec<Owed>,
     clear_dirty_on_confirm: Option<u64>,
     remove_on_confirm: Vec<PathBuf>,
@@ -100,7 +101,7 @@ pub fn store_root(data_dir: &Path) -> PathBuf {
 }
 
 pub fn one_link_per_sync_id(doc: &SyncDoc) -> Result<(), String> {
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     for (profile, link) in &doc.profiles {
         if !seen.insert(link.sync_id.as_str()) {
             return Err(format!("a second link ({profile}) to {}", link.sync_id));
@@ -397,14 +398,14 @@ impl SyncStore {
             snapshot_bytes: 0,
             bytes: 0,
             compacted_at: now_ms(),
-            dirty: HashMap::new(),
+            dirty: FxHashMap::default(),
             owe_seq: 0,
             acks_queued: Vec::new(),
             closed: false,
             pending_read: None,
             recovered: false,
             unsynced: Vec::new(),
-            stale_marks: HashSet::new(),
+            stale_marks: FxHashSet::default(),
             owed_on_confirm: Vec::new(),
             clear_dirty_on_confirm: None,
             remove_on_confirm: Vec::new(),
@@ -1012,7 +1013,7 @@ impl SyncStore {
     }
 
     fn carried(&self, all: bool) -> Vec<Listed> {
-        let done: HashSet<&str> = self.acks_queued.iter().map(String::as_str).collect();
+        let done: FxHashSet<&str> = self.acks_queued.iter().map(String::as_str).collect();
         self.head
             .effects
             .iter()
@@ -1227,7 +1228,7 @@ impl SyncStore {
         if self.closed || self.confirm_synced() != Ok(true) {
             return 0;
         }
-        let queued: HashSet<String> = self.acks_queued.iter().cloned().collect();
+        let queued: FxHashSet<String> = self.acks_queued.iter().cloned().collect();
         let listed = self.head.effects.clone();
         let stale = self.stale_marks.clone();
         let data_dir = self.root.parent().map(Path::to_path_buf);

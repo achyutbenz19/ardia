@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use crate::primitives::a11y::Accessible;
@@ -606,8 +607,8 @@ struct GhostKey {
 thread_local! {
     static GHOST_SETTINGS: std::cell::RefCell<Option<std::sync::Arc<ardia_state::settings::Settings>>> =
         const { std::cell::RefCell::new(None) };
-    static ROW_GHOSTS: std::cell::RefCell<std::collections::HashMap<(String, TabId), (GhostKey, Ghost)>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static ROW_GHOSTS: std::cell::RefCell<FxHashMap<(String, TabId), (GhostKey, Ghost)>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 impl GhostKey {
@@ -1619,8 +1620,8 @@ fn new_tab_tooltip(c: &Chrome) -> String {
 }
 
 thread_local! {
-    static NEW_TAB_FLOORS: std::cell::RefCell<std::collections::HashMap<String, gpui::Pixels>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static NEW_TAB_FLOORS: std::cell::RefCell<FxHashMap<String, gpui::Pixels>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub fn set_new_tab_floor(page: &str, floor: Option<gpui::Pixels>) {

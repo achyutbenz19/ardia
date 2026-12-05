@@ -6,7 +6,6 @@ pub fn is_renderer_command(line: &str) -> bool {
 
 #[cfg(target_os = "macos")]
 mod mac {
-    use std::collections::HashMap;
     use std::sync::{Mutex, OnceLock};
 
     use super::is_renderer_command;
@@ -21,9 +20,9 @@ mod mac {
         renderer: bool,
     }
 
-    fn known() -> &'static Mutex<HashMap<i32, Known>> {
-        static KNOWN: OnceLock<Mutex<HashMap<i32, Known>>> = OnceLock::new();
-        KNOWN.get_or_init(|| Mutex::new(HashMap::new()))
+    fn known() -> &'static Mutex<rustc_hash::FxHashMap<i32, Known>> {
+        static KNOWN: OnceLock<Mutex<rustc_hash::FxHashMap<i32, Known>>> = OnceLock::new();
+        KNOWN.get_or_init(|| Mutex::new(rustc_hash::FxHashMap::default()))
     }
 
     #[repr(C)]
@@ -124,7 +123,7 @@ mod mac {
         }
         let count = (bytes as usize / std::mem::size_of::<i32>()).min(pids.len());
         let mut known = known().lock().ok()?;
-        let mut alive = HashMap::new();
+        let mut alive = rustc_hash::FxHashMap::default();
         let mut rows = Vec::new();
         for pid in pids[..count].iter().copied().filter(|pid| *pid > 0) {
             let Some(usage) = rusage(pid) else {

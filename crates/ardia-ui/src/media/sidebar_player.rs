@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -227,9 +227,9 @@ pub fn reveal(p: f32, pin: f32) -> Reveal {
 }
 
 thread_local! {
-    static MOTIONS: RefCell<HashMap<String, Motion>> = RefCell::new(HashMap::new());
-    static PLAYER_TOPS: RefCell<HashMap<(String, ProfileId), f32>> = RefCell::new(HashMap::new());
-    static SHOWN_PROFILE: RefCell<HashMap<String, ProfileId>> = RefCell::new(HashMap::new());
+    static MOTIONS: RefCell<FxHashMap<String, Motion>> = RefCell::new(FxHashMap::default());
+    static PLAYER_TOPS: RefCell<FxHashMap<(String, ProfileId), f32>> = RefCell::new(FxHashMap::default());
+    static SHOWN_PROFILE: RefCell<FxHashMap<String, ProfileId>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

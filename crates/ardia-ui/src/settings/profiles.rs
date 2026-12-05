@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
@@ -50,7 +50,7 @@ const TRAY_KEY: &str = "settings-profile-tray";
 
 thread_local! {
     static SAVED_STRIP_X: Cell<f32> = const { Cell::new(0.0) };
-    static ANCHORS: RefCell<HashMap<String, Anchor>> = RefCell::new(HashMap::new());
+    static ANCHORS: RefCell<FxHashMap<String, Anchor>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn pill_anchor_key(profile: &str) -> String {
@@ -503,12 +503,12 @@ struct Press {
 }
 
 struct TrayMotion {
-    slots: HashMap<ProfileId, (f32, f32)>,
+    slots: FxHashMap<ProfileId, (f32, f32)>,
     content_left: Rc<Cell<f32>>,
     view_width: Rc<Cell<f32>>,
     shown: Option<ProfileId>,
     thumb: SpringPair,
-    offsets: HashMap<ProfileId, Tween>,
+    offsets: FxHashMap<ProfileId, Tween>,
     press: Option<Press>,
     order_seen: Vec<ProfileId>,
     scroll: ScrollHandle,
@@ -519,12 +519,12 @@ struct TrayMotion {
 impl TrayMotion {
     fn new() -> Self {
         TrayMotion {
-            slots: HashMap::new(),
+            slots: FxHashMap::default(),
             content_left: Rc::new(Cell::new(0.0)),
             view_width: Rc::new(Cell::new(0.0)),
             shown: None,
             thumb: SpringPair::at((0.0, 0.0)),
-            offsets: HashMap::new(),
+            offsets: FxHashMap::default(),
             press: None,
             order_seen: Vec::new(),
             scroll: ScrollHandle::new(),
@@ -816,7 +816,7 @@ impl RenderOnce for ProfileTray {
                         let (x, w) = motion.thumb.value(now, THUMB_SPRING);
                         (x + motion.offset(id, now), w)
                     });
-                let offsets: HashMap<ProfileId, f32> = ids
+                let offsets: FxHashMap<ProfileId, f32> = ids
                     .iter()
                     .map(|id| (id.clone(), motion.offset(id, now)))
                     .collect();

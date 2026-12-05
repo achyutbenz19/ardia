@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::primitives::a11y::Accessible;
@@ -248,13 +248,13 @@ impl Tween {
 struct FooterState {
     down_x: f32,
     reorder: Option<Reorder>,
-    tweens: HashMap<ProfileId, Tween>,
+    tweens: FxHashMap<ProfileId, Tween>,
     hovered: Option<(ProfileId, Instant)>,
     pressed: Option<ProfileId>,
 }
 
 thread_local! {
-    static FOOTERS: RefCell<HashMap<String, FooterState>> = RefCell::new(HashMap::new());
+    static FOOTERS: RefCell<FxHashMap<String, FooterState>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

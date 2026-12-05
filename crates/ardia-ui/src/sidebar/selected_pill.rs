@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::primitives::a11y::Accessible;
@@ -71,7 +71,7 @@ struct PillState {
 }
 
 thread_local! {
-    static PILLS: RefCell<HashMap<String, PillState>> = RefCell::new(HashMap::new());
+    static PILLS: RefCell<FxHashMap<String, PillState>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

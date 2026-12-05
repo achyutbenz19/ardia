@@ -2394,7 +2394,47 @@ fn tab_method(command: &TabCommand) -> Option<(&'static str, Value)> {
     })
 }
 
+macro_rules! forward_ops {
+    ($(fn $name:ident(&$this:ident $(, $arg:ident : $ty:ty)*) -> $ret:ty => $target:ident;)*) => {
+        $(
+            fn $name(&$this $(, $arg: $ty)*) -> $ret {
+                $this.$target($($arg),*)
+            }
+        )*
+    };
+}
+
 impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
+    forward_ops! {
+        fn set_page_script(&self, script: Option<&str>) -> EngineResult<()> => set_page_script_op;
+        fn begin_tracing(&self) -> Reply<bool> => begin_tracing_op;
+        fn end_tracing(&self, keep: bool) -> Reply<Option<String>> => end_tracing_op;
+        fn hold_tabs_for_cli(&self, holds: &[CliHold]) -> EngineResult<CliHoldsKept> => hold_tabs_for_cli_op;
+        fn off_the_record_profile(&self, profile: EngineProfileId) -> Reply<EngineProfileId> => off_the_record_op;
+        fn delete_profile(&self, profile: EngineProfileId) -> Reply<bool> => delete_profile_op;
+        fn profile_info(&self, profile: EngineProfileId) -> EngineResult<ProfileInfo> => profile_info_op;
+        fn load_component_extension(&self, profile: EngineProfileId, path: &str) -> EngineResult<Option<String>> => load_component_extension_op;
+        fn sleep_idle_profile(&self, profile: EngineProfileId, hosted_tabs: &[EngineTabId]) -> EngineResult<Option<String>> => sleep_idle_profile_op;
+        fn unload_idle_profile(&self, profile: EngineProfileId) -> EngineResult<String> => unload_idle_profile_op;
+        fn fetch_icon(&self, profile: EngineProfileId, url: &str, max_bytes: usize) -> Reply<Option<Vec<u8>>> => fetch_icon_op;
+        fn clear_browsing_data(&self, profile: EngineProfileId, kinds: &[BrowsingDataKind], since_ms: Option<f64>) -> Reply<()> => clear_browsing_data_op;
+        fn open_extension_view(&self, window: EngineWindowId, url: &str, profile: EngineProfileId, kind: ExtensionViewKind) -> EngineResult<Option<EngineTabId>> => open_extension_view_op;
+        fn restore_tab(&self, window: EngineWindowId, state: Option<&str>, profile: EngineProfileId, foreground: bool) -> EngineResult<Option<EngineTabId>> => restore_tab_op;
+        fn duplicate_tab(&self, window: EngineWindowId, source: EngineTabId, profile: EngineProfileId, foreground: bool) -> EngineResult<Option<EngineTabId>> => duplicate_tab_op;
+        fn chrome_window_id(&self, window: EngineWindowId, profile: EngineProfileId) -> EngineResult<i32> => chrome_window_id_op;
+        fn execute_chrome_command(&self, window: EngineWindowId, command: i32, profile: EngineProfileId) -> EngineResult<bool> => execute_chrome_command_op;
+        fn sleep_if_unused(&self, tab: EngineTabId, seconds: f64) -> EngineResult<Vec<i32>> => sleep_if_unused_op;
+        fn resolve_password_prompt(&self, tab: EngineTabId, action: PasswordPromptAction, username: Option<&str>, password: Option<&str>) -> EngineResult<()> => resolve_password_op;
+        fn cover_page(&self, tab: EngineTabId, keep_shape: bool) -> Reply<Option<u64>> => cover_page_op;
+        fn uncover_page(&self, tab: EngineTabId, cover: u64, fade: bool) -> EngineResult<()> => uncover_page_op;
+        fn devtools_layout(&self, tab: EngineTabId, size: Size) -> EngineResult<DevToolsLayout> => devtools_layout_op;
+        fn attach_app_window(&self, native: NativeWindowHandle, content: Option<Rect>) -> EngineResult<EngineWindowId> => attach_app_window_now;
+        fn detach_app_window(&self, window: EngineWindowId) -> () => detach_app_window_now;
+        fn ask_before_leaving(&self, tab: EngineTabId) -> Reply<bool> => ask_before_leaving_op;
+        fn enter_pip(&self, tab: EngineTabId, click_time: f64) -> Reply<PipEntry> => enter_pip_op;
+        fn devtools_call(&self, tab: EngineTabId, method: &str, params: Option<Value>, timeout: Duration) -> Reply<Value> => devtools_call_op;
+    }
+
     fn backend(&self) -> EngineBackend {
         self.transport.backend()
     }
@@ -2449,10 +2489,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
         }
     }
 
-    fn set_page_script(&self, script: Option<&str>) -> EngineResult<()> {
-        self.set_page_script_op(script)
-    }
-
     fn global(&self, command: GlobalCommand) -> EngineResult<()> {
         command.validate()?;
         match command {
@@ -2468,18 +2504,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
             )),
             command => self.global_op(command),
         }
-    }
-
-    fn begin_tracing(&self) -> Reply<bool> {
-        self.begin_tracing_op()
-    }
-
-    fn end_tracing(&self, keep: bool) -> Reply<Option<String>> {
-        self.end_tracing_op(keep)
-    }
-
-    fn hold_tabs_for_cli(&self, holds: &[CliHold]) -> EngineResult<CliHoldsKept> {
-        self.hold_tabs_for_cli_op(holds)
     }
 
     fn default_profile(&self) -> EngineResult<EngineProfileId> {
@@ -2505,18 +2529,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
             return Reply::err(EngineError::NotStarted);
         }
         Reply::ok(state.profile_named(wire_profile_name(directory_name)))
-    }
-
-    fn off_the_record_profile(&self, profile: EngineProfileId) -> Reply<EngineProfileId> {
-        self.off_the_record_op(profile)
-    }
-
-    fn delete_profile(&self, profile: EngineProfileId) -> Reply<bool> {
-        self.delete_profile_op(profile)
-    }
-
-    fn profile_info(&self, profile: EngineProfileId) -> EngineResult<ProfileInfo> {
-        self.profile_info_op(profile)
     }
 
     fn profile_command(
@@ -2545,44 +2557,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
             }
             command => self.profile_command_op(profile, command),
         }
-    }
-
-    fn load_component_extension(
-        &self,
-        profile: EngineProfileId,
-        path: &str,
-    ) -> EngineResult<Option<String>> {
-        self.load_component_extension_op(profile, path)
-    }
-
-    fn sleep_idle_profile(
-        &self,
-        profile: EngineProfileId,
-        hosted_tabs: &[EngineTabId],
-    ) -> EngineResult<Option<String>> {
-        self.sleep_idle_profile_op(profile, hosted_tabs)
-    }
-
-    fn unload_idle_profile(&self, profile: EngineProfileId) -> EngineResult<String> {
-        self.unload_idle_profile_op(profile)
-    }
-
-    fn fetch_icon(
-        &self,
-        profile: EngineProfileId,
-        url: &str,
-        max_bytes: usize,
-    ) -> Reply<Option<Vec<u8>>> {
-        self.fetch_icon_op(profile, url, max_bytes)
-    }
-
-    fn clear_browsing_data(
-        &self,
-        profile: EngineProfileId,
-        kinds: &[BrowsingDataKind],
-        since_ms: Option<f64>,
-    ) -> Reply<()> {
-        self.clear_browsing_data_op(profile, kinds, since_ms)
     }
 
     fn create_window(&self, _frame: Rect) -> EngineResult<EngineWindowId> {
@@ -2724,36 +2698,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
         Ok(tab)
     }
 
-    fn open_extension_view(
-        &self,
-        window: EngineWindowId,
-        url: &str,
-        profile: EngineProfileId,
-        kind: ExtensionViewKind,
-    ) -> EngineResult<Option<EngineTabId>> {
-        self.open_extension_view_op(window, url, profile, kind)
-    }
-
-    fn restore_tab(
-        &self,
-        window: EngineWindowId,
-        state: Option<&str>,
-        profile: EngineProfileId,
-        foreground: bool,
-    ) -> EngineResult<Option<EngineTabId>> {
-        self.restore_tab_op(window, state, profile, foreground)
-    }
-
-    fn duplicate_tab(
-        &self,
-        window: EngineWindowId,
-        source: EngineTabId,
-        profile: EngineProfileId,
-        foreground: bool,
-    ) -> EngineResult<Option<EngineTabId>> {
-        self.duplicate_tab_op(window, source, profile, foreground)
-    }
-
     fn adopt_tab(&self, window: EngineWindowId, tab: EngineTabId) -> EngineResult<Adoption> {
         self.on_owner()?;
         self.require_host("move tabs")?;
@@ -2867,23 +2811,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
                     .is_some_and(|entry| entry.info.profile == Some(profile))
             })
             .collect())
-    }
-
-    fn chrome_window_id(
-        &self,
-        window: EngineWindowId,
-        profile: EngineProfileId,
-    ) -> EngineResult<i32> {
-        self.chrome_window_id_op(window, profile)
-    }
-
-    fn execute_chrome_command(
-        &self,
-        window: EngineWindowId,
-        command: i32,
-        profile: EngineProfileId,
-    ) -> EngineResult<bool> {
-        self.execute_chrome_command_op(window, command, profile)
     }
 
     fn tab_info(&self, tab: EngineTabId) -> EngineResult<TabInfo> {
@@ -3088,10 +3015,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
             .collect())
     }
 
-    fn sleep_if_unused(&self, tab: EngineTabId, seconds: f64) -> EngineResult<Vec<i32>> {
-        self.sleep_if_unused_op(tab, seconds)
-    }
-
     fn wake_if_sleeping(&self, tab: EngineTabId) -> EngineResult<bool> {
         unsupported_or(
             self.tab_query(tab, json!({ "op": "wakeIfSleeping" })),
@@ -3123,28 +3046,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
             tab,
             json!({ "op": "sidePanelUrl", "extensionId": extension_id }),
         )
-    }
-
-    fn resolve_password_prompt(
-        &self,
-        tab: EngineTabId,
-        action: PasswordPromptAction,
-        username: Option<&str>,
-        password: Option<&str>,
-    ) -> EngineResult<()> {
-        self.resolve_password_op(tab, action, username, password)
-    }
-
-    fn cover_page(&self, tab: EngineTabId, keep_shape: bool) -> Reply<Option<u64>> {
-        self.cover_page_op(tab, keep_shape)
-    }
-
-    fn uncover_page(&self, tab: EngineTabId, cover: u64, fade: bool) -> EngineResult<()> {
-        self.uncover_page_op(tab, cover, fade)
-    }
-
-    fn devtools_layout(&self, tab: EngineTabId, size: Size) -> EngineResult<DevToolsLayout> {
-        self.devtools_layout_op(tab, size)
     }
 
     fn app_owns_windows(&self) -> bool {
@@ -3197,18 +3098,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
         Ok(())
     }
 
-    fn attach_app_window(
-        &self,
-        native: NativeWindowHandle,
-        content: Option<Rect>,
-    ) -> EngineResult<EngineWindowId> {
-        self.attach_app_window_now(native, content)
-    }
-
-    fn detach_app_window(&self, window: EngineWindowId) {
-        self.detach_app_window_now(window)
-    }
-
     fn evaluate_js(&self, tab: EngineTabId, code: &str) -> Reply<Option<Value>> {
         let prepared = self
             .on_owner()
@@ -3226,24 +3115,6 @@ impl<T: DesktopTransport> BrowserEngine for DesktopEngine<T> {
             Box::new(move |result| responder.send(result.and_then(|answer| evaluated(&answer)))),
         );
         reply
-    }
-
-    fn ask_before_leaving(&self, tab: EngineTabId) -> Reply<bool> {
-        self.ask_before_leaving_op(tab)
-    }
-
-    fn enter_pip(&self, tab: EngineTabId, click_time: f64) -> Reply<PipEntry> {
-        self.enter_pip_op(tab, click_time)
-    }
-
-    fn devtools_call(
-        &self,
-        tab: EngineTabId,
-        method: &str,
-        params: Option<Value>,
-        timeout: Duration,
-    ) -> Reply<Value> {
-        self.devtools_call_op(tab, method, params, timeout)
     }
 
     fn call_service(&self, name: &str, profile_dir: &str, args_json: &str) -> Reply<Value> {

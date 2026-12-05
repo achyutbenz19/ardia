@@ -9,7 +9,7 @@ pub mod provider_queries;
 pub mod pulse;
 pub mod view;
 
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::{Arc, Weak};
 
 use ardia_state::bookmarks::BookmarkTree;
@@ -243,7 +243,7 @@ pub struct CommandPanel {
     pub extensions: Vec<ExtensionCandidate>,
     pub providers: Vec<ActiveProvider>,
     pub keyword_scopes: bool,
-    provider_rows: HashMap<String, (String, Vec<ProviderRow>)>,
+    provider_rows: FxHashMap<String, (String, Vec<ProviderRow>)>,
     provider_round: u64,
     provider_tasks: Vec<gpui::Task<()>>,
     provider_enter: Option<ProviderEnter>,
@@ -256,7 +256,7 @@ pub struct CommandPanel {
     scope_from: String,
     initial_text: String,
     split_from: bool,
-    hero_saved: HashMap<TabId, String>,
+    hero_saved: FxHashMap<TabId, String>,
     index: Option<IndexCache>,
     hosts: Option<HostsCache>,
     actions: Arc<Vec<CommandAction>>,
@@ -457,7 +457,7 @@ impl CommandPanel {
             extensions: Vec::new(),
             providers: Vec::new(),
             keyword_scopes: true,
-            provider_rows: HashMap::new(),
+            provider_rows: FxHashMap::default(),
             provider_round: 0,
             provider_tasks: Vec::new(),
             provider_enter: None,
@@ -470,7 +470,7 @@ impl CommandPanel {
             scope_from: String::new(),
             initial_text: String::new(),
             split_from: false,
-            hero_saved: HashMap::new(),
+            hero_saved: FxHashMap::default(),
             index: None,
             hosts: None,
             actions: Arc::new(Vec::new()),

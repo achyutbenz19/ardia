@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::WindowId;
@@ -61,7 +61,7 @@ struct StripTally {
 }
 
 thread_local! {
-    static TALLIES: RefCell<HashMap<WindowId, StripTally>> = RefCell::new(HashMap::new());
+    static TALLIES: RefCell<FxHashMap<WindowId, StripTally>> = RefCell::new(FxHashMap::default());
 }
 
 fn with<R>(window: &WindowId, f: impl FnOnce(&mut StripTally) -> R) -> R {

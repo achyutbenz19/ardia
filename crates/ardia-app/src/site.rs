@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use ardia_engine::{
@@ -24,8 +24,8 @@ pub const SELECTION_FOR_FIND_SCRIPT: &str = "post(\"result\", JSON.stringify((()
 
 #[derive(Default)]
 pub struct SiteBook {
-    panels: HashMap<TabId, PagePanel>,
-    selections: HashMap<TabId, PageSelection>,
+    panels: FxHashMap<TabId, PagePanel>,
+    selections: FxHashMap<TabId, PageSelection>,
 }
 
 #[derive(Default)]

@@ -1,4 +1,5 @@
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
 use ardia_engine::EngineTabId;
@@ -34,10 +35,10 @@ struct Switch {
 
 #[derive(Default)]
 pub struct StripFollow {
-    echoes: HashMap<WindowId, VecDeque<(EngineTabId, Instant)>>,
-    switches: HashMap<WindowId, Switch>,
+    echoes: FxHashMap<WindowId, VecDeque<(EngineTabId, Instant)>>,
+    switches: FxHashMap<WindowId, Switch>,
     inserted: VecDeque<(EngineTabId, Instant)>,
-    closing_shown: HashMap<WindowId, Instant>,
+    closing_shown: FxHashMap<WindowId, Instant>,
 }
 
 impl StripFollow {

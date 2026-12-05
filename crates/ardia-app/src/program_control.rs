@@ -1,4 +1,5 @@
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use ardia_engine::ServiceEvent;
@@ -60,7 +61,7 @@ pub fn parse_control_caller(raw: &Value) -> Option<ControlCaller> {
 
 #[derive(Debug, Default)]
 pub struct ProgramControlBook {
-    callers: HashMap<u64, ControlCaller>,
+    callers: FxHashMap<u64, ControlCaller>,
     caller: Option<ControlCaller>,
     runs: u32,
     finished_runs: u64,

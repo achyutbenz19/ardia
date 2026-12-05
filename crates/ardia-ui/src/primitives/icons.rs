@@ -5,6 +5,8 @@ use crate::primitives::symbol_glyphs::{
     fitted_symbol_glyph, glyph_bounds, ink_gained_for,
 };
 use crate::scale::px;
+#[cfg(test)]
+use rustc_hash::FxHashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -629,11 +631,10 @@ mod tests {
 
     use super::*;
     use crate::primitives::symbol_glyphs::symbol_glyph;
-    use std::collections::HashSet;
 
     #[test]
     fn every_icon_has_a_unique_key_and_a_well_formed_svg() {
-        let mut keys = HashSet::new();
+        let mut keys = FxHashSet::default();
         for icon in Icon::ALL {
             assert!(keys.insert(icon.key()), "{icon:?}");
             let svg = icon.svg();

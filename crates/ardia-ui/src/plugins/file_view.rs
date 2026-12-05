@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 use ardia_state::{TabId, WindowId};
@@ -10,8 +10,8 @@ use crate::window::native_views::NativeViews;
 #[derive(Default)]
 pub struct FileViews {
     natives: NativeViews,
-    used: HashSet<String>,
-    held: HashSet<String>,
+    used: FxHashSet<String>,
+    held: FxHashSet<String>,
 }
 
 pub struct FileSpec<'a> {

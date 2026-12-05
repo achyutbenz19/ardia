@@ -263,16 +263,50 @@ pub fn from_legacy(value: &Value) -> Value {
     }
 }
 
+macro_rules! delegate_adapter_meta {
+    ($field:tt) => {
+        fn prefix(&self) -> &str {
+            self.$field.prefix()
+        }
+
+        fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
+            self.$field.extract(cx)
+        }
+
+        fn apply_waits(&self) -> bool {
+            self.$field.apply_waits()
+        }
+
+        fn edited_at(&self, value: &Value) -> Option<i64> {
+            self.$field.edited_at(value)
+        }
+
+        fn extracts_only_from(&self) -> Option<u64> {
+            self.$field.extracts_only_from()
+        }
+
+        fn adopt_remote_on_join(&self) -> bool {
+            self.$field.adopt_remote_on_join()
+        }
+
+        fn publish_after_pull(&self) -> bool {
+            self.$field.publish_after_pull()
+        }
+
+        fn extract_uses_base(&self) -> bool {
+            self.$field.extract_uses_base()
+        }
+
+        fn saves_whole(&self) -> bool {
+            self.$field.saves_whole()
+        }
+    };
+}
+
 pub struct InTodaysNames<A: Adapter>(pub A);
 
 impl<A: Adapter> Adapter for InTodaysNames<A> {
-    fn prefix(&self) -> &str {
-        self.0.prefix()
-    }
-
-    fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
-        self.0.extract(cx)
-    }
+    delegate_adapter_meta!(0);
 
     fn apply(
         &mut self,
@@ -287,34 +321,6 @@ impl<A: Adapter> Adapter for InTodaysNames<A> {
         self.0.apply(&renamed, changed, records)
     }
 
-    fn apply_waits(&self) -> bool {
-        self.0.apply_waits()
-    }
-
-    fn edited_at(&self, value: &Value) -> Option<i64> {
-        self.0.edited_at(value)
-    }
-
-    fn extracts_only_from(&self) -> Option<u64> {
-        self.0.extracts_only_from()
-    }
-
-    fn adopt_remote_on_join(&self) -> bool {
-        self.0.adopt_remote_on_join()
-    }
-
-    fn publish_after_pull(&self) -> bool {
-        self.0.publish_after_pull()
-    }
-
-    fn extract_uses_base(&self) -> bool {
-        self.0.extract_uses_base()
-    }
-
-    fn saves_whole(&self) -> bool {
-        self.0.saves_whole()
-    }
-
     fn session_backed(&self) -> bool {
         self.0.session_backed()
     }
@@ -323,13 +329,7 @@ impl<A: Adapter> Adapter for InTodaysNames<A> {
 pub struct FromSession(pub Box<dyn Adapter>);
 
 impl Adapter for FromSession {
-    fn prefix(&self) -> &str {
-        self.0.prefix()
-    }
-
-    fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
-        self.0.extract(cx)
-    }
+    delegate_adapter_meta!(0);
 
     fn apply(
         &mut self,
@@ -338,34 +338,6 @@ impl Adapter for FromSession {
         records: &ApplyRecords,
     ) -> bool {
         self.0.apply(visible, changed, records)
-    }
-
-    fn apply_waits(&self) -> bool {
-        self.0.apply_waits()
-    }
-
-    fn edited_at(&self, value: &Value) -> Option<i64> {
-        self.0.edited_at(value)
-    }
-
-    fn extracts_only_from(&self) -> Option<u64> {
-        self.0.extracts_only_from()
-    }
-
-    fn adopt_remote_on_join(&self) -> bool {
-        self.0.adopt_remote_on_join()
-    }
-
-    fn publish_after_pull(&self) -> bool {
-        self.0.publish_after_pull()
-    }
-
-    fn extract_uses_base(&self) -> bool {
-        self.0.extract_uses_base()
-    }
-
-    fn saves_whole(&self) -> bool {
-        self.0.saves_whole()
     }
 
     fn session_backed(&self) -> bool {
@@ -384,13 +356,7 @@ pub struct Refreshing {
 }
 
 impl Adapter for Refreshing {
-    fn prefix(&self) -> &str {
-        self.adapter.prefix()
-    }
-
-    fn extract(&mut self, cx: &ExtractContext) -> Option<Extraction> {
-        self.adapter.extract(cx)
-    }
+    delegate_adapter_meta!(adapter);
 
     fn apply(
         &mut self,
@@ -407,34 +373,6 @@ impl Adapter for Refreshing {
         let applied = self.adapter.apply(visible, changed, records);
         self.view.refresh();
         applied
-    }
-
-    fn apply_waits(&self) -> bool {
-        self.adapter.apply_waits()
-    }
-
-    fn edited_at(&self, value: &Value) -> Option<i64> {
-        self.adapter.edited_at(value)
-    }
-
-    fn extracts_only_from(&self) -> Option<u64> {
-        self.adapter.extracts_only_from()
-    }
-
-    fn adopt_remote_on_join(&self) -> bool {
-        self.adapter.adopt_remote_on_join()
-    }
-
-    fn publish_after_pull(&self) -> bool {
-        self.adapter.publish_after_pull()
-    }
-
-    fn extract_uses_base(&self) -> bool {
-        self.adapter.extract_uses_base()
-    }
-
-    fn saves_whole(&self) -> bool {
-        self.adapter.saves_whole()
     }
 
     fn session_backed(&self) -> bool {

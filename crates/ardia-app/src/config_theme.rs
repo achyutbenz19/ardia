@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 
@@ -117,7 +117,7 @@ struct Shown {
     name: Option<ThemeName>,
     plugin_mark: Option<String>,
     plugin_pending: bool,
-    last_good: HashMap<String, ThemeRoles>,
+    last_good: FxHashMap<String, ThemeRoles>,
     problems: Vec<String>,
 }
 
@@ -258,7 +258,7 @@ impl ConfigTheme {
     fn roles_of(
         &self,
         name: &ThemeName,
-        last_good: &mut HashMap<String, ThemeRoles>,
+        last_good: &mut FxHashMap<String, ThemeRoles>,
         problems: &mut Vec<String>,
     ) -> (Option<ThemeRoles>, Option<String>, bool) {
         let key = name.key();

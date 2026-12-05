@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use ardia_engine::CaptureArea;
@@ -12,7 +12,7 @@ pub(crate) type Taken = (Arc<RenderImage>, (u32, u32), (f32, f32), u64);
 
 #[derive(Default)]
 pub struct Captures {
-    sessions: HashMap<WindowId, Session>,
+    sessions: FxHashMap<WindowId, Session>,
     next_attempt: u64,
     next_scroll: u64,
     pub(crate) kept: super::save::Kept,

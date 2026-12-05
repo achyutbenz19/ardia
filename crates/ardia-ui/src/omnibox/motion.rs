@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::omnibox::suggest::Suggestion;
@@ -103,7 +103,7 @@ pub fn spec_of(variant: Variant) -> Spec {
 }
 
 thread_local! {
-    static PANELS: RefCell<HashMap<String, PanelMotion>> = RefCell::new(HashMap::new());
+    static PANELS: RefCell<FxHashMap<String, PanelMotion>> = RefCell::new(FxHashMap::default());
     static LOOK: RefCell<Option<Look>> = const { RefCell::new(None) };
 }
 

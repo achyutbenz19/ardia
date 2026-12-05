@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::TabId;
@@ -58,16 +58,16 @@ struct RowPlace {
 }
 
 thread_local! {
-    static SNAPS: RefCell<HashMap<(String, TabId), RowSnap>> = RefCell::new(HashMap::new());
-    static GHOSTS: RefCell<HashMap<String, Vec<Ghost>>> = RefCell::new(HashMap::new());
-    static PLACES: RefCell<HashMap<(String, TabId), RowPlace>> = RefCell::new(HashMap::new());
-    static ORIGINS: RefCell<HashMap<(String, String), (f32, u64)>> = RefCell::new(HashMap::new());
-    static PASSES: RefCell<HashMap<String, u64>> = RefCell::new(HashMap::new());
-    static SECTION_EDGES: RefCell<HashMap<(String, String, SectionEdge), f32>> = RefCell::new(HashMap::new());
-    static APPEARS: RefCell<HashMap<(String, TabId), Instant>> = RefCell::new(HashMap::new());
-    static LIST_CHANGES: RefCell<HashMap<String, ListChange>> = RefCell::new(HashMap::new());
-    static EMERGING: RefCell<HashMap<(String, TabId), Instant>> = RefCell::new(HashMap::new());
-    static JUMPS: RefCell<HashMap<(String, TabId), Instant>> = RefCell::new(HashMap::new());
+    static SNAPS: RefCell<FxHashMap<(String, TabId), RowSnap>> = RefCell::new(FxHashMap::default());
+    static GHOSTS: RefCell<FxHashMap<String, Vec<Ghost>>> = RefCell::new(FxHashMap::default());
+    static PLACES: RefCell<FxHashMap<(String, TabId), RowPlace>> = RefCell::new(FxHashMap::default());
+    static ORIGINS: RefCell<FxHashMap<(String, String), (f32, u64)>> = RefCell::new(FxHashMap::default());
+    static PASSES: RefCell<FxHashMap<String, u64>> = RefCell::new(FxHashMap::default());
+    static SECTION_EDGES: RefCell<FxHashMap<(String, String, SectionEdge), f32>> = RefCell::new(FxHashMap::default());
+    static APPEARS: RefCell<FxHashMap<(String, TabId), Instant>> = RefCell::new(FxHashMap::default());
+    static LIST_CHANGES: RefCell<FxHashMap<String, ListChange>> = RefCell::new(FxHashMap::default());
+    static EMERGING: RefCell<FxHashMap<(String, TabId), Instant>> = RefCell::new(FxHashMap::default());
+    static JUMPS: RefCell<FxHashMap<(String, TabId), Instant>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {
@@ -332,7 +332,7 @@ pub fn painted_last_frame(place_frame: u64, frame: u64) -> bool {
 }
 
 pub fn jumped_rows(before: &[TabId], after: &[TabId]) -> Vec<TabId> {
-    let at: HashMap<&TabId, usize> = before.iter().enumerate().map(|(i, id)| (id, i)).collect();
+    let at: FxHashMap<&TabId, usize> = before.iter().enumerate().map(|(i, id)| (id, i)).collect();
     let kept: Vec<(&TabId, usize)> = after
         .iter()
         .filter_map(|id| at.get(id).map(|i| (id, *i)))
@@ -370,7 +370,7 @@ pub fn opened_rows(before: &[TabId], after: &[TabId]) -> Vec<TabId> {
     if before.is_empty() {
         return Vec::new();
     }
-    let had: std::collections::HashSet<&TabId> = before.iter().collect();
+    let had: FxHashSet<&TabId> = before.iter().collect();
     let opened: Vec<TabId> = after
         .iter()
         .filter(|id| !had.contains(id))
@@ -453,7 +453,7 @@ pub fn tail_key() -> TabId {
 }
 
 pub fn emerging_rows(order: &[TabId], opened: &[TabId]) -> Vec<TabId> {
-    let fresh: std::collections::HashSet<&TabId> = opened.iter().collect();
+    let fresh: FxHashSet<&TabId> = opened.iter().collect();
     let mut out: Vec<TabId> = order
         .iter()
         .enumerate()
@@ -761,7 +761,7 @@ pub fn closed_rows(
     after: &[TabId],
     still_open: impl Fn(&TabId) -> bool,
 ) -> Vec<TabId> {
-    let kept: std::collections::HashSet<&TabId> = after.iter().collect();
+    let kept: FxHashSet<&TabId> = after.iter().collect();
     before
         .iter()
         .filter(|id| !kept.contains(id) && !still_open(id))

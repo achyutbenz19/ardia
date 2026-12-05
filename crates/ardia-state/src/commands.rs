@@ -1,155 +1,5 @@
 use crate::macros::string_enum;
 
-string_enum!(Command {
-    NewTab = "newTab",
-    NewWindow = "newWindow",
-    NewIncognitoWindow = "newIncognitoWindow",
-    NewLittleArdia = "newLittleArdia",
-    ToggleOpenLinksInLittleArdia = "toggleOpenLinksInLittleArdia",
-    ReopenClosedTab = "reopenClosedTab",
-    ReopenClosedWindow = "reopenClosedWindow",
-    RestoreClosed = "restoreClosed",
-    ClearRecentlyClosed = "clearRecentlyClosed",
-    FocusCommandBar = "focusCommandBar",
-    CloseTab = "closeTab",
-    CloseAllTabs = "closeAllTabs",
-    CloseDuplicateTabs = "closeDuplicateTabs",
-    Print = "print",
-    CopyUrl = "copyUrl",
-    CopyUrlAsMarkdown = "copyUrlAsMarkdown",
-    FindInPage = "findInPage",
-    FindNext = "findNext",
-    FindPrevious = "findPrevious",
-    HideElement = "hideElement",
-    ShowHiddenElements = "showHiddenElements",
-    Capture = "capture",
-    CaptureVisiblePage = "captureVisiblePage",
-    CaptureFullPage = "captureFullPage",
-    SetAppearance = "setAppearance",
-    Reload = "reload",
-    ForceReload = "forceReload",
-    ToggleTabLayout = "toggleTabLayout",
-    SetTabLayout = "setTabLayout",
-    ToggleSidebarSide = "toggleSidebarSide",
-    ToggleSidebar = "toggleSidebar",
-    ToggleCompactToolbar = "toggleCompactToolbar",
-    TogglePinnedFold = "togglePinnedFold",
-    OpenSplitPane = "openSplitPane",
-    OpenSplitPaneBelow = "openSplitPaneBelow",
-    UseSelectionForFind = "useSelectionForFind",
-    FindAndReplace = "findAndReplace",
-    JumpToSelection = "jumpToSelection",
-    FocusNextPane = "focusNextPane",
-    FocusPreviousPane = "focusPreviousPane",
-    MoveSplitPaneLeft = "moveSplitPaneLeft",
-    MoveSplitPaneRight = "moveSplitPaneRight",
-    MoveSplitPaneUp = "moveSplitPaneUp",
-    MoveSplitPaneDown = "moveSplitPaneDown",
-    ToggleFullUrl = "toggleFullUrl",
-    ToggleJavaScriptFromAppleEvents = "toggleJavaScriptFromAppleEvents",
-    ToggleAddressBar = "toggleAddressBar",
-    ToggleMinimalism = "toggleMinimalism",
-    Cast = "cast",
-    ZoomReset = "zoomReset",
-    ZoomIn = "zoomIn",
-    ZoomOut = "zoomOut",
-    DevTools = "devTools",
-    ToggleDevTools = "toggleDevTools",
-    JavaScriptConsole = "javaScriptConsole",
-    InspectElements = "inspectElements",
-    ViewSource = "viewSource",
-    Back = "back",
-    Forward = "forward",
-    NextTab = "nextTab",
-    PreviousTab = "previousTab",
-    SelectTab = "selectTab",
-    SelectLastTab = "selectLastTab",
-    TogglePin = "togglePin",
-    TogglePinnedRow = "togglePinnedRow",
-    DuplicateTab = "duplicateTab",
-    MoveTabToProfile = "moveTabToProfile",
-    MoveTabToWindow = "moveTabToWindow",
-    BookmarkPage = "bookmarkPage",
-    AddBookmarkToFolder = "addBookmarkToFolder",
-    OpenBookmark = "openBookmark",
-    AddFolderToSidebar = "addFolderToSidebar",
-    RestoreArcFolders = "restoreArcFolders",
-    ToggleMute = "toggleMute",
-    TogglePageEngine = "togglePageEngine",
-    ToggleReader = "toggleReader",
-    Downloads = "downloads",
-    MergeAllWindows = "mergeAllWindows",
-    SwitchProfile = "switchProfile",
-    NextProfile = "nextProfile",
-    PreviousProfile = "previousProfile",
-    NewProfile = "newProfile",
-    OpenSettings = "openSettings",
-    ImportBrowserData = "importBrowserData",
-    ShowHistory = "showHistory",
-    ClearBrowsingData = "clearBrowsingData",
-    ManageBookmarks = "manageBookmarks",
-    ExportBookmarks = "exportBookmarks",
-    BookmarkAllTabs = "bookmarkAllTabs",
-    SetBookmarksBar = "setBookmarksBar",
-    ToggleBookmarksBar = "toggleBookmarksBar",
-    NewTabInGroup = "newTabInGroup",
-    NewGroupWithTabs = "newGroupWithTabs",
-    CleanUpTabs = "cleanUpTabs",
-    TidyPins = "tidyPins",
-    SortTabs = "sortTabs",
-    SearchTabs = "searchTabs",
-    RenameTab = "renameTab",
-    ChangeTabIcon = "changeTabIcon",
-    ReturnToPinnedUrl = "returnToPinnedUrl",
-    TabSwitcher = "tabSwitcher",
-    Share = "share",
-    ReportProblem = "reportProblem",
-    KeyboardShortcuts = "keyboardShortcuts",
-    CopyDiagnostics = "copyDiagnostics",
-    CopyLastFreeze = "copyLastFreeze",
-    ToolTour = "toolTour",
-    VideoTour = "videoTour",
-    ReleaseNotes = "releaseNotes",
-    ShowOnboarding = "showOnboarding",
-    TaskManager = "taskManager",
-    OpenExtension = "openExtension",
-    AddExtension = "addExtension",
-    ManageExtensions = "manageExtensions",
-    PinExtensions = "pinExtensions",
-    ManagePlugins = "managePlugins",
-    Autofill = "autofill",
-    OpenFile = "openFile",
-    SavePage = "savePage",
-    EmailPageLocation = "emailPageLocation",
-    PrintWithSystemDialog = "printWithSystemDialog",
-    Stop = "stop",
-    CaretBrowsing = "caretBrowsing",
-    MoveTabDown = "moveTabDown",
-    MoveTabUp = "moveTabUp",
-    CloseTabGroup = "closeTabGroup",
-    OpenProfileMenu = "openProfileMenu",
-    OpenPeekAsTab = "openPeekAsTab",
-    ClosePeek = "closePeek",
-    UndoClearTabs = "undoClearTabs",
-    Quit = "std:quit:",
-    Hide = "std:hide:",
-    HideOthers = "std:hideOtherApplications:",
-    ShowAll = "std:unhideAllApplications:",
-    CloseWindow = "std:closeWindow:",
-    Undo = "std:undo:",
-    Redo = "std:redo:",
-    Cut = "std:cut:",
-    Copy = "std:copy:",
-    Paste = "std:paste:",
-    PasteAndMatchStyle = "std:pasteAndMatchStyle:",
-    SelectAll = "std:selectAll:",
-    ToggleFullScreen = "std:toggleFullScreen:",
-    Minimize = "std:performMiniaturize:",
-    MinimizeAll = "std:miniaturizeAll:",
-    Zoom = "std:performZoom:",
-    ArrangeInFront = "std:arrangeWindowsInFront:",
-} default NewTab);
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Scope {
     App,
@@ -188,7 +38,7 @@ pub struct CommandSpec {
     pub variants: &'static [Variant],
 }
 
-const fn spec(command: Command, title: &'static str) -> CommandSpec {
+const fn base_spec(command: Command, title: &'static str) -> CommandSpec {
     CommandSpec {
         command,
         title,
@@ -204,118 +54,23 @@ const fn spec(command: Command, title: &'static str) -> CommandSpec {
     }
 }
 
-const fn variant(arg: &'static str, title: &'static str) -> Variant {
+const fn var(
+    arg: &'static str,
+    title: &'static str,
+    bar_title: Option<&'static str>,
+    symbol: Option<&'static str>,
+    keys: &'static [&'static str],
+) -> Variant {
     Variant {
         arg,
         title,
-        bar_title: None,
-        symbol: None,
-        keys: &[],
-    }
-}
-
-impl Variant {
-    const fn symbol(self, symbol: &'static str) -> Self {
-        Variant {
-            symbol: Some(symbol),
-            ..self
-        }
-    }
-
-    const fn bar(self, bar_title: &'static str) -> Self {
-        Variant {
-            bar_title: Some(bar_title),
-            ..self
-        }
-    }
-
-    const fn keys(self, keys: &'static [&'static str]) -> Self {
-        Variant { keys, ..self }
+        bar_title,
+        symbol,
+        keys,
     }
 }
 
 impl CommandSpec {
-    const fn bar(self, bar_title: &'static str) -> Self {
-        CommandSpec {
-            bar_title: Some(bar_title),
-            ..self
-        }
-    }
-
-    const fn symbol(self, symbol: &'static str) -> Self {
-        CommandSpec {
-            symbol: Some(symbol),
-            ..self
-        }
-    }
-
-    const fn keys(self, keys: &'static [&'static str]) -> Self {
-        CommandSpec { keys, ..self }
-    }
-
-    const fn window(self) -> Self {
-        CommandSpec {
-            scope: Scope::Window,
-            ..self
-        }
-    }
-
-    const fn page(self) -> Self {
-        CommandSpec {
-            scope: Scope::Page,
-            little_ardia: InLittleArdia::Page,
-            ..self
-        }
-    }
-
-    const fn page_in_little(self) -> Self {
-        CommandSpec {
-            little_ardia: InLittleArdia::Page,
-            ..self
-        }
-    }
-
-    const fn off_in_little(self) -> Self {
-        CommandSpec {
-            little_ardia: InLittleArdia::Off,
-            ..self
-        }
-    }
-
-    const fn window_off(self) -> Self {
-        CommandSpec {
-            scope: Scope::Window,
-            little_ardia: InLittleArdia::Off,
-            ..self
-        }
-    }
-
-    const fn internal(self) -> Self {
-        CommandSpec {
-            on_internal_pages: true,
-            ..self
-        }
-    }
-
-    const fn toggles(self, key: &'static str) -> Self {
-        CommandSpec {
-            toggles: Some(key),
-            ..self
-        }
-    }
-
-    const fn chooses(self, key: &'static str, variants: &'static [Variant]) -> Self {
-        CommandSpec {
-            chooses: Some(key),
-            variants,
-            ..self
-        }
-    }
-
-    const fn variants(self, variants: &'static [Variant]) -> Self {
-        CommandSpec { variants, ..self }
-    }
-
     pub fn shown_title(&self, arg: Option<&str>) -> &'static str {
         self.variant(arg).map_or(self.title, |v| v.title)
     }
@@ -339,444 +94,271 @@ impl CommandSpec {
 }
 
 pub const SORT_TABS: &[Variant] = &[
-    variant("site", "Sort Tabs by Site"),
-    variant("title", "Sort Tabs by Title"),
+    var("site", "Sort Tabs by Site", None, None, &[]),
+    var("title", "Sort Tabs by Title", None, None, &[]),
 ];
 
 const APPEARANCE: &[Variant] = &[
-    variant("auto", "Automatic")
-        .bar("Use System Appearance")
-        .symbol("circle.lefthalf.filled"),
-    variant("light", "Light")
-        .bar("Light Appearance")
-        .symbol("sun.max"),
-    variant("dark", "Dark")
-        .bar("Dark Appearance")
-        .symbol("moon"),
+    var(
+        "auto",
+        "Automatic",
+        Some("Use System Appearance"),
+        Some("circle.lefthalf.filled"),
+        &[],
+    ),
+    var(
+        "light",
+        "Light",
+        Some("Light Appearance"),
+        Some("sun.max"),
+        &[],
+    ),
+    var("dark", "Dark", Some("Dark Appearance"), Some("moon"), &[]),
 ];
 const TAB_LAYOUTS: &[Variant] = &[
-    variant("sidebarLeft", "Sidebar on Left").symbol("sidebar.left"),
-    variant("sidebarRight", "Sidebar on Right").symbol("sidebar.right"),
-    variant("top", "Top Tab Bar").symbol("menubar.rectangle"),
+    var(
+        "sidebarLeft",
+        "Sidebar on Left",
+        None,
+        Some("sidebar.left"),
+        &[],
+    ),
+    var(
+        "sidebarRight",
+        "Sidebar on Right",
+        None,
+        Some("sidebar.right"),
+        &[],
+    ),
+    var("top", "Top Tab Bar", None, Some("menubar.rectangle"), &[]),
 ];
 const SELECT_TAB: &[Variant] = &[
-    variant("1", "Select Tab 1").keys(&["⌘1"]),
-    variant("2", "Select Tab 2").keys(&["⌘2"]),
-    variant("3", "Select Tab 3").keys(&["⌘3"]),
-    variant("4", "Select Tab 4").keys(&["⌘4"]),
-    variant("5", "Select Tab 5").keys(&["⌘5"]),
-    variant("6", "Select Tab 6").keys(&["⌘6"]),
-    variant("7", "Select Tab 7").keys(&["⌘7"]),
-    variant("8", "Select Tab 8").keys(&["⌘8"]),
+    var("1", "Select Tab 1", None, None, &["⌘1"]),
+    var("2", "Select Tab 2", None, None, &["⌘2"]),
+    var("3", "Select Tab 3", None, None, &["⌘3"]),
+    var("4", "Select Tab 4", None, None, &["⌘4"]),
+    var("5", "Select Tab 5", None, None, &["⌘5"]),
+    var("6", "Select Tab 6", None, None, &["⌘6"]),
+    var("7", "Select Tab 7", None, None, &["⌘7"]),
+    var("8", "Select Tab 8", None, None, &["⌘8"]),
 ];
 const PINS: &[Variant] = &[
-    variant("tile", "Move Pinned Tab to Top Apps"),
-    variant("row", "Move to Top Apps"),
+    var("tile", "Move Pinned Tab to Top Apps", None, None, &[]),
+    var("row", "Move to Top Apps", None, None, &[]),
 ];
 const BOOKMARKS_BAR: &[Variant] = &[
-    variant("always", "Always"),
-    variant("newTab", "On New Tab Only"),
-    variant("never", "Never"),
+    var("always", "Always", None, None, &[]),
+    var("newTab", "On New Tab Only", None, None, &[]),
+    var("never", "Never", None, None, &[]),
 ];
 const SWITCHER: &[Variant] = &[
-    variant("forward", "Tab Switcher (forward)").keys(&["⌃⇥"]),
-    variant("backward", "Tab Switcher (backward)").keys(&["⌃⇧⇥"]),
+    var("forward", "Tab Switcher (forward)", None, None, &["⌃⇥"]),
+    var("backward", "Tab Switcher (backward)", None, None, &["⌃⇧⇥"]),
 ];
 const AUTOFILL: &[Variant] = &[
-    variant("contact", "Contact…"),
-    variant("passwords", "Passwords…"),
-    variant("creditCard", "Credit Card…"),
+    var("contact", "Contact…", None, None, &[]),
+    var("passwords", "Passwords…", None, None, &[]),
+    var("creditCard", "Credit Card…", None, None, &[]),
 ];
 
-pub const COMMANDS: &[CommandSpec] = &[
-    spec(Command::NewTab, "New Tab")
-        .symbol("plus")
-        .keys(&["⌘T"]),
-    spec(Command::NewWindow, "New Window")
-        .symbol("macwindow")
-        .keys(&["⌘N"]),
-    spec(Command::NewIncognitoWindow, "New Incognito Window")
-        .symbol("eyeglasses")
-        .keys(&["⇧⌘N"]),
-    spec(Command::NewLittleArdia, "New Little Ardia Window").keys(&["⌥⌘N"]),
-    spec(
-        Command::ToggleOpenLinksInLittleArdia,
-        "Open Links from Other Apps in Main Window",
-    ),
-    spec(Command::ReopenClosedTab, "Reopen Closed Tab")
-        .symbol("arrow.uturn.backward")
-        .keys(&["⇧⌘T"])
-        .page_in_little(),
-    spec(Command::ReopenClosedWindow, "Reopen Closed Window"),
-    spec(Command::RestoreClosed, "Restore Closed").page_in_little(),
-    spec(Command::ClearRecentlyClosed, "Clear Recently Closed").symbol("trash"),
-    spec(Command::FocusCommandBar, "Open Command Bar")
-        .keys(&["⌘L", "⌃F5"])
-        .window(),
-    spec(Command::CloseTab, "Close Tab")
-        .symbol("xmark")
-        .keys(&["⌘W"])
-        .window(),
-    spec(Command::CloseAllTabs, "Close All Tabs")
-        .symbol("xmark.square")
-        .keys(&["⇧⌘K"])
-        .window_off(),
-    spec(Command::CloseDuplicateTabs, "Close Duplicate Tabs")
-        .symbol("square.on.square")
-        .window_off(),
-    spec(Command::Print, "Print…")
-        .symbol("printer")
-        .keys(&["⌘P"])
-        .page(),
-    spec(Command::CopyUrl, "Copy URL")
-        .symbol("link")
-        .keys(&["⇧⌘C"])
-        .page()
-        .internal(),
-    spec(Command::CopyUrlAsMarkdown, "Copy URL as Markdown")
-        .symbol("link")
-        .keys(&["⌥⇧⌘C"])
-        .page()
-        .internal(),
-    spec(Command::FindInPage, "Find…")
-        .bar("Find in Page")
-        .symbol("text.magnifyingglass")
-        .keys(&["⌘F"])
-        .page(),
-    spec(Command::FindNext, "Find Next").keys(&["⌘G"]).page(),
-    spec(Command::FindPrevious, "Find Previous")
-        .keys(&["⇧⌘G"])
-        .page(),
-    spec(Command::HideElement, "Hide Element…")
-        .bar("Hide an Element on This Page")
-        .symbol("eye.slash")
-        .keys(&["⇧⌘H"])
-        .page(),
-    spec(Command::ShowHiddenElements, "Hidden Elements on This Site…")
-        .bar("Show Hidden Elements on This Site")
-        .symbol("eye")
-        .keys(&["⇧⌘U"])
-        .page(),
-    spec(Command::Capture, "Capture…")
-        .bar("Capture Part of Page")
-        .symbol("camera.viewfinder")
-        .keys(&["⇧⌘2", "⌘@"])
-        .page(),
-    spec(Command::CaptureVisiblePage, "Capture Visible Page")
-        .symbol("camera.viewfinder")
-        .keys(&["⇧⌘1", "⌘!"])
-        .page(),
-    spec(Command::CaptureFullPage, "Capture Full Page")
-        .symbol("camera.viewfinder")
-        .page(),
-    spec(Command::SetAppearance, "Appearance").chooses("appearance", APPEARANCE),
-    spec(Command::Reload, "Refresh")
-        .bar("Reload Page")
-        .symbol("arrow.clockwise")
-        .keys(&["⌘R"])
-        .page(),
-    spec(Command::ForceReload, "Force Refresh the Page")
-        .bar("Force Reload Page")
-        .symbol("arrow.clockwise")
-        .keys(&["⇧⌘R"])
-        .page(),
-    spec(Command::ToggleTabLayout, "Show Tabs in Sidebar")
-        .keys(&["⇧⌘S"])
-        .window_off(),
-    spec(Command::SetTabLayout, "Tab Layout")
-        .window_off()
-        .variants(TAB_LAYOUTS),
-    spec(Command::ToggleSidebarSide, "Sidebar on Right")
-        .symbol("sidebar.right")
-        .off_in_little(),
-    spec(Command::ToggleSidebar, "Auto-Hide Tabs")
-        .symbol("sidebar.left")
-        .keys(&["⌘S", "⇧⌘L", "⇧⌘F"])
-        .window_off(),
-    spec(Command::ToggleCompactToolbar, "Compact Toolbar")
-        .symbol("rectangle.compress.vertical")
-        .toggles("compactToolbar")
-        .off_in_little(),
-    spec(Command::TogglePinnedFold, "Collapse Pinned Tabs")
-        .symbol("rectangle.compress.vertical")
-        .window_off(),
-    spec(Command::OpenSplitPane, "Open Split Pane")
-        .keys(&["⌃⇧=", "⌃+"])
-        .window_off(),
-    spec(Command::OpenSplitPaneBelow, "Open Split Pane Below")
-        .keys(&["⌃⇧-", "⌃_"])
-        .window_off(),
-    spec(Command::UseSelectionForFind, "Use Selection for Find")
-        .keys(&["⌘E"])
-        .page(),
-    spec(Command::FindAndReplace, "Find and Replace…")
-        .keys(&["⌥⌘F"])
-        .page(),
-    spec(Command::JumpToSelection, "Jump to Selection")
-        .keys(&["⌘J"])
-        .page(),
-    spec(Command::FocusNextPane, "Focus Next Split Pane")
-        .keys(&["⌃⇧]", "⌃}"])
-        .off_in_little(),
-    spec(Command::FocusPreviousPane, "Focus Previous Split Pane")
-        .keys(&["⌃⇧[", "⌃{"])
-        .off_in_little(),
-    spec(Command::MoveSplitPaneLeft, "Move Split Pane Left")
-        .keys(&["⌃⌥←"])
-        .window_off(),
-    spec(Command::MoveSplitPaneRight, "Move Split Pane Right")
-        .keys(&["⌃⌥→"])
-        .window_off(),
-    spec(Command::MoveSplitPaneUp, "Move Split Pane Up")
-        .keys(&["⌃⌥↑"])
-        .window_off(),
-    spec(Command::MoveSplitPaneDown, "Move Split Pane Down")
-        .keys(&["⌃⌥↓"])
-        .window_off(),
-    spec(Command::ToggleFullUrl, "Show Full URL")
-        .symbol("text.alignleft")
-        .toggles("showFullUrl")
-        .off_in_little(),
-    spec(
-        Command::ToggleJavaScriptFromAppleEvents,
-        "Allow JavaScript from Apple Events",
-    )
-    .toggles("allowJavaScriptFromAppleEvents"),
-    spec(Command::ToggleAddressBar, "Show Address Bar in Sidebar").off_in_little(),
-    spec(Command::ToggleMinimalism, "Minimalism Mode")
-        .bar("Toggle Minimalism Mode")
-        .symbol("rectangle.leftthird.inset.filled")
-        .keys(&["⌃⌘M"])
-        .toggles("minimalismMode")
-        .off_in_little(),
-    spec(Command::Cast, "Cast…").page_in_little(),
-    spec(Command::ZoomReset, "Zoom to Actual Size")
-        .bar("Actual Size")
-        .symbol("1.magnifyingglass")
-        .keys(&["⌘0"])
-        .page(),
-    spec(Command::ZoomIn, "Zoom In")
-        .symbol("plus.magnifyingglass")
-        .keys(&["⌘+", "⌘="])
-        .page(),
-    spec(Command::ZoomOut, "Zoom Out")
-        .symbol("minus.magnifyingglass")
-        .keys(&["⌘-"])
-        .page(),
-    spec(Command::DevTools, "Developer Tools")
-        .symbol("hammer")
-        .keys(&["⌥⌘I"])
-        .page(),
-    spec(Command::ToggleDevTools, "Toggle Developer Tools")
-        .keys(&["F12"])
-        .page(),
-    spec(Command::JavaScriptConsole, "JavaScript Console")
-        .keys(&["⌥⌘J"])
-        .page(),
-    spec(Command::InspectElements, "Inspect Elements")
-        .keys(&["⌥⌘C"])
-        .page(),
-    spec(Command::ViewSource, "View Source")
-        .keys(&["⌥⌘U"])
-        .page(),
-    spec(Command::Back, "Go Back")
-        .keys(&["⌘[", "⌘←"])
-        .window()
-        .page_in_little(),
-    spec(Command::Forward, "Go Forward")
-        .keys(&["⌘]", "⌘→"])
-        .window()
-        .page_in_little(),
-    spec(Command::NextTab, "Next Tab")
-        .keys(&["⇧⌘]", "⌘}", "⌃⇟", "⌥⌘↓"])
-        .window_off(),
-    spec(Command::PreviousTab, "Previous Tab")
-        .keys(&["⇧⌘[", "⌘{", "⌃⇞", "⌥⌘↑"])
-        .window_off(),
-    spec(Command::SelectTab, "Select Tab")
-        .window_off()
-        .variants(SELECT_TAB),
-    spec(Command::SelectLastTab, "Select Last Tab")
-        .keys(&["⌘9"])
-        .window_off(),
-    spec(Command::TogglePin, "Move to Top Apps")
-        .symbol("pin")
-        .window_off()
-        .variants(PINS),
-    spec(Command::TogglePinnedRow, "Move to Pinned")
-        .keys(&["⌥⇧⌘D"])
-        .window_off(),
-    spec(Command::DuplicateTab, "Duplicate")
-        .bar("Duplicate Tab")
-        .symbol("plus.square.on.square")
-        .window_off(),
-    spec(Command::MoveTabToProfile, "Move Tab to Profile").window_off(),
-    spec(Command::MoveTabToWindow, "Move Tab to Window").window_off(),
-    spec(Command::BookmarkPage, "Add to Bookmarks…")
-        .symbol("bookmark")
-        .keys(&["⌘D"])
-        .page()
-        .internal(),
-    spec(Command::AddBookmarkToFolder, "Add Bookmark to Folder")
-        .page()
-        .internal(),
-    spec(Command::OpenBookmark, "Open Bookmark")
-        .window()
-        .page_in_little(),
-    spec(Command::AddFolderToSidebar, "Add Folder to Sidebar"),
-    spec(Command::RestoreArcFolders, "Restore Arc Folders"),
-    spec(Command::ToggleMute, "Mute Tab")
-        .symbol("speaker.slash")
-        .page(),
-    spec(Command::TogglePageEngine, "Open Page in WebKit"),
-    spec(Command::ToggleReader, "Show Reader")
-        .bar("Toggle Reading Mode")
-        .symbol("doc.plaintext")
-        .keys(&["⌥⌘R"])
-        .page(),
-    spec(Command::Downloads, "Downloads")
-        .symbol("arrow.down.circle")
-        .keys(&["⇧⌘J", "⌥⌘L"])
-        .window()
-        .page_in_little(),
-    spec(Command::MergeAllWindows, "Merge All Windows")
-        .symbol("rectangle.stack")
-        .window_off(),
-    spec(Command::SwitchProfile, "Switch Profile").window(),
-    spec(Command::NextProfile, "Next Profile")
-        .keys(&["⌥⌘→"])
-        .window(),
-    spec(Command::PreviousProfile, "Previous Profile")
-        .keys(&["⌥⌘←"])
-        .window(),
-    spec(Command::NewProfile, "New Profile…").symbol("person.crop.circle.badge.plus"),
-    spec(Command::OpenSettings, "Settings…")
-        .symbol("gearshape")
-        .keys(&["⌘,"]),
-    spec(Command::ImportBrowserData, "Import from Another Browser…")
-        .bar("Import Browser Data")
-        .symbol("square.and.arrow.down"),
-    spec(Command::ShowHistory, "Show History…")
-        .bar("History")
-        .symbol("clock")
-        .keys(&["⌘Y"]),
-    spec(Command::ClearBrowsingData, "Clear Browsing Data…")
-        .symbol("trash")
-        .keys(&["⇧⌘⌫"]),
-    spec(Command::ManageBookmarks, "Manage Bookmarks")
-        .bar("Bookmarks")
-        .symbol("book")
-        .keys(&["⌥⌘B"]),
-    spec(Command::ExportBookmarks, "Export Bookmarks…").symbol("square.and.arrow.up"),
-    spec(Command::BookmarkAllTabs, "Bookmark All Tabs…")
-        .keys(&["⇧⌘D"])
-        .off_in_little(),
-    spec(Command::SetBookmarksBar, "Show Bookmarks Bar")
-        .chooses("bookmarksBar", BOOKMARKS_BAR)
-        .off_in_little(),
-    spec(Command::ToggleBookmarksBar, "Toggle Bookmarks Bar")
-        .symbol("menubar.rectangle")
-        .keys(&["⇧⌘B"])
-        .off_in_little(),
-    spec(Command::NewTabInGroup, "New Tab in Group")
-        .keys(&["⌥⌘T", "⌃⌘C"])
-        .window_off(),
-    spec(Command::NewGroupWithTabs, "New Group with Tab")
-        .symbol("folder.badge.plus")
-        .keys(&["⌃⌘N", "⌃⌘P"])
-        .window_off(),
-    spec(Command::CleanUpTabs, "Clean Up Tabs")
-        .symbol("sparkles")
-        .keys(&["⌥⌘K"])
-        .window_off(),
-    spec(Command::TidyPins, "Tidy Pins").symbol("sparkles"),
-    spec(Command::SortTabs, "Sort Tabs")
-        .symbol("arrow.up.arrow.down")
-        .window_off()
-        .variants(SORT_TABS),
-    spec(Command::SearchTabs, "Search Tabs…")
-        .symbol("magnifyingglass")
-        .keys(&["⇧⌘A"])
-        .window_off(),
-    spec(Command::RenameTab, "Rename…")
-        .bar("Rename Tab")
-        .symbol("pencil")
-        .window_off(),
-    spec(Command::ChangeTabIcon, "Change Icon…").window_off(),
-    spec(Command::ReturnToPinnedUrl, "Back to Pinned URL")
-        .keys(&["⌘↩"])
-        .window_off(),
-    spec(Command::TabSwitcher, "Tab Switcher")
-        .window_off()
-        .variants(SWITCHER),
-    spec(Command::Share, "Share…")
-        .symbol("square.and.arrow.up")
-        .keys(&["⌥⌘S"])
-        .page(),
-    spec(Command::ReportProblem, "Report a Problem…").keys(&["⌥⇧⌘I"]),
-    spec(Command::KeyboardShortcuts, "Keyboard Shortcuts").symbol("keyboard"),
-    spec(Command::CopyDiagnostics, "Copy Diagnostics"),
-    spec(Command::CopyLastFreeze, "Copy Last Freeze"),
-    spec(Command::ToolTour, "Tool Tour"),
-    spec(Command::VideoTour, "Video Tour"),
-    spec(Command::ReleaseNotes, "Release Notes"),
-    spec(Command::ShowOnboarding, "Show Onboarding"),
-    spec(Command::TaskManager, "Task Manager"),
-    spec(Command::OpenExtension, "Open Extension").page_in_little(),
-    spec(Command::AddExtension, "Add Extension…").page_in_little(),
-    spec(Command::ManageExtensions, "Manage Extensions…"),
-    spec(Command::PinExtensions, "Pin Extensions…"),
-    spec(Command::ManagePlugins, "Plugins…").symbol("puzzlepiece.extension"),
-    spec(Command::Autofill, "Autofill")
-        .page_in_little()
-        .variants(AUTOFILL),
-    spec(Command::OpenFile, "Open File…").keys(&["⌘O"]),
-    spec(Command::SavePage, "Save Page As…").page(),
-    spec(Command::EmailPageLocation, "Email Page Location")
-        .keys(&["⇧⌘I"])
-        .page(),
-    spec(Command::PrintWithSystemDialog, "Print Using System Dialog…")
-        .keys(&["⌥⌘P"])
-        .page(),
-    spec(Command::Stop, "Stop").keys(&["⌘."]).page(),
-    spec(Command::CaretBrowsing, "Caret Browsing")
-        .keys(&["F7"])
-        .page(),
-    spec(Command::MoveTabDown, "Move Tab Down")
-        .keys(&["⌃⇧⇟"])
-        .window_off(),
-    spec(Command::MoveTabUp, "Move Tab Up")
-        .keys(&["⌃⇧⇞"])
-        .window_off(),
-    spec(Command::CloseTabGroup, "Close Group")
-        .keys(&["⌃⌘W"])
-        .window_off(),
-    spec(Command::OpenProfileMenu, "Show Profiles Menu")
-        .keys(&["⇧⌘M"])
-        .window(),
-    spec(Command::OpenPeekAsTab, "Open as Tab")
-        .symbol("arrow.up.left.and.arrow.down.right")
-        .window_off(),
-    spec(Command::ClosePeek, "Close Peek").window_off(),
-    spec(Command::UndoClearTabs, "Undo Clear").window_off(),
-    spec(Command::Quit, "Quit Ardia").keys(&["⌘Q"]),
-    spec(Command::Hide, "Hide Ardia").keys(&["⌘H"]),
-    spec(Command::HideOthers, "Hide Others").keys(&["⌥⌘H"]),
-    spec(Command::ShowAll, "Show All"),
-    spec(Command::CloseWindow, "Close Window").keys(&["⇧⌘W"]),
-    spec(Command::Undo, "Undo").keys(&["⌘Z"]),
-    spec(Command::Redo, "Redo").keys(&["⇧⌘Z"]),
-    spec(Command::Cut, "Cut").keys(&["⌘X"]),
-    spec(Command::Copy, "Copy").keys(&["⌘C"]),
-    spec(Command::Paste, "Paste").keys(&["⌘V"]),
-    spec(Command::PasteAndMatchStyle, "Paste and Match Style").keys(&["⇧⌘V", "⌥⇧⌘V"]),
-    spec(Command::SelectAll, "Select All").keys(&["⌘A"]),
-    spec(Command::ToggleFullScreen, "Enter Full Screen").keys(&["🌐F", "⌃⌘F"]),
-    spec(Command::Minimize, "Minimize").keys(&["⌘M"]),
-    spec(Command::MinimizeAll, "Minimize All").keys(&["⌥⌘M"]),
-    spec(Command::Zoom, "Zoom"),
-    spec(Command::ArrangeInFront, "Arrange in Front"),
-];
+macro_rules! apply_spec {
+    ($s:expr,) => { $s };
+    ($s:expr, bar($v:expr) $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { bar_title: Some($v), ..$s }, $($($r)*)?)
+    };
+    ($s:expr, sym($v:expr) $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { symbol: Some($v), ..$s }, $($($r)*)?)
+    };
+    ($s:expr, keys($($k:expr),+) $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { keys: &[$($k),+], ..$s }, $($($r)*)?)
+    };
+    ($s:expr, win $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { scope: Scope::Window, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, page $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { scope: Scope::Page, little_ardia: InLittleArdia::Page, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, little_page $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { little_ardia: InLittleArdia::Page, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, off $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { little_ardia: InLittleArdia::Off, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, win_off $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { scope: Scope::Window, little_ardia: InLittleArdia::Off, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, internal $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { on_internal_pages: true, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, toggles($v:expr) $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { toggles: Some($v), ..$s }, $($($r)*)?)
+    };
+    ($s:expr, chooses($k:expr, $vs:expr) $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { chooses: Some($k), variants: $vs, ..$s }, $($($r)*)?)
+    };
+    ($s:expr, variants($vs:expr) $(, $($r:tt)*)?) => {
+        apply_spec!(CommandSpec { variants: $vs, ..$s }, $($($r)*)?)
+    };
+}
+
+macro_rules! define_commands {
+    ($($variant:ident = $key:literal, $title:literal $(=> $($opt:ident $(($($arg:expr),+))?),+)?;)+) => {
+        string_enum!(Command { $($variant = $key),+ } default NewTab);
+        pub const COMMANDS: &[CommandSpec] = &[
+            $(apply_spec!(base_spec(Command::$variant, $title), $($($opt $(($($arg),+))?),+)?)),+
+        ];
+    };
+}
+
+define_commands! {
+    NewTab = "newTab", "New Tab" => sym("plus"), keys("⌘T");
+    NewWindow = "newWindow", "New Window" => sym("macwindow"), keys("⌘N");
+    NewIncognitoWindow = "newIncognitoWindow", "New Incognito Window" => sym("eyeglasses"), keys("⇧⌘N");
+    NewLittleArdia = "newLittleArdia", "New Little Ardia Window" => keys("⌥⌘N");
+    ToggleOpenLinksInLittleArdia = "toggleOpenLinksInLittleArdia", "Open Links from Other Apps in Main Window";
+    ReopenClosedTab = "reopenClosedTab", "Reopen Closed Tab" => sym("arrow.uturn.backward"), keys("⇧⌘T"), little_page;
+    ReopenClosedWindow = "reopenClosedWindow", "Reopen Closed Window";
+    RestoreClosed = "restoreClosed", "Restore Closed" => little_page;
+    ClearRecentlyClosed = "clearRecentlyClosed", "Clear Recently Closed" => sym("trash");
+    FocusCommandBar = "focusCommandBar", "Open Command Bar" => keys("⌘L", "⌃F5"), win;
+    CloseTab = "closeTab", "Close Tab" => sym("xmark"), keys("⌘W"), win;
+    CloseAllTabs = "closeAllTabs", "Close All Tabs" => sym("xmark.square"), keys("⇧⌘K"), win_off;
+    CloseDuplicateTabs = "closeDuplicateTabs", "Close Duplicate Tabs" => sym("square.on.square"), win_off;
+    Print = "print", "Print…" => sym("printer"), keys("⌘P"), page;
+    CopyUrl = "copyUrl", "Copy URL" => sym("link"), keys("⇧⌘C"), page, internal;
+    CopyUrlAsMarkdown = "copyUrlAsMarkdown", "Copy URL as Markdown" => sym("link"), keys("⌥⇧⌘C"), page, internal;
+    FindInPage = "findInPage", "Find…" => bar("Find in Page"), sym("text.magnifyingglass"), keys("⌘F"), page;
+    FindNext = "findNext", "Find Next" => keys("⌘G"), page;
+    FindPrevious = "findPrevious", "Find Previous" => keys("⇧⌘G"), page;
+    HideElement = "hideElement", "Hide Element…" => bar("Hide an Element on This Page"), sym("eye.slash"), keys("⇧⌘H"), page;
+    ShowHiddenElements = "showHiddenElements", "Hidden Elements on This Site…" => bar("Show Hidden Elements on This Site"), sym("eye"), keys("⇧⌘U"), page;
+    Capture = "capture", "Capture…" => bar("Capture Part of Page"), sym("camera.viewfinder"), keys("⇧⌘2", "⌘@"), page;
+    CaptureVisiblePage = "captureVisiblePage", "Capture Visible Page" => sym("camera.viewfinder"), keys("⇧⌘1", "⌘!"), page;
+    CaptureFullPage = "captureFullPage", "Capture Full Page" => sym("camera.viewfinder"), page;
+    SetAppearance = "setAppearance", "Appearance" => chooses("appearance", APPEARANCE);
+    Reload = "reload", "Refresh" => bar("Reload Page"), sym("arrow.clockwise"), keys("⌘R"), page;
+    ForceReload = "forceReload", "Force Refresh the Page" => bar("Force Reload Page"), sym("arrow.clockwise"), keys("⇧⌘R"), page;
+    ToggleTabLayout = "toggleTabLayout", "Show Tabs in Sidebar" => keys("⇧⌘S"), win_off;
+    SetTabLayout = "setTabLayout", "Tab Layout" => win_off, variants(TAB_LAYOUTS);
+    ToggleSidebarSide = "toggleSidebarSide", "Sidebar on Right" => sym("sidebar.right"), off;
+    ToggleSidebar = "toggleSidebar", "Auto-Hide Tabs" => sym("sidebar.left"), keys("⌘S", "⇧⌘L", "⇧⌘F"), win_off;
+    ToggleCompactToolbar = "toggleCompactToolbar", "Compact Toolbar" => sym("rectangle.compress.vertical"), toggles("compactToolbar"), off;
+    TogglePinnedFold = "togglePinnedFold", "Collapse Pinned Tabs" => sym("rectangle.compress.vertical"), win_off;
+    OpenSplitPane = "openSplitPane", "Open Split Pane" => keys("⌃⇧=", "⌃+"), win_off;
+    OpenSplitPaneBelow = "openSplitPaneBelow", "Open Split Pane Below" => keys("⌃⇧-", "⌃_"), win_off;
+    UseSelectionForFind = "useSelectionForFind", "Use Selection for Find" => keys("⌘E"), page;
+    FindAndReplace = "findAndReplace", "Find and Replace…" => keys("⌥⌘F"), page;
+    JumpToSelection = "jumpToSelection", "Jump to Selection" => keys("⌘J"), page;
+    FocusNextPane = "focusNextPane", "Focus Next Split Pane" => keys("⌃⇧]", "⌃}"), off;
+    FocusPreviousPane = "focusPreviousPane", "Focus Previous Split Pane" => keys("⌃⇧[", "⌃{"), off;
+    MoveSplitPaneLeft = "moveSplitPaneLeft", "Move Split Pane Left" => keys("⌃⌥←"), win_off;
+    MoveSplitPaneRight = "moveSplitPaneRight", "Move Split Pane Right" => keys("⌃⌥→"), win_off;
+    MoveSplitPaneUp = "moveSplitPaneUp", "Move Split Pane Up" => keys("⌃⌥↑"), win_off;
+    MoveSplitPaneDown = "moveSplitPaneDown", "Move Split Pane Down" => keys("⌃⌥↓"), win_off;
+    ToggleFullUrl = "toggleFullUrl", "Show Full URL" => sym("text.alignleft"), toggles("showFullUrl"), off;
+    ToggleJavaScriptFromAppleEvents = "toggleJavaScriptFromAppleEvents", "Allow JavaScript from Apple Events" => toggles("allowJavaScriptFromAppleEvents");
+    ToggleAddressBar = "toggleAddressBar", "Show Address Bar in Sidebar" => off;
+    ToggleMinimalism = "toggleMinimalism", "Minimalism Mode" => bar("Toggle Minimalism Mode"), sym("rectangle.leftthird.inset.filled"), keys("⌃⌘M"), toggles("minimalismMode"), off;
+    Cast = "cast", "Cast…" => little_page;
+    ZoomReset = "zoomReset", "Zoom to Actual Size" => bar("Actual Size"), sym("1.magnifyingglass"), keys("⌘0"), page;
+    ZoomIn = "zoomIn", "Zoom In" => sym("plus.magnifyingglass"), keys("⌘+", "⌘="), page;
+    ZoomOut = "zoomOut", "Zoom Out" => sym("minus.magnifyingglass"), keys("⌘-"), page;
+    DevTools = "devTools", "Developer Tools" => sym("hammer"), keys("⌥⌘I"), page;
+    ToggleDevTools = "toggleDevTools", "Toggle Developer Tools" => keys("F12"), page;
+    JavaScriptConsole = "javaScriptConsole", "JavaScript Console" => keys("⌥⌘J"), page;
+    InspectElements = "inspectElements", "Inspect Elements" => keys("⌥⌘C"), page;
+    ViewSource = "viewSource", "View Source" => keys("⌥⌘U"), page;
+    Back = "back", "Go Back" => keys("⌘[", "⌘←"), win, little_page;
+    Forward = "forward", "Go Forward" => keys("⌘]", "⌘→"), win, little_page;
+    NextTab = "nextTab", "Next Tab" => keys("⇧⌘]", "⌘}", "⌃⇟", "⌥⌘↓"), win_off;
+    PreviousTab = "previousTab", "Previous Tab" => keys("⇧⌘[", "⌘{", "⌃⇞", "⌥⌘↑"), win_off;
+    SelectTab = "selectTab", "Select Tab" => win_off, variants(SELECT_TAB);
+    SelectLastTab = "selectLastTab", "Select Last Tab" => keys("⌘9"), win_off;
+    TogglePin = "togglePin", "Move to Top Apps" => sym("pin"), win_off, variants(PINS);
+    TogglePinnedRow = "togglePinnedRow", "Move to Pinned" => keys("⌥⇧⌘D"), win_off;
+    DuplicateTab = "duplicateTab", "Duplicate" => bar("Duplicate Tab"), sym("plus.square.on.square"), win_off;
+    MoveTabToProfile = "moveTabToProfile", "Move Tab to Profile" => win_off;
+    MoveTabToWindow = "moveTabToWindow", "Move Tab to Window" => win_off;
+    BookmarkPage = "bookmarkPage", "Add to Bookmarks…" => sym("bookmark"), keys("⌘D"), page, internal;
+    AddBookmarkToFolder = "addBookmarkToFolder", "Add Bookmark to Folder" => page, internal;
+    OpenBookmark = "openBookmark", "Open Bookmark" => win, little_page;
+    AddFolderToSidebar = "addFolderToSidebar", "Add Folder to Sidebar";
+    RestoreArcFolders = "restoreArcFolders", "Restore Arc Folders";
+    ToggleMute = "toggleMute", "Mute Tab" => sym("speaker.slash"), page;
+    TogglePageEngine = "togglePageEngine", "Open Page in WebKit";
+    ToggleReader = "toggleReader", "Show Reader" => bar("Toggle Reading Mode"), sym("doc.plaintext"), keys("⌥⌘R"), page;
+    Downloads = "downloads", "Downloads" => sym("arrow.down.circle"), keys("⇧⌘J", "⌥⌘L"), win, little_page;
+    MergeAllWindows = "mergeAllWindows", "Merge All Windows" => sym("rectangle.stack"), win_off;
+    SwitchProfile = "switchProfile", "Switch Profile" => win;
+    NextProfile = "nextProfile", "Next Profile" => keys("⌥⌘→"), win;
+    PreviousProfile = "previousProfile", "Previous Profile" => keys("⌥⌘←"), win;
+    NewProfile = "newProfile", "New Profile…" => sym("person.crop.circle.badge.plus");
+    OpenSettings = "openSettings", "Settings…" => sym("gearshape"), keys("⌘,");
+    ImportBrowserData = "importBrowserData", "Import from Another Browser…" => bar("Import Browser Data"), sym("square.and.arrow.down");
+    ShowHistory = "showHistory", "Show History…" => bar("History"), sym("clock"), keys("⌘Y");
+    ClearBrowsingData = "clearBrowsingData", "Clear Browsing Data…" => sym("trash"), keys("⇧⌘⌫");
+    ManageBookmarks = "manageBookmarks", "Manage Bookmarks" => bar("Bookmarks"), sym("book"), keys("⌥⌘B");
+    ExportBookmarks = "exportBookmarks", "Export Bookmarks…" => sym("square.and.arrow.up");
+    BookmarkAllTabs = "bookmarkAllTabs", "Bookmark All Tabs…" => keys("⇧⌘D"), off;
+    SetBookmarksBar = "setBookmarksBar", "Show Bookmarks Bar" => chooses("bookmarksBar", BOOKMARKS_BAR), off;
+    ToggleBookmarksBar = "toggleBookmarksBar", "Toggle Bookmarks Bar" => sym("menubar.rectangle"), keys("⇧⌘B"), off;
+    NewTabInGroup = "newTabInGroup", "New Tab in Group" => keys("⌥⌘T", "⌃⌘C"), win_off;
+    NewGroupWithTabs = "newGroupWithTabs", "New Group with Tab" => sym("folder.badge.plus"), keys("⌃⌘N", "⌃⌘P"), win_off;
+    CleanUpTabs = "cleanUpTabs", "Clean Up Tabs" => sym("sparkles"), keys("⌥⌘K"), win_off;
+    TidyPins = "tidyPins", "Tidy Pins" => sym("sparkles");
+    SortTabs = "sortTabs", "Sort Tabs" => sym("arrow.up.arrow.down"), win_off, variants(SORT_TABS);
+    SearchTabs = "searchTabs", "Search Tabs…" => sym("magnifyingglass"), keys("⇧⌘A"), win_off;
+    RenameTab = "renameTab", "Rename…" => bar("Rename Tab"), sym("pencil"), win_off;
+    ChangeTabIcon = "changeTabIcon", "Change Icon…" => win_off;
+    ReturnToPinnedUrl = "returnToPinnedUrl", "Back to Pinned URL" => keys("⌘↩"), win_off;
+    TabSwitcher = "tabSwitcher", "Tab Switcher" => win_off, variants(SWITCHER);
+    Share = "share", "Share…" => sym("square.and.arrow.up"), keys("⌥⌘S"), page;
+    ReportProblem = "reportProblem", "Report a Problem…" => keys("⌥⇧⌘I");
+    KeyboardShortcuts = "keyboardShortcuts", "Keyboard Shortcuts" => sym("keyboard");
+    CopyDiagnostics = "copyDiagnostics", "Copy Diagnostics";
+    CopyLastFreeze = "copyLastFreeze", "Copy Last Freeze";
+    ToolTour = "toolTour", "Tool Tour";
+    VideoTour = "videoTour", "Video Tour";
+    ReleaseNotes = "releaseNotes", "Release Notes";
+    ShowOnboarding = "showOnboarding", "Show Onboarding";
+    TaskManager = "taskManager", "Task Manager";
+    OpenExtension = "openExtension", "Open Extension" => little_page;
+    AddExtension = "addExtension", "Add Extension…" => little_page;
+    ManageExtensions = "manageExtensions", "Manage Extensions…";
+    PinExtensions = "pinExtensions", "Pin Extensions…";
+    ManagePlugins = "managePlugins", "Plugins…" => sym("puzzlepiece.extension");
+    Autofill = "autofill", "Autofill" => little_page, variants(AUTOFILL);
+    OpenFile = "openFile", "Open File…" => keys("⌘O");
+    SavePage = "savePage", "Save Page As…" => page;
+    EmailPageLocation = "emailPageLocation", "Email Page Location" => keys("⇧⌘I"), page;
+    PrintWithSystemDialog = "printWithSystemDialog", "Print Using System Dialog…" => keys("⌥⌘P"), page;
+    Stop = "stop", "Stop" => keys("⌘."), page;
+    CaretBrowsing = "caretBrowsing", "Caret Browsing" => keys("F7"), page;
+    MoveTabDown = "moveTabDown", "Move Tab Down" => keys("⌃⇧⇟"), win_off;
+    MoveTabUp = "moveTabUp", "Move Tab Up" => keys("⌃⇧⇞"), win_off;
+    CloseTabGroup = "closeTabGroup", "Close Group" => keys("⌃⌘W"), win_off;
+    OpenProfileMenu = "openProfileMenu", "Show Profiles Menu" => keys("⇧⌘M"), win;
+    OpenPeekAsTab = "openPeekAsTab", "Open as Tab" => sym("arrow.up.left.and.arrow.down.right"), win_off;
+    ClosePeek = "closePeek", "Close Peek" => win_off;
+    UndoClearTabs = "undoClearTabs", "Undo Clear" => win_off;
+    Quit = "std:quit:", "Quit Ardia" => keys("⌘Q");
+    Hide = "std:hide:", "Hide Ardia" => keys("⌘H");
+    HideOthers = "std:hideOtherApplications:", "Hide Others" => keys("⌥⌘H");
+    ShowAll = "std:unhideAllApplications:", "Show All";
+    CloseWindow = "std:closeWindow:", "Close Window" => keys("⇧⌘W");
+    Undo = "std:undo:", "Undo" => keys("⌘Z");
+    Redo = "std:redo:", "Redo" => keys("⇧⌘Z");
+    Cut = "std:cut:", "Cut" => keys("⌘X");
+    Copy = "std:copy:", "Copy" => keys("⌘C");
+    Paste = "std:paste:", "Paste" => keys("⌘V");
+    PasteAndMatchStyle = "std:pasteAndMatchStyle:", "Paste and Match Style" => keys("⇧⌘V", "⌥⇧⌘V");
+    SelectAll = "std:selectAll:", "Select All" => keys("⌘A");
+    ToggleFullScreen = "std:toggleFullScreen:", "Enter Full Screen" => keys("🌐F", "⌃⌘F");
+    Minimize = "std:performMiniaturize:", "Minimize" => keys("⌘M");
+    MinimizeAll = "std:miniaturizeAll:", "Minimize All" => keys("⌥⌘M");
+    Zoom = "std:performZoom:", "Zoom";
+    ArrangeInFront = "std:arrangeWindowsInFront:", "Arrange in Front";
+}
 
 pub const DESKTOP_KEYS: &[(&str, &[&str])] = &[
     ("focusCommandBar", &["⌘L", "F6", "⌥D"]),
@@ -815,37 +397,38 @@ impl Command {
     }
 
     pub fn acts_on_peek(self) -> bool {
-        matches!(
-            self,
-            Command::Reload
-                | Command::ForceReload
-                | Command::Stop
-                | Command::Back
-                | Command::Forward
-                | Command::ZoomIn
-                | Command::ZoomOut
-                | Command::ZoomReset
-                | Command::DevTools
-                | Command::ToggleDevTools
-                | Command::JavaScriptConsole
-                | Command::InspectElements
-                | Command::ViewSource
-                | Command::HideElement
-                | Command::ToggleMute
-                | Command::CopyUrl
-                | Command::CopyUrlAsMarkdown
-                | Command::Cast
-                | Command::Share
-                | Command::Print
-                | Command::SavePage
-                | Command::PrintWithSystemDialog
-                | Command::ToggleReader
-                | Command::FindInPage
-                | Command::FindAndReplace
-                | Command::UseSelectionForFind
-                | Command::FindNext
-                | Command::FindPrevious
-        )
+        use Command::*;
+        const PEEK: &[Command] = &[
+            Reload,
+            ForceReload,
+            Stop,
+            Back,
+            Forward,
+            ZoomIn,
+            ZoomOut,
+            ZoomReset,
+            DevTools,
+            ToggleDevTools,
+            JavaScriptConsole,
+            InspectElements,
+            ViewSource,
+            HideElement,
+            ToggleMute,
+            CopyUrl,
+            CopyUrlAsMarkdown,
+            Cast,
+            Share,
+            Print,
+            SavePage,
+            PrintWithSystemDialog,
+            ToggleReader,
+            FindInPage,
+            FindAndReplace,
+            UseSelectionForFind,
+            FindNext,
+            FindPrevious,
+        ];
+        PEEK.contains(&self)
     }
 
     pub fn id(self) -> &'static str {

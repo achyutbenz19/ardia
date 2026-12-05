@@ -1,18 +1,59 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use ardia_engine::{DownloadCommand, NativeViewHandle, PermissionResult};
+use ardia_engine::{
+    DevToolsLayout, DownloadCommand, NativeViewHandle, PageFrame, PermissionResult, Rect,
+};
+use ardia_state::air_traffic::SourceApp;
+use ardia_state::downloads::TrashRequest;
+use ardia_state::live::{LiveCommand, LiveState};
+use ardia_state::model::PageEngine;
 use ardia_state::new_tab_extensions::NewTabChoice;
+use ardia_state::ntp_extras::{NtpExtras, NtpExtrasChange};
+use ardia_state::omnibox::providers::{PluginProvider, ProviderRow};
+use ardia_state::settings::EngineMode;
+use ardia_state::shortcuts::Modifiers;
 use ardia_state::{Action, BrowserStore, ProfileId, TabId, WindowId};
+use ardia_telemetry::{AskPlacement, SharingSource};
 use ardia_theme::IconTheme;
-use gpui::{AnyWindowHandle, App, ExternalWindowHandle, Image};
+use futures::channel::{mpsc, oneshot};
+use gpui::{AnyWindowHandle, App, ExternalWindowHandle, Image, RenderImage, Window};
 
+use crate::host_data::{
+    CaptureBadge, CastPanel, CastRouteInfo, ExtensionInstallView, ExtensionList,
+    ExtensionPopupView, HostSignal, ImportBrowser, ImportPlan, ImportProgress, MediaCapture,
+    SidePanelView, SyncStatus,
+};
+use crate::icon_picker::symbols::SymbolRequest;
+use crate::live::{CalendarCommand, CalendarView};
+use crate::media::session::{MediaAction, Session};
+use crate::media::share::{DisplayRequest, DisplaySource, TabShare};
+use crate::ntp::power_up::{PowerUpFrame, PowerUpRequest};
 use crate::pages::reader::ReaderStatus;
+use crate::plugins::PluginHost;
+use crate::primitives::favicon::{Favicon, FaviconInker};
+use crate::report::state::{ReportCommand, ReportView};
+use crate::settings::automations::{AppLink, AutomationRulesView, ConnectProgress, LiveConnect};
+use crate::settings::data::{CallReply, SettingsCall, SettingsQuery};
+use crate::settings::engines::PasskeyAccess;
+use crate::sidebar::edge_peek::{SidebarEdgeSink, SidebarEdgeWatch};
+use crate::site::model::{
+    ContentBlockerCommand, ContentBlockerView, PageSelection, TranslateLanguage, TranslateView,
+};
+use crate::site::{SiteAnswer, SitePage, SitePanel};
+use crate::sync_api::{SyncAction, SyncAnswer, SyncReply};
+use crate::window::capture::{CaptureRect, CaptureShown};
+use crate::window::page_overlays::{NavigationStep, PageOverlay, ProgramControl};
+use crate::window::swipe_overlay::{PageSwipe, SwipeHaptic};
+use crate::window::swipe_tracker::ScrollInput;
 
 pub const SETTINGS_WINDOW_ID: &str = "settings";
 
-use crate::host_data::{
-    CastPanel, ExtensionList, ExtensionPopupView, HostSignal, ImportProgress, SyncStatus,
-};
+fn ready<T>(value: T) -> oneshot::Receiver<T> {
+    let (tx, rx) = oneshot::channel();
+    let _ = tx.send(value);
+    rx
+}
 
 #[derive(Clone, Debug)]
 pub struct HostTabView {
@@ -34,18 +75,21 @@ pub struct OpenWindowTarget {
     pub background: bool,
 }
 
+macro_rules! host_defaults {
+    ($(fn $fn:ident(&$this:ident $(, $arg:ident: $ty:ty)*) $(-> $ret:ty)? $(= $val:expr)?;)*) => {
+        $(
+            #[allow(unused_variables)]
+            fn $fn(&$this $(, $arg: $ty)*) $(-> $ret)? {
+                $($val)?
+            }
+        )*
+    };
+}
+
 pub trait UiHost: Send + Sync + 'static {
     fn store(&self) -> &Arc<BrowserStore>;
     fn dispatch(&self, action: Action);
-    fn sleep_tabs_from_menu(&self, tabs: Vec<TabId>) {
-        self.dispatch(Action::SleepTabs { tabs });
-    }
     fn navigate(&self, window_id: WindowId, tab_id: TabId, input: String);
-    fn note_typed_navigation(&self, _tab_id: &TabId, _url: &str) {}
-    fn note_bar_load(&self, _tab_id: &TabId) {}
-    fn is_launch_card(&self, _tab_id: &TabId) -> bool {
-        false
-    }
     fn go_back(&self, tab_id: TabId);
     fn go_forward(&self, tab_id: TabId);
     fn reload(&self, tab_id: TabId, ignore_cache: bool);
@@ -61,35 +105,9 @@ pub trait UiHost: Send + Sync + 'static {
     fn share_tab(&self, tab_id: TabId);
     fn copy_screenshot(&self, tab_id: TabId);
     fn tab_native_views(&self, tab_id: TabId) -> Option<HostTabView>;
-    fn tracks_page_slots(&self) -> bool {
-        false
-    }
-    fn page_slots(
-        &self,
-        _window: WindowId,
-        _frames: Vec<(TabId, ardia_engine::Rect)>,
-        _holes: Vec<(TabId, ardia_engine::PageHole)>,
-    ) {
-    }
-    fn devtools_layout(
-        &self,
-        _tab_id: TabId,
-        _size: [f32; 2],
-    ) -> Option<ardia_engine::DevToolsLayout> {
-        None
-    }
     fn icon_theme_for(&self, tab_id: TabId) -> Option<IconTheme>;
     fn download_command(&self, download_id: String, command: DownloadCommand);
     fn reveal_path(&self, path: String);
-    fn toast_command(&self, _command: &str) -> bool {
-        false
-    }
-    fn toast_copied_url(&self, _tab: TabId, _message: String) -> bool {
-        false
-    }
-    fn awaits_first_page(&self, _tab: &TabId) -> bool {
-        false
-    }
     fn resolve_permission(&self, request_id: String, result: PermissionResult, remember: bool);
     fn resolve_password_prompt(
         &self,
@@ -98,16 +116,6 @@ pub trait UiHost: Send + Sync + 'static {
         username: Option<String>,
         password: Option<String>,
     );
-    fn resolve_shown_password_prompt(
-        &self,
-        tab_id: TabId,
-        _generation: u64,
-        action: String,
-        username: Option<String>,
-        password: Option<String>,
-    ) {
-        self.resolve_password_prompt(tab_id, action, username, password);
-    }
     fn resolve_autofill_prompt(&self, tab_id: TabId, prompt_id: i64, action: String);
     fn execute_extension_action(&self, tab_id: TabId, extension_id: String);
     fn open_little_ardia_in_main(&self, window_id: WindowId);
@@ -116,1127 +124,286 @@ pub trait UiHost: Send + Sync + 'static {
     fn request_window_close(&self, window_id: WindowId);
     fn register_gpui_window(&self, window_id: WindowId, handle: AnyWindowHandle);
     fn unregister_gpui_window(&self, window_id: WindowId);
-    fn raise_window(&self, _window_id: WindowId) {}
-    fn settings_pane_shown(&self, _pane: Option<&'static str>) {}
 
-    fn replace_in_page(&self, _tab_id: TabId, _query: String, _replacement: String, _all: bool) {}
-
-    fn replace_note(&self, _tab_id: &TabId) -> Option<ReplaceNote> {
-        None
-    }
-
-    fn host_signal(&self) -> Option<&HostSignal> {
-        None
-    }
-
-    fn extensions(&self, _window_id: &WindowId) -> ExtensionList {
-        ExtensionList::default()
-    }
-
-    fn new_tab_home(&self, _window_id: &WindowId) -> NewTabChoice {
-        NewTabChoice::without_extensions(&self.store().snapshot().settings)
-    }
-
-    fn settle_new_tab_home(&self, _window_id: &WindowId, _tab_id: &TabId) {}
-
-    fn cancel_late_new_tab_home(&self, _tab_id: &TabId) {}
-
-    fn open_home_window(&self, profile: Option<ProfileId>) {
-        self.dispatch(Action::OpenWindow {
-            kind: ardia_state::windows::WindowKind::Main,
-            profile,
-            url: NewTabChoice::without_extensions(&self.store().snapshot().settings).url,
-            frame: None,
-        });
-    }
-
-    fn set_extension_pinned(&self, _window_id: WindowId, _extension_id: String, _pinned: bool) {}
-
-    fn extension_popup(&self, _window_id: &WindowId) -> Option<ExtensionPopupView> {
-        None
-    }
-
-    fn close_extension_popup(&self, _window_id: WindowId) {}
-
-    fn remove_extension(&self, _window_id: WindowId, _extension_id: String) {}
-
-    fn cast_panel(&self, _tab_id: &TabId) -> Option<CastPanel> {
-        None
-    }
-
-    fn start_casting(&self, _tab_id: TabId, _device_id: String) {}
-
-    fn stop_casting(&self, _tab_id: TabId, _device_id: String) {}
-
-    fn set_cast_source(&self, _tab_id: TabId, _screen: bool) {}
-
-    fn casting(&self, window_id: &WindowId) -> bool {
-        !self.cast_routes(window_id).is_empty()
-    }
-
-    fn cast_routes(&self, _window_id: &WindowId) -> Vec<crate::host_data::CastRouteInfo> {
-        Vec::new()
-    }
-
-    fn stop_cast_route(&self, _route_id: String) {}
-
-    fn move_extension(&self, _window_id: WindowId, _extension_id: String, _to: usize) {}
-
-    fn side_panel(&self, _window_id: &WindowId) -> Option<crate::host_data::SidePanelView> {
-        None
-    }
-
-    fn toggle_side_panel(&self, _window_id: WindowId, _extension_id: String) {}
-
-    fn close_side_panel(&self, _window_id: WindowId) {}
-
-    fn side_panel_wanted(&self, window_id: &WindowId) -> bool {
-        self.side_panel(window_id).is_some()
-    }
-
-    fn extension_install(
-        &self,
-        _window_id: &WindowId,
-    ) -> Option<crate::host_data::ExtensionInstallView> {
-        None
-    }
-
-    fn resolve_extension_install(&self, _request_id: String, _accepted: bool) {}
-
-    fn pin_dialog_open(&self, _window_id: &WindowId) -> bool {
-        false
-    }
-
-    fn set_pin_dialog(&self, _window_id: WindowId, _open: bool) {}
-
-    fn install_crx(&self, _window_id: WindowId, _path: String) {}
-
-    fn tab_capture(&self, _tab_id: &TabId) -> Option<crate::host_data::CaptureBadge> {
-        None
-    }
-
-    fn media_session(&self, _tab_id: &TabId) -> Option<crate::media::session::Session> {
-        None
-    }
-
-    fn media_action(&self, _tab_id: TabId, _action: crate::media::session::MediaAction) {}
-
-    fn dismiss_player(&self, _tab_id: TabId) {}
-
-    fn hover_player_waits_for_playback(&self, _tab_id: &TabId) -> bool {
-        false
-    }
-
-    fn menu_bar_shown_over(&self, _window: &gpui::Window) -> bool {
-        false
-    }
-
-    fn shows_mini_player(&self, _tab_id: &TabId) -> bool {
-        false
-    }
-
-    fn sidebar_player_tab(&self, _window_id: &WindowId, _profile_id: &ProfileId) -> Option<TabId> {
-        None
-    }
-
-    fn media_pip_open(&self, _tab_id: &TabId) -> bool {
-        false
-    }
-
-    fn display_request(&self, _tab_id: &TabId) -> Option<crate::media::share::DisplayRequest> {
-        None
-    }
-
-    fn answer_display_request(&self, _tab_id: TabId, _source: Option<String>, _audio: bool) {}
-
-    fn share_tab_with(&self, _tab_id: TabId, _shared: TabId, _audio: bool) {}
-
-    fn display_sources(&self) -> Vec<crate::media::share::DisplaySource> {
-        Vec::new()
-    }
-
-    fn screen_recording_allowed(&self) -> bool {
-        false
-    }
-
-    fn request_screen_recording(&self) {}
-
-    fn display_thumbnails(
-        &self,
-        _ids: &[String],
-        _width: f64,
-        _picker: &str,
-    ) -> std::collections::HashMap<String, Arc<Image>> {
-        std::collections::HashMap::new()
-    }
-
-    fn share_bar(&self, _tab_id: &TabId) -> Option<(TabId, crate::media::share::TabShare)> {
-        None
-    }
-
-    fn stop_sharing(&self, _capturer: TabId) {}
-
-    fn share_instead(&self, _capturer: TabId, _tab_id: TabId) {}
-
-    fn dismiss_share_bar(&self, _capturer: TabId, _tab_id: TabId) {}
-
-    fn pip_window_is_key(&self) -> bool {
-        false
-    }
-
-    fn toggle_media_pip(&self, tab_id: TabId) {
-        self.enter_pip(tab_id);
-    }
-
-    fn import_progress(&self) -> Option<ImportProgress> {
-        None
-    }
-
-    fn import_browsers(&self) -> Option<Vec<crate::host_data::ImportBrowser>> {
-        Some(Vec::new())
-    }
-
-    fn refresh_import_browsers(&self) {}
-
-    fn run_import(&self, _plan: crate::host_data::ImportPlan) {}
-
-    fn cancel_import(&self) {}
-
-    fn forget_import_keys(&self) {}
-
-    fn safari_access(&self) -> bool {
-        false
-    }
-
-    fn unlock_import(
-        &self,
-        browser_id: String,
-        browser_name: String,
-    ) -> futures::channel::oneshot::Receiver<Result<(), String>> {
-        let _ = (browser_id, browser_name);
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(Ok(()));
-        reply
-    }
-
-    fn browser_icon(&self, browser_id: &str, points: f32) -> Option<Arc<Image>> {
-        let _ = (browser_id, points);
-        None
-    }
-
-    fn app_icon_for_pid(&self, pid: i32, points: f32) -> Option<Arc<Image>> {
-        let _ = (pid, points);
-        None
-    }
-
-    fn tab_preview(&self, tab_id: &TabId) -> Option<Arc<Image>> {
-        let _ = tab_id;
-        None
-    }
-
-    fn open_full_disk_access_settings(&self) {}
-
-    fn open_extension_store_pages(&self, _profile_id: ProfileId, _urls: Vec<String>) {}
-
-    fn note_store_pages_opened(&self) {}
-
-    fn note_theme_preset(&self, event: ThemePresetEvent) {
-        let _ = event;
-    }
-
-    fn sync_status(&self) -> SyncStatus {
-        SyncStatus::default()
-    }
-
-    fn refresh_sync_status(&self) {}
-
-    fn set_sync_type(&self, _data_type: String, _on: bool) {}
-
-    fn set_open_tabs_synced(&self, _on: bool) {}
-
-    fn set_profile_synced(&self, _profile: ProfileId, _on: bool) {}
-
-    fn set_profile_tabs_synced(&self, _profile: ProfileId, _on: bool) {}
-
-    fn sync_action(&self, action: crate::sync_api::SyncAction) -> crate::sync_api::SyncReply {
-        let _ = action;
-        crate::sync_api::answered(crate::sync_api::SyncAnswer::Failed(
-            "unavailable".to_owned(),
-        ))
-    }
-
-    fn haptic_alignment(&self) {}
-    fn favicon_image(&self, profile: &ProfileId, url: &str) -> Option<Arc<Image>> {
-        let _ = (profile, url);
-        None
-    }
-
-    fn pinned_backdrop(
-        &self,
-        icon: &crate::primitives::favicon::Favicon,
-        look: PinnedBackdrop,
-    ) -> Option<Arc<gpui::RenderImage>> {
-        let _ = (icon, look);
-        None
-    }
-
-    fn has_retired_backdrops(&self) -> bool {
-        false
-    }
-
-    fn take_retired_backdrops(&self) -> Vec<Arc<gpui::RenderImage>> {
-        Vec::new()
-    }
-
-    fn favicon_inker(&self, url: &str) -> Option<crate::primitives::favicon::FaviconInker> {
-        let _ = url;
-        None
-    }
-
-    fn open_file(&self, window_id: WindowId) {
-        let _ = window_id;
-    }
-
-    fn page_command(&self, tab_id: TabId, command: PageCommand) {
-        let _ = (tab_id, command);
-    }
-
-    fn show_devtools_panel(&self, tab_id: TabId, panel: DevToolsPanel) {
-        let _ = panel;
-        self.toggle_devtools(tab_id);
-    }
-
-    fn jump_to_selection(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn run_app_command(&self, window_id: WindowId, command: &str) {
-        let _ = (window_id, command);
-    }
-
-    fn clear_site_data(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn back_to_new_tab(&self, tab_id: &TabId) -> bool {
-        let _ = tab_id;
-        false
-    }
-
-    fn page_holds_pointer(&self, tab_id: &TabId) -> bool {
-        let _ = tab_id;
-        false
-    }
-
-    fn page_full_screen_takes_window(&self, tab_id: &TabId) -> bool {
-        let _ = tab_id;
-        true
-    }
-
-    fn exit_page_full_screen(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn act_window_full_screen(&self, window_id: WindowId, on: bool) {
-        let _ = (window_id, on);
-    }
-
-    fn move_window_to_display(&self, window_id: WindowId, display: String) {
-        let _ = (window_id, display);
-    }
-
-    fn window_transitions(&self, window_id: &WindowId) -> u64 {
-        let _ = window_id;
-        0
-    }
-
-    fn cover_page(
-        &self,
-        tab_id: TabId,
-        keep_shape: bool,
-    ) -> futures::channel::oneshot::Receiver<Option<u64>> {
-        let _ = (tab_id, keep_shape);
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = tx.send(None);
-        rx
-    }
-
-    fn uncover_page(&self, tab_id: TabId, cover: u64, fade: bool) {
-        let _ = (tab_id, cover, fade);
-    }
-
-    fn page_frame(&self, tab_id: &TabId) -> Option<ardia_engine::PageFrame> {
-        let _ = tab_id;
-        None
-    }
-
-    fn page_draw_state(
-        &self,
-        tab_id: TabId,
-    ) -> futures::channel::oneshot::Receiver<Option<PageDrawState>> {
-        let _ = tab_id;
-        let (tx, rx) = futures::channel::oneshot::channel();
-        let _ = tx.send(None);
-        rx
-    }
-
-    fn new_tab_shown(&self, tab_id: &TabId) -> bool {
-        let _ = tab_id;
-        false
-    }
-
-    fn scrolled_down(&self, tab_id: &TabId) -> bool {
-        let _ = tab_id;
-        false
-    }
-
-    fn reveal_toolbar(&self, tab_id: &TabId) {
-        let _ = tab_id;
-    }
-
-    fn media_access(&self, tab_id: &TabId) -> crate::host_data::MediaCapture {
-        let _ = tab_id;
-        crate::host_data::MediaCapture::default()
-    }
-
-    fn run_bookmarklet(&self, tab_id: TabId, url: String) {
-        let _ = (tab_id, url);
-    }
-
-    fn start_dictation(&self) {}
-
-    fn power_up_frame(
-        &self,
-        request: &crate::ntp::power_up::PowerUpRequest,
-    ) -> Option<crate::ntp::power_up::PowerUpFrame> {
+    host_defaults! {
+        fn sleep_tabs_from_menu(&self, tabs: Vec<TabId>) = self.dispatch(Action::SleepTabs { tabs });
+        fn note_typed_navigation(&self, tab_id: &TabId, url: &str);
+        fn note_bar_load(&self, tab_id: &TabId);
+        fn is_launch_card(&self, tab_id: &TabId) -> bool = false;
+        fn tracks_page_slots(&self) -> bool = false;
+        fn page_slots(
+            &self,
+            window: WindowId,
+            frames: Vec<(TabId, Rect)>,
+            holes: Vec<(TabId, ardia_engine::PageHole)>
+        );
+        fn devtools_layout(&self, tab_id: TabId, size: [f32; 2]) -> Option<DevToolsLayout> = None;
+        fn toast_command(&self, command: &str) -> bool = false;
+        fn toast_copied_url(&self, tab: TabId, message: String) -> bool = false;
+        fn awaits_first_page(&self, tab: &TabId) -> bool = false;
+        fn resolve_shown_password_prompt(&self, tab_id: TabId, generation: u64, action: String, username: Option<String>, password: Option<String>) = self.resolve_password_prompt(tab_id, action, username, password);
+        fn raise_window(&self, window_id: WindowId);
+        fn settings_pane_shown(&self, pane: Option<&'static str>);
+        fn replace_in_page(&self, tab_id: TabId, query: String, replacement: String, all: bool);
+        fn replace_note(&self, tab_id: &TabId) -> Option<ReplaceNote> = None;
+        fn host_signal(&self) -> Option<&HostSignal> = None;
+        fn extensions(&self, window_id: &WindowId) -> ExtensionList = ExtensionList::default();
+        fn new_tab_home(&self, window_id: &WindowId) -> NewTabChoice = NewTabChoice::without_extensions(&self.store().snapshot().settings);
+        fn settle_new_tab_home(&self, window_id: &WindowId, tab_id: &TabId);
+        fn cancel_late_new_tab_home(&self, tab_id: &TabId);
+        fn open_home_window(&self, profile: Option<ProfileId>) = self.dispatch(Action::OpenWindow { kind: ardia_state::windows::WindowKind::Main, profile, url: NewTabChoice::without_extensions(&self.store().snapshot().settings).url, frame: None });
+        fn set_extension_pinned(&self, window_id: WindowId, extension_id: String, pinned: bool);
+        fn extension_popup(&self, window_id: &WindowId) -> Option<ExtensionPopupView> = None;
+        fn close_extension_popup(&self, window_id: WindowId);
+        fn remove_extension(&self, window_id: WindowId, extension_id: String);
+        fn cast_panel(&self, tab_id: &TabId) -> Option<CastPanel> = None;
+        fn start_casting(&self, tab_id: TabId, device_id: String);
+        fn stop_casting(&self, tab_id: TabId, device_id: String);
+        fn set_cast_source(&self, tab_id: TabId, screen: bool);
+        fn casting(&self, window_id: &WindowId) -> bool = !self.cast_routes(window_id).is_empty();
+        fn cast_routes(&self, window_id: &WindowId) -> Vec<CastRouteInfo> = Vec::new();
+        fn stop_cast_route(&self, route_id: String);
+        fn move_extension(&self, window_id: WindowId, extension_id: String, to: usize);
+        fn side_panel(&self, window_id: &WindowId) -> Option<SidePanelView> = None;
+        fn toggle_side_panel(&self, window_id: WindowId, extension_id: String);
+        fn close_side_panel(&self, window_id: WindowId);
+        fn side_panel_wanted(&self, window_id: &WindowId) -> bool = self.side_panel(window_id).is_some();
+        fn extension_install(&self, window_id: &WindowId) -> Option<ExtensionInstallView> = None;
+        fn resolve_extension_install(&self, request_id: String, accepted: bool);
+        fn pin_dialog_open(&self, window_id: &WindowId) -> bool = false;
+        fn set_pin_dialog(&self, window_id: WindowId, open: bool);
+        fn install_crx(&self, window_id: WindowId, path: String);
+        fn tab_capture(&self, tab_id: &TabId) -> Option<CaptureBadge> = None;
+        fn media_session(&self, tab_id: &TabId) -> Option<Session> = None;
+        fn media_action(&self, tab_id: TabId, action: MediaAction);
+        fn dismiss_player(&self, tab_id: TabId);
+        fn hover_player_waits_for_playback(&self, tab_id: &TabId) -> bool = false;
+        fn menu_bar_shown_over(&self, window: &gpui::Window) -> bool = false;
+        fn shows_mini_player(&self, tab_id: &TabId) -> bool = false;
+        fn sidebar_player_tab(&self, window_id: &WindowId, profile_id: &ProfileId) -> Option<TabId> = None;
+        fn media_pip_open(&self, tab_id: &TabId) -> bool = false;
+        fn display_request(&self, tab_id: &TabId) -> Option<DisplayRequest> = None;
+        fn answer_display_request(&self, tab_id: TabId, source: Option<String>, audio: bool);
+        fn share_tab_with(&self, tab_id: TabId, shared: TabId, audio: bool);
+        fn display_sources(&self) -> Vec<DisplaySource> = Vec::new();
+        fn screen_recording_allowed(&self) -> bool = false;
+        fn request_screen_recording(&self);
+        fn display_thumbnails(&self, ids: &[String], width: f64, picker: &str) -> HashMap<String, Arc<Image>> = HashMap::new();
+        fn share_bar(&self, tab_id: &TabId) -> Option<(TabId, TabShare)> = None;
+        fn stop_sharing(&self, capturer: TabId);
+        fn share_instead(&self, capturer: TabId, tab_id: TabId);
+        fn dismiss_share_bar(&self, capturer: TabId, tab_id: TabId);
+        fn pip_window_is_key(&self) -> bool = false;
+        fn toggle_media_pip(&self, tab_id: TabId) = self.enter_pip(tab_id);
+        fn import_progress(&self) -> Option<ImportProgress> = None;
+        fn import_browsers(&self) -> Option<Vec<ImportBrowser>> = Some(Vec::new());
+        fn refresh_import_browsers(&self);
+        fn run_import(&self, plan: ImportPlan);
+        fn cancel_import(&self);
+        fn forget_import_keys(&self);
+        fn safari_access(&self) -> bool = false;
+        fn unlock_import(&self, browser_id: String, browser_name: String) -> oneshot::Receiver<Result<(), String>> = ready(Ok(()));
+        fn browser_icon(&self, browser_id: &str, points: f32) -> Option<Arc<Image>> = None;
+        fn app_icon_for_pid(&self, pid: i32, points: f32) -> Option<Arc<Image>> = None;
+        fn tab_preview(&self, tab_id: &TabId) -> Option<Arc<Image>> = None;
+        fn open_full_disk_access_settings(&self);
+        fn open_extension_store_pages(&self, profile_id: ProfileId, urls: Vec<String>);
+        fn note_store_pages_opened(&self);
+        fn note_theme_preset(&self, event: ThemePresetEvent);
+        fn sync_status(&self) -> SyncStatus = SyncStatus::default();
+        fn refresh_sync_status(&self);
+        fn set_sync_type(&self, data_type: String, on: bool);
+        fn set_open_tabs_synced(&self, on: bool);
+        fn set_profile_synced(&self, profile: ProfileId, on: bool);
+        fn set_profile_tabs_synced(&self, profile: ProfileId, on: bool);
+        fn sync_action(&self, action: SyncAction) -> SyncReply = crate::sync_api::answered(SyncAnswer::Failed("unavailable".to_owned()));
+        fn haptic_alignment(&self);
+        fn favicon_image(&self, profile: &ProfileId, url: &str) -> Option<Arc<Image>> = None;
+        fn pinned_backdrop(&self, icon: &Favicon, look: PinnedBackdrop) -> Option<Arc<RenderImage>> = None;
+        fn has_retired_backdrops(&self) -> bool = false;
+        fn take_retired_backdrops(&self) -> Vec<Arc<RenderImage>> = Vec::new();
+        fn favicon_inker(&self, url: &str) -> Option<FaviconInker> = None;
+        fn open_file(&self, window_id: WindowId);
+        fn page_command(&self, tab_id: TabId, command: PageCommand);
+        fn show_devtools_panel(&self, tab_id: TabId, panel: DevToolsPanel) = self.toggle_devtools(tab_id);
+        fn jump_to_selection(&self, tab_id: TabId);
+        fn run_app_command(&self, window_id: WindowId, command: &str);
+        fn clear_site_data(&self, tab_id: TabId);
+        fn back_to_new_tab(&self, tab_id: &TabId) -> bool = false;
+        fn page_holds_pointer(&self, tab_id: &TabId) -> bool = false;
+        fn page_full_screen_takes_window(&self, tab_id: &TabId) -> bool = true;
+        fn exit_page_full_screen(&self, tab_id: TabId);
+        fn act_window_full_screen(&self, window_id: WindowId, on: bool);
+        fn move_window_to_display(&self, window_id: WindowId, display: String);
+        fn window_transitions(&self, window_id: &WindowId) -> u64 = 0;
+        fn cover_page(&self, tab_id: TabId, keep_shape: bool) -> oneshot::Receiver<Option<u64>> = ready(None);
+        fn uncover_page(&self, tab_id: TabId, cover: u64, fade: bool);
+        fn page_frame(&self, tab_id: &TabId) -> Option<PageFrame> = None;
+        fn page_draw_state(&self, tab_id: TabId) -> oneshot::Receiver<Option<PageDrawState>> = ready(None);
+        fn new_tab_shown(&self, tab_id: &TabId) -> bool = false;
+        fn scrolled_down(&self, tab_id: &TabId) -> bool = false;
+        fn reveal_toolbar(&self, tab_id: &TabId);
+        fn media_access(&self, tab_id: &TabId) -> MediaCapture = MediaCapture::default();
+        fn run_bookmarklet(&self, tab_id: TabId, url: String);
+        fn start_dictation(&self);
+        fn power_up_frame(&self, request: &PowerUpRequest) -> Option<PowerUpFrame> = None;
+        fn search_suggestions(&self, profile_id: ProfileId, url: String) -> oneshot::Receiver<Option<String>> = ready(None);
+        fn ntp_extras(&self) -> NtpExtras = NtpExtras::default();
+        fn change_ntp_extras(&self, change: NtpExtrasChange);
+        fn export_bookmarks(&self, window_id: WindowId, profile_id: ProfileId);
+        fn confirm_attached(&self, window: &mut Window, question: Confirmation) -> oneshot::Receiver<bool> = self.confirm_in_window(WindowId::new(SETTINGS_WINDOW_ID), question);
+        fn confirm_in_window(&self, window_id: WindowId, question: Confirmation) -> oneshot::Receiver<bool> = ready(false);
+        fn clear_browsing_data(&self, profile_id: ProfileId, request: ClearBrowsingData) -> oneshot::Receiver<bool> = ready(false);
+        fn show_menu(&self, items: Vec<NativeMenuItem>) -> Option<oneshot::Receiver<Option<String>>> = None;
+        fn native_menus(&self) -> bool = false;
+        fn prompt_in_window(&self, window: WindowId, prompt: TextPrompt) -> Option<oneshot::Receiver<Option<String>>> = None;
+        fn arc_themes(&self) -> oneshot::Receiver<Vec<ArcThemeChoice>> = ready(Vec::new());
+        fn page_favicon(&self, profile: &ProfileId, url: &str) -> Option<Arc<Image>> = None;
+        fn page_favicon_inker(&self, profile: &ProfileId, url: &str) -> Option<FaviconInker> = None;
+        fn file_icon(&self, path: &str, points: f32) -> Option<Arc<Image>> = None;
+        fn open_path(&self, path: String);
+        fn open_download(&self, path: String) = self.open_path(path);
+        fn move_to_trash(&self, request: TrashRequest) -> oneshot::Receiver<bool> = ready(false);
+        fn opens_when_done(&self, download_id: &str) -> bool = false;
+        fn toggle_open_when_done(&self, download_id: String);
+        fn site_page(&self, tab_id: &TabId) -> Option<SitePage> = None;
+        fn site_panel(&self, tab_id: &TabId) -> SitePanel = SitePanel::default();
+        fn refresh_site_panel(&self, tab_id: TabId);
+        fn site_answer(&self, tab_id: TabId, answer: SiteAnswer);
+        fn page_selection(&self, tab_id: &TabId) -> Option<PageSelection> = None;
+        fn selection_for_find(&self, tab_id: TabId) -> oneshot::Receiver<Option<String>> = ready(self.page_selection(&tab_id).map(|s| s.text));
+        fn translate_view(&self, tab_id: &TabId) -> TranslateView = TranslateView::default();
+        fn translate_languages(&self, tab_id: &TabId) -> Vec<TranslateLanguage> = Vec::new();
+        fn content_blocker(&self) -> Option<ContentBlockerView> = None;
+        fn content_blocker_command(&self, command: ContentBlockerCommand);
+        fn reader_status(&self, tab_id: &TabId) -> ReaderStatus = ReaderStatus::default();
+        fn toggle_reader(&self, tab_id: TabId);
+        fn note_system_dark(&self, dark: bool);
+        fn plugins(&self) -> Option<Arc<dyn PluginHost>> = None;
+        fn live(&self) -> Option<Arc<LiveState>> = None;
+        fn live_command(&self, command: LiveCommand);
+        fn report(&self) -> Option<Arc<ReportView>> = None;
+        fn report_command(&self, command: ReportCommand);
+        fn report_record(&self, window: &mut Window, cx: &mut App);
+        fn report_player(&self, path: Option<&str>) -> Option<NativeViewHandle> = None;
+        fn calendar(&self) -> Option<Arc<CalendarView>> = None;
+        fn calendar_command(&self, command: CalendarCommand);
+        fn live_status_text(&self, folder: &str) -> String = String::new();
+        fn symbol_image(&self, request: SymbolRequest<'_>) -> Option<Arc<Image>> = None;
+        fn take_page_swipes(&self, window_id: &WindowId) -> Vec<PageSwipe> = Vec::new();
+        fn note_swipe_list(&self, window_id: &WindowId, open: bool);
+        fn take_user_zooms(&self, window_id: &WindowId) -> Vec<TabId> = Vec::new();
+        fn page_scroll(&self, window_id: &WindowId, tab_id: Option<&TabId>, input: ScrollInput) -> bool = false;
+        fn swipe_haptic(&self, haptic: SwipeHaptic);
+        fn frozen_picture(&self, window_id: &WindowId) -> Option<Arc<Image>> = None;
+        fn tab_picture(&self, tab_id: &TabId) -> Option<Arc<RenderImage>> = None;
+        fn remember_tab_picture(&self, tab_id: &TabId);
+        fn has_retired_tab_pictures(&self) -> bool = false;
+        fn take_page_press(&self, window: &WindowId) -> bool = false;
+        fn set_page_inert(&self, window: WindowId, inert: bool);
+        fn take_retired_tab_pictures(&self) -> Vec<Arc<RenderImage>> = Vec::new();
+        fn tab_switch_ticket(&self, window_id: &WindowId, tab_id: &TabId) -> u64 = 0;
+        fn finish_tab_switch(&self, window_id: &WindowId, tab_id: &TabId, ticket: u64);
+        fn capture_shown(&self, window_id: &WindowId) -> Option<CaptureShown> = None;
+        fn start_capture(&self, window_id: &WindowId, tab_id: &TabId) -> bool = false;
+        fn end_capture(&self, window_id: &WindowId);
+        fn capture_area(&self, window_id: &WindowId, frame: u64, area: CaptureRect) -> bool = false;
+        fn capture_scrolled(&self, window_id: &WindowId);
+        fn refresh_capture(&self, window_id: &WindowId);
+        fn capture_lookup(&self, window_id: &WindowId, ask: u64, point: (f32, f32));
+        fn capture_block(&self, window_id: &WindowId, frame: u64, block: CaptureRect) -> bool = false;
+        fn switcher_keys_held(&self, binding: Modifiers) -> bool = true;
+        fn video_tour(&self) -> bool = false;
+        fn page_overlay(&self, tab_id: &TabId) -> PageOverlay = PageOverlay::default();
+        fn navigation_steps(&self, tab_id: &TabId) -> Vec<NavigationStep> = Vec::new();
+        fn program_control(&self) -> ProgramControl = ProgramControl::default();
+        fn stop_program_control(&self);
+        fn program_control_note(&self) -> Option<String> = None;
+        fn dismiss_control_pill(&self);
+        fn focus_page(&self, tab_id: TabId) -> Option<bool> = None;
+        fn go_to_offset(&self, tab_id: TabId, offset: i32);
+        fn recover_crashed_page(&self, tab_id: TabId) = self.reload(tab_id, false);
+        fn resolve_unresponsive(&self, tab_id: TabId, exit: bool);
+        fn open_meadow(&self, night: bool, creeper: bool) -> Option<NativeViewHandle> = None;
+        fn meadow_events(&self) -> Vec<String> = Vec::new();
+        fn set_meadow_alpha(&self, alpha: f64);
+        fn close_meadow(&self);
+        fn app_active(&self) -> bool = true;
+        fn watch_sidebar_edge(&self, window: &Window, window_id: WindowId, watch: Option<(SidebarEdgeWatch, SidebarEdgeSink)>);
+        fn cover_screen(&self, window: &Window);
+        fn play_intro_music(&self, muted: bool);
+        fn set_intro_music_muted(&self, muted: bool);
+        fn stop_intro_music(&self, fade: f64);
+        fn intro_music_muted(&self) -> bool = false;
+        fn save_intro_music_muted(&self, muted: bool);
+        fn official_plugins(&self) -> Option<Vec<OfficialPlugin>> = None;
+        fn updater(&self) -> Option<UpdaterState> = None;
+        fn set_automatic_updates(&self, on: bool);
+        fn set_update_channel(&self, channel: UpdateChannel);
+        fn check_for_updates(&self);
+        fn pending_update(&self) -> Option<PendingUpdate> = None;
+        fn install_update(&self);
+        fn plugin_detail(&self, name: &str) -> Option<PluginDetail> = None;
+        fn plugin_command(&self, name: &str, command: PluginCommand);
+        fn install_official_plugin(&self, name: String) -> Option<oneshot::Receiver<Result<(), String>>> = None;
+        fn cancel_official_install(&self, name: String);
+        fn official_install_progress(&self, name: String) -> Option<OfficialInstallPhase> = None;
+        fn linked_programs(&self, plugin: String) -> Vec<LinkedProgram> = Vec::new();
+        fn install_id(&self) -> String = "00000000-0000-4000-8000-000000000000".to_owned();
+        fn icon_theme_of(&self, bytes: &[u8]) -> IconTheme = IconTheme::Default;
+        fn onboarding_record(&self) -> Option<OnboardingRecord> = None;
+        fn save_onboarding(&self, record: OnboardingRecord);
+        fn onboarding_system(&self) -> OnboardingSystem = OnboardingSystem::default();
+        fn apply_onboarding_system(&self, choice: OnboardingSystemChoice);
+        fn sharing(&self) -> bool = false;
+        fn set_sharing(&self, on: bool, source: SharingSource, placement: Option<AskPlacement>);
+        fn default_browser(&self) -> Option<bool> = None;
+        fn make_default_browser(&self);
+        fn open_at_login(&self) -> Option<LoginItemState> = None;
+        fn set_open_at_login(&self, on: bool);
+        fn app_icons(&self) -> Vec<AppIconChoice> = Vec::new();
+        fn app_icon_count(&self) -> usize = self.app_icons().len();
+        fn current_app_icon(&self) -> Option<String> = None;
+        fn set_app_icon(&self, id: String);
+        fn about(&self) -> Option<AboutInfo> = None;
+        fn open_page_in(&self, tab_id: TabId, engine: PageEngine);
+        fn toggle_page_engine(&self, tab_id: TabId);
+        fn reset_page_engine(&self, tab_id: TabId);
+        fn retiring_page(&self, tab_id: TabId) -> Option<RetiringPage> = None;
+        fn set_engine_mode(&self, mode: EngineMode);
+        fn engine_mode_switching(&self) -> bool = false;
+        fn webkit_passkeys_entitled(&self) -> bool = false;
+        fn webkit_passkey_access(&self) -> PasskeyAccess = if self.webkit_passkeys_entitled() { PasskeyAccess::AUTHORIZED } else { PasskeyAccess::default() };
+        fn request_webkit_passkey_access(&self);
+        fn webkit_passkey_requesting(&self) -> bool = false;
+        fn offers_engine_choice(&self) -> bool = false;
+        fn settings_value(&self, query: &SettingsQuery) -> Option<serde_json::Value> = None;
+        fn settings_revision(&self, query: &SettingsQuery) -> Option<u64> = None;
+        fn settings_call(&self, call: SettingsCall) -> CallReply = ready(Err("unavailable".to_owned()));
+        fn profile_flags(&self, profile: &ProfileId) -> Option<ProfileFlags> = None;
+        fn set_profile_flag(&self, profile: ProfileId, flag: ProfileFlagKind, on: bool);
+        fn plugin_rows(&self) -> Vec<PluginRow> = Vec::new();
+        fn plugin_folder(&self) -> Option<String> = None;
+        fn turn_plugin_off(&self, name: String);
+        fn download_settings(&self, profile: &ProfileId) -> Option<DownloadSettings> = None;
+        fn set_download_settings(&self, profiles: Vec<ProfileId>, folder: Option<String>, ask_where_to_save: Option<bool>);
+        fn app_links(&self, profile: &ProfileId) -> Option<Vec<AppLink>> = None;
+        fn remove_app_link(&self, profile: ProfileId, origin: String, scheme: String);
+        fn recent_source_apps(&self) -> Vec<SourceApp> = Vec::new();
+        fn cancel_live_connect(&self);
+        fn automation_rules(&self) -> AutomationRulesView = AutomationRulesView::default();
+        fn approve_automation_rule(&self, key: String);
+        fn revoke_automation_rule(&self, key: String);
+        fn automation_approved(&self, key: &str) -> bool = false;
+        fn hook_omnibox_providers(&self) -> Vec<PluginProvider> = Vec::new();
+        fn query_hook_omnibox_provider(&self, id: &str, text: &str) -> oneshot::Receiver<Vec<ProviderRow>> = ready(Vec::new());
+    }
+
+    fn live_connect(&self, request: LiveConnect) -> mpsc::UnboundedReceiver<ConnectProgress> {
         let _ = request;
-        None
-    }
-
-    fn search_suggestions(
-        &self,
-        profile_id: ProfileId,
-        url: String,
-    ) -> futures::channel::oneshot::Receiver<Option<String>> {
-        let _ = (profile_id, url);
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(None);
-        reply
-    }
-
-    fn ntp_extras(&self) -> ardia_state::ntp_extras::NtpExtras {
-        ardia_state::ntp_extras::NtpExtras::default()
-    }
-
-    fn change_ntp_extras(&self, change: ardia_state::ntp_extras::NtpExtrasChange) {
-        let _ = change;
-    }
-
-    fn export_bookmarks(&self, window_id: WindowId, profile_id: ProfileId) {
-        let _ = (window_id, profile_id);
-    }
-
-    fn confirm_attached(
-        &self,
-        window: &mut gpui::Window,
-        question: Confirmation,
-    ) -> futures::channel::oneshot::Receiver<bool> {
-        let _ = window;
-        self.confirm_in_window(WindowId::new(SETTINGS_WINDOW_ID), question)
-    }
-
-    fn confirm_in_window(
-        &self,
-        window_id: WindowId,
-        question: Confirmation,
-    ) -> futures::channel::oneshot::Receiver<bool> {
-        let _ = (window_id, question);
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(false);
-        reply
-    }
-
-    fn clear_browsing_data(
-        &self,
-        profile_id: ProfileId,
-        request: ClearBrowsingData,
-    ) -> futures::channel::oneshot::Receiver<bool> {
-        let _ = (profile_id, request);
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(false);
-        reply
-    }
-
-    fn show_menu(
-        &self,
-        items: Vec<NativeMenuItem>,
-    ) -> Option<futures::channel::oneshot::Receiver<Option<String>>> {
-        let _ = items;
-        None
-    }
-
-    fn native_menus(&self) -> bool {
-        false
-    }
-
-    fn prompt_in_window(
-        &self,
-        window: WindowId,
-        prompt: TextPrompt,
-    ) -> Option<futures::channel::oneshot::Receiver<Option<String>>> {
-        let _ = (window, prompt);
-        None
-    }
-
-    fn arc_themes(&self) -> futures::channel::oneshot::Receiver<Vec<ArcThemeChoice>> {
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(Vec::new());
-        reply
-    }
-
-    fn page_favicon(&self, profile: &ProfileId, url: &str) -> Option<Arc<Image>> {
-        let _ = (profile, url);
-        None
-    }
-
-    fn page_favicon_inker(
-        &self,
-        profile: &ProfileId,
-        url: &str,
-    ) -> Option<crate::primitives::favicon::FaviconInker> {
-        let _ = (profile, url);
-        None
-    }
-
-    fn file_icon(&self, path: &str, points: f32) -> Option<Arc<Image>> {
-        let _ = (path, points);
-        None
-    }
-
-    fn open_path(&self, path: String) {
-        let _ = path;
-    }
-
-    fn open_download(&self, path: String) {
-        self.open_path(path);
-    }
-
-    fn move_to_trash(
-        &self,
-        request: ardia_state::downloads::TrashRequest,
-    ) -> futures::channel::oneshot::Receiver<bool> {
-        let _ = request;
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(false);
-        reply
-    }
-
-    fn opens_when_done(&self, download_id: &str) -> bool {
-        let _ = download_id;
-        false
-    }
-
-    fn toggle_open_when_done(&self, download_id: String) {
-        let _ = download_id;
-    }
-
-    fn site_page(&self, tab_id: &TabId) -> Option<crate::site::SitePage> {
-        let _ = tab_id;
-        None
-    }
-
-    fn site_panel(&self, tab_id: &TabId) -> crate::site::SitePanel {
-        let _ = tab_id;
-        crate::site::SitePanel::default()
-    }
-
-    fn refresh_site_panel(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn site_answer(&self, tab_id: TabId, answer: crate::site::SiteAnswer) {
-        let _ = (tab_id, answer);
-    }
-
-    fn page_selection(&self, tab_id: &TabId) -> Option<crate::site::model::PageSelection> {
-        let _ = tab_id;
-        None
-    }
-
-    fn selection_for_find(
-        &self,
-        tab_id: TabId,
-    ) -> futures::channel::oneshot::Receiver<Option<String>> {
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(self.page_selection(&tab_id).map(|selection| selection.text));
-        reply
-    }
-
-    fn translate_view(&self, tab_id: &TabId) -> crate::site::model::TranslateView {
-        let _ = tab_id;
-        crate::site::model::TranslateView::default()
-    }
-
-    fn translate_languages(&self, tab_id: &TabId) -> Vec<crate::site::model::TranslateLanguage> {
-        let _ = tab_id;
-        Vec::new()
-    }
-
-    fn content_blocker(&self) -> Option<crate::site::model::ContentBlockerView> {
-        None
-    }
-
-    fn content_blocker_command(&self, command: crate::site::model::ContentBlockerCommand) {
-        let _ = command;
-    }
-
-    fn reader_status(&self, tab_id: &TabId) -> ReaderStatus {
-        let _ = tab_id;
-        ReaderStatus::default()
-    }
-
-    fn toggle_reader(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn note_system_dark(&self, dark: bool) {
-        let _ = dark;
-    }
-
-    fn plugins(&self) -> Option<Arc<dyn crate::plugins::PluginHost>> {
-        None
-    }
-
-    fn live(&self) -> Option<Arc<ardia_state::live::LiveState>> {
-        None
-    }
-
-    fn live_command(&self, command: ardia_state::live::LiveCommand) {
-        let _ = command;
-    }
-
-    fn report(&self) -> Option<Arc<crate::report::state::ReportView>> {
-        None
-    }
-
-    fn report_command(&self, command: crate::report::state::ReportCommand) {
-        let _ = command;
-    }
-
-    fn report_record(&self, window: &mut gpui::Window, cx: &mut App) {
-        let _ = (window, cx);
-    }
-
-    fn report_player(&self, path: Option<&str>) -> Option<ardia_engine::NativeViewHandle> {
-        let _ = path;
-        None
-    }
-
-    fn calendar(&self) -> Option<Arc<crate::live::CalendarView>> {
-        None
-    }
-
-    fn calendar_command(&self, command: crate::live::CalendarCommand) {
-        let _ = command;
-    }
-
-    fn live_status_text(&self, folder: &str) -> String {
-        let _ = folder;
-        String::new()
-    }
-
-    fn symbol_image(
-        &self,
-        request: crate::icon_picker::symbols::SymbolRequest<'_>,
-    ) -> Option<Arc<Image>> {
-        let _ = request;
-        None
-    }
-
-    fn take_page_swipes(
-        &self,
-        _window_id: &WindowId,
-    ) -> Vec<crate::window::swipe_overlay::PageSwipe> {
-        Vec::new()
-    }
-
-    fn note_swipe_list(&self, _window_id: &WindowId, _open: bool) {}
-
-    fn take_user_zooms(&self, _window_id: &WindowId) -> Vec<TabId> {
-        Vec::new()
-    }
-
-    fn page_scroll(
-        &self,
-        _window_id: &WindowId,
-        _tab_id: Option<&TabId>,
-        _input: crate::window::swipe_tracker::ScrollInput,
-    ) -> bool {
-        false
-    }
-
-    fn swipe_haptic(&self, _haptic: crate::window::swipe_overlay::SwipeHaptic) {}
-
-    fn frozen_picture(&self, _window_id: &WindowId) -> Option<Arc<Image>> {
-        None
-    }
-
-    fn tab_picture(&self, _tab_id: &TabId) -> Option<Arc<gpui::RenderImage>> {
-        None
-    }
-
-    fn remember_tab_picture(&self, _tab_id: &TabId) {}
-
-    fn has_retired_tab_pictures(&self) -> bool {
-        false
-    }
-
-    fn take_page_press(&self, _window: &WindowId) -> bool {
-        false
-    }
-
-    fn set_page_inert(&self, _window: WindowId, _inert: bool) {}
-
-    fn take_retired_tab_pictures(&self) -> Vec<Arc<gpui::RenderImage>> {
-        Vec::new()
-    }
-
-    fn tab_switch_ticket(&self, _window_id: &WindowId, _tab_id: &TabId) -> u64 {
-        0
-    }
-
-    fn finish_tab_switch(&self, _window_id: &WindowId, _tab_id: &TabId, _ticket: u64) {}
-
-    fn capture_shown(&self, _window_id: &WindowId) -> Option<crate::window::capture::CaptureShown> {
-        None
-    }
-
-    fn start_capture(&self, _window_id: &WindowId, _tab_id: &TabId) -> bool {
-        false
-    }
-
-    fn end_capture(&self, _window_id: &WindowId) {}
-
-    fn capture_area(
-        &self,
-        _window_id: &WindowId,
-        _frame: u64,
-        _area: crate::window::capture::CaptureRect,
-    ) -> bool {
-        false
-    }
-
-    fn capture_scrolled(&self, _window_id: &WindowId) {}
-
-    fn refresh_capture(&self, _window_id: &WindowId) {}
-
-    fn capture_lookup(&self, _window_id: &WindowId, _ask: u64, _point: (f32, f32)) {}
-
-    fn capture_block(
-        &self,
-        _window_id: &WindowId,
-        _frame: u64,
-        _block: crate::window::capture::CaptureRect,
-    ) -> bool {
-        false
-    }
-
-    fn switcher_keys_held(&self, _binding: ardia_state::shortcuts::Modifiers) -> bool {
-        true
-    }
-
-    fn video_tour(&self) -> bool {
-        false
-    }
-
-    fn page_overlay(&self, tab_id: &TabId) -> crate::window::page_overlays::PageOverlay {
-        let _ = tab_id;
-        crate::window::page_overlays::PageOverlay::default()
-    }
-
-    fn navigation_steps(
-        &self,
-        tab_id: &TabId,
-    ) -> Vec<crate::window::page_overlays::NavigationStep> {
-        let _ = tab_id;
-        Vec::new()
-    }
-
-    fn program_control(&self) -> crate::window::page_overlays::ProgramControl {
-        crate::window::page_overlays::ProgramControl::default()
-    }
-
-    fn stop_program_control(&self) {}
-
-    fn program_control_note(&self) -> Option<String> {
-        None
-    }
-
-    fn dismiss_control_pill(&self) {}
-
-    fn focus_page(&self, tab_id: TabId) -> Option<bool> {
-        let _ = tab_id;
-        None
-    }
-
-    fn go_to_offset(&self, tab_id: TabId, offset: i32) {
-        let _ = (tab_id, offset);
-    }
-
-    fn recover_crashed_page(&self, tab_id: TabId) {
-        self.reload(tab_id, false);
-    }
-
-    fn resolve_unresponsive(&self, tab_id: TabId, exit: bool) {
-        let _ = (tab_id, exit);
-    }
-
-    fn open_meadow(&self, night: bool, creeper: bool) -> Option<ardia_engine::NativeViewHandle> {
-        let _ = (night, creeper);
-        None
-    }
-
-    fn meadow_events(&self) -> Vec<String> {
-        Vec::new()
-    }
-
-    fn set_meadow_alpha(&self, alpha: f64) {
-        let _ = alpha;
-    }
-
-    fn close_meadow(&self) {}
-
-    fn app_active(&self) -> bool {
-        true
-    }
-
-    fn watch_sidebar_edge(
-        &self,
-        window: &gpui::Window,
-        window_id: WindowId,
-        watch: Option<(
-            crate::sidebar::edge_peek::SidebarEdgeWatch,
-            crate::sidebar::edge_peek::SidebarEdgeSink,
-        )>,
-    ) {
-        let _ = (window, window_id, watch);
-    }
-
-    fn cover_screen(&self, window: &gpui::Window) {
-        let _ = window;
-    }
-
-    fn play_intro_music(&self, muted: bool) {
-        let _ = muted;
-    }
-
-    fn set_intro_music_muted(&self, muted: bool) {
-        let _ = muted;
-    }
-
-    fn stop_intro_music(&self, fade: f64) {
-        let _ = fade;
-    }
-
-    fn intro_music_muted(&self) -> bool {
-        false
-    }
-
-    fn save_intro_music_muted(&self, muted: bool) {
-        let _ = muted;
-    }
-
-    fn official_plugins(&self) -> Option<Vec<OfficialPlugin>> {
-        None
-    }
-
-    fn updater(&self) -> Option<UpdaterState> {
-        None
-    }
-
-    fn set_automatic_updates(&self, on: bool) {
-        let _ = on;
-    }
-
-    fn set_update_channel(&self, channel: UpdateChannel) {
-        let _ = channel;
-    }
-
-    fn check_for_updates(&self) {}
-
-    fn pending_update(&self) -> Option<PendingUpdate> {
-        None
-    }
-
-    fn install_update(&self) {}
-
-    fn plugin_detail(&self, name: &str) -> Option<PluginDetail> {
-        let _ = name;
-        None
-    }
-
-    fn plugin_command(&self, name: &str, command: PluginCommand) {
-        let _ = (name, command);
-    }
-
-    fn install_official_plugin(
-        &self,
-        name: String,
-    ) -> Option<futures::channel::oneshot::Receiver<Result<(), String>>> {
-        let _ = name;
-        None
-    }
-
-    fn cancel_official_install(&self, name: String) {
-        let _ = name;
-    }
-
-    fn official_install_progress(&self, name: String) -> Option<OfficialInstallPhase> {
-        let _ = name;
-        None
-    }
-
-    fn linked_programs(&self, plugin: String) -> Vec<LinkedProgram> {
-        let _ = plugin;
-        Vec::new()
-    }
-
-    fn install_id(&self) -> String {
-        "00000000-0000-4000-8000-000000000000".to_owned()
-    }
-
-    fn icon_theme_of(&self, bytes: &[u8]) -> ardia_theme::IconTheme {
-        let _ = bytes;
-        ardia_theme::IconTheme::Default
-    }
-
-    fn onboarding_record(&self) -> Option<OnboardingRecord> {
-        None
-    }
-
-    fn save_onboarding(&self, record: OnboardingRecord) {
-        let _ = record;
-    }
-
-    fn onboarding_system(&self) -> OnboardingSystem {
-        OnboardingSystem::default()
-    }
-
-    fn apply_onboarding_system(&self, choice: OnboardingSystemChoice) {
-        let _ = choice;
-    }
-
-    fn sharing(&self) -> bool {
-        false
-    }
-
-    fn set_sharing(
-        &self,
-        on: bool,
-        source: ardia_telemetry::SharingSource,
-        placement: Option<ardia_telemetry::AskPlacement>,
-    ) {
-        let _ = (on, source, placement);
-    }
-
-    fn default_browser(&self) -> Option<bool> {
-        None
-    }
-
-    fn make_default_browser(&self) {}
-
-    fn open_at_login(&self) -> Option<LoginItemState> {
-        None
-    }
-
-    fn set_open_at_login(&self, on: bool) {
-        let _ = on;
-    }
-
-    fn app_icons(&self) -> Vec<AppIconChoice> {
-        Vec::new()
-    }
-
-    fn app_icon_count(&self) -> usize {
-        self.app_icons().len()
-    }
-
-    fn current_app_icon(&self) -> Option<String> {
-        None
-    }
-
-    fn set_app_icon(&self, id: String) {
-        let _ = id;
-    }
-
-    fn about(&self) -> Option<AboutInfo> {
-        None
-    }
-
-    fn open_page_in(&self, tab_id: TabId, engine: ardia_state::model::PageEngine) {
-        let _ = (tab_id, engine);
-    }
-
-    fn toggle_page_engine(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn reset_page_engine(&self, tab_id: TabId) {
-        let _ = tab_id;
-    }
-
-    fn retiring_page(&self, tab_id: TabId) -> Option<RetiringPage> {
-        let _ = tab_id;
-        None
-    }
-
-    fn set_engine_mode(&self, mode: ardia_state::settings::EngineMode) {
-        let _ = mode;
-    }
-
-    fn engine_mode_switching(&self) -> bool {
-        false
-    }
-
-    fn webkit_passkeys_entitled(&self) -> bool {
-        false
-    }
-
-    fn webkit_passkey_access(&self) -> crate::settings::engines::PasskeyAccess {
-        if self.webkit_passkeys_entitled() {
-            crate::settings::engines::PasskeyAccess::AUTHORIZED
-        } else {
-            crate::settings::engines::PasskeyAccess::default()
-        }
-    }
-
-    fn request_webkit_passkey_access(&self) {}
-
-    fn webkit_passkey_requesting(&self) -> bool {
-        false
-    }
-
-    fn offers_engine_choice(&self) -> bool {
-        false
-    }
-
-    fn settings_value(
-        &self,
-        query: &crate::settings::data::SettingsQuery,
-    ) -> Option<serde_json::Value> {
-        let _ = query;
-        None
-    }
-
-    fn settings_revision(&self, query: &crate::settings::data::SettingsQuery) -> Option<u64> {
-        let _ = query;
-        None
-    }
-
-    fn settings_call(
-        &self,
-        call: crate::settings::data::SettingsCall,
-    ) -> crate::settings::data::CallReply {
-        let _ = call;
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(Err("unavailable".to_owned()));
-        reply
-    }
-
-    fn profile_flags(&self, profile: &ProfileId) -> Option<ProfileFlags> {
-        let _ = profile;
-        None
-    }
-
-    fn set_profile_flag(&self, profile: ProfileId, flag: ProfileFlagKind, on: bool) {
-        let _ = (profile, flag, on);
-    }
-
-    fn plugin_rows(&self) -> Vec<PluginRow> {
-        Vec::new()
-    }
-
-    fn plugin_folder(&self) -> Option<String> {
-        None
-    }
-
-    fn turn_plugin_off(&self, name: String) {
-        let _ = name;
-    }
-
-    fn download_settings(&self, profile: &ProfileId) -> Option<DownloadSettings> {
-        let _ = profile;
-        None
-    }
-
-    fn set_download_settings(
-        &self,
-        profiles: Vec<ProfileId>,
-        folder: Option<String>,
-        ask_where_to_save: Option<bool>,
-    ) {
-        let _ = (profiles, folder, ask_where_to_save);
-    }
-
-    fn app_links(&self, profile: &ProfileId) -> Option<Vec<crate::settings::automations::AppLink>> {
-        let _ = profile;
-        None
-    }
-
-    fn remove_app_link(&self, profile: ProfileId, origin: String, scheme: String) {
-        let _ = (profile, origin, scheme);
-    }
-
-    fn recent_source_apps(&self) -> Vec<ardia_state::air_traffic::SourceApp> {
-        Vec::new()
-    }
-
-    fn live_connect(
-        &self,
-        request: crate::settings::automations::LiveConnect,
-    ) -> futures::channel::mpsc::UnboundedReceiver<crate::settings::automations::ConnectProgress>
-    {
-        let _ = request;
-        let (sender, receiver) = futures::channel::mpsc::unbounded();
-        let _ = sender.unbounded_send(crate::settings::automations::ConnectProgress::Done(Err(
-            "Couldn't connect".into(),
-        )));
+        let (sender, receiver) = mpsc::unbounded();
+        let _ = sender.unbounded_send(ConnectProgress::Done(Err("Couldn't connect".into())));
         receiver
-    }
-
-    fn cancel_live_connect(&self) {}
-
-    fn automation_rules(&self) -> crate::settings::automations::AutomationRulesView {
-        crate::settings::automations::AutomationRulesView::default()
-    }
-
-    fn approve_automation_rule(&self, key: String) {
-        let _ = key;
-    }
-
-    fn revoke_automation_rule(&self, key: String) {
-        let _ = key;
-    }
-
-    fn automation_approved(&self, key: &str) -> bool {
-        let _ = key;
-        false
-    }
-
-    fn hook_omnibox_providers(&self) -> Vec<ardia_state::omnibox::providers::PluginProvider> {
-        Vec::new()
-    }
-
-    fn query_hook_omnibox_provider(
-        &self,
-        id: &str,
-        text: &str,
-    ) -> futures::channel::oneshot::Receiver<Vec<ardia_state::omnibox::providers::ProviderRow>>
-    {
-        let _ = (id, text);
-        let (answer, reply) = futures::channel::oneshot::channel();
-        let _ = answer.send(Vec::new());
-        reply
     }
 }
 

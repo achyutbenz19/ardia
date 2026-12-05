@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -812,7 +812,7 @@ pub struct PaneOverlays {
     loading: LoadingPresence,
     history: Option<HistoryMenu>,
     swipe: SwipeTrack,
-    empty_cards: HashSet<TabId>,
+    empty_cards: FxHashSet<TabId>,
     control: ControlPresence,
 }
 

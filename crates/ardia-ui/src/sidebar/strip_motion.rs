@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use crate::scale::px;
@@ -96,28 +96,28 @@ pub struct Held {
 
 #[derive(Default)]
 pub struct StripMotion {
-    pub xs: HashMap<String, (f32, f32)>,
-    pub was: HashMap<String, Was>,
+    pub xs: FxHashMap<String, (f32, f32)>,
+    pub was: FxHashMap<String, Was>,
     pub tabs: std::sync::Arc<TabMap>,
-    pub placed: HashMap<String, HashMap<String, (f32, f32)>>,
-    pub chip_widths: HashMap<String, Toggle>,
+    pub placed: FxHashMap<String, FxHashMap<String, (f32, f32)>>,
+    pub chip_widths: FxHashMap<String, Toggle>,
     pub slid_at: Option<Instant>,
-    pub drawn_xs: HashMap<String, f32>,
-    pub slides: HashMap<String, Slide>,
-    pub appears: HashMap<String, Instant>,
+    pub drawn_xs: FxHashMap<String, f32>,
+    pub slides: FxHashMap<String, Slide>,
+    pub appears: FxHashMap<String, Instant>,
     pub ghosts: Vec<Ghost>,
-    pub groups: HashMap<String, (bool, Toggle, Toggle)>,
+    pub groups: FxHashMap<String, (bool, Toggle, Toggle)>,
     pub held: Option<Held>,
     pub last_widths: Option<Held>,
     pub hovered: bool,
     pub count: usize,
     pub page_width: f32,
     pub seeded: bool,
-    pub last: HashMap<String, (String, crate::primitives::favicon::Favicon)>,
+    pub last: FxHashMap<String, (String, crate::primitives::favicon::Favicon)>,
 }
 
 thread_local! {
-    static MOTION: RefCell<HashMap<WindowId, StripMotion>> = RefCell::new(HashMap::new());
+    static MOTION: RefCell<FxHashMap<WindowId, StripMotion>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn with<R>(window: &WindowId, f: impl FnOnce(&mut StripMotion) -> R) -> R {
@@ -154,8 +154,8 @@ pub struct Plan {
 }
 
 pub struct Before<'a> {
-    pub xs: &'a HashMap<String, (f32, f32)>,
-    pub was: &'a HashMap<String, Was>,
+    pub xs: &'a FxHashMap<String, (f32, f32)>,
+    pub was: &'a FxHashMap<String, Was>,
     pub tabs: &'a TabMap,
 }
 

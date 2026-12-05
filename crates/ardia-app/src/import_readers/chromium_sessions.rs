@@ -1,4 +1,5 @@
-use std::collections::{BTreeSet, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::{ImportedTab, ImportedTabGroup, OpenTabs};
@@ -224,9 +225,9 @@ struct WindowState {
 
 #[derive(Default)]
 struct State {
-    tabs: HashMap<i32, TabState>,
-    windows: HashMap<i32, WindowState>,
-    groups: HashMap<String, ImportedTabGroup>,
+    tabs: FxHashMap<i32, TabState>,
+    windows: FxHashMap<i32, WindowState>,
+    groups: FxHashMap<String, ImportedTabGroup>,
 }
 
 fn group_id(high: u64, low: u64) -> String {

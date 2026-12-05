@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -53,7 +53,7 @@ pub struct PluginLayer {
     quick_pick: Option<(u64, Entity<QuickPickView>)>,
     input_box: Option<(u64, Entity<InputBoxView>)>,
     consent: Option<(String, Entity<ConsentView>)>,
-    panels: HashMap<String, Entity<PluginSurfaceView>>,
+    panels: FxHashMap<String, Entity<PluginSurfaceView>>,
     files: super::file_view::FileViews,
     _link: HostLink,
 }
@@ -122,7 +122,7 @@ impl PluginLayer {
             quick_pick: None,
             input_box: None,
             consent: None,
-            panels: HashMap::new(),
+            panels: FxHashMap::default(),
             files: super::file_view::FileViews::default(),
             _link: link,
         }
@@ -679,8 +679,8 @@ thread_local! {
 
 #[derive(Default)]
 struct Mounted {
-    sidebars: HashMap<WindowId, gpui::AnyView>,
-    pages: HashMap<ardia_state::TabId, gpui::AnyView>,
+    sidebars: FxHashMap<WindowId, gpui::AnyView>,
+    pages: FxHashMap<ardia_state::TabId, gpui::AnyView>,
 }
 
 pub(crate) fn forget_window(window: &WindowId) {

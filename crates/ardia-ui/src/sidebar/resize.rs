@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use crate::scale::px;
 use gpui::{AnyElement, CursorStyle, IntoElement, MouseButton, Styled, div, prelude::*};
@@ -53,7 +53,7 @@ struct Grab {
 }
 
 thread_local! {
-    static GRABS: RefCell<HashMap<String, Grab>> = RefCell::new(HashMap::new());
+    static GRABS: RefCell<FxHashMap<String, Grab>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

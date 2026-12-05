@@ -6,8 +6,8 @@ pub mod prompts;
 pub mod render;
 pub mod selection;
 
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::TabId;
@@ -82,7 +82,7 @@ pub struct SiteUi {
     zoom_target: Option<TabId>,
     pub zoom_hovered: bool,
     pub selection_shown: Option<(TabId, model::PageSelection)>,
-    seen: RefCell<HashMap<String, Instant>>,
+    seen: RefCell<FxHashMap<String, Instant>>,
     refreshed: RefCell<Option<TabId>>,
     featured: RefCell<Option<(TabId, Vec<&'static str>)>>,
     last_input: Option<Instant>,

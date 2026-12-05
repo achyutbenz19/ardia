@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::WindowId;
@@ -131,7 +131,7 @@ fn mac_stops(sidebar_keys: Option<&str>) -> Vec<TourStop> {
 }
 
 thread_local! {
-    static ANCHORS: RefCell<HashMap<(WindowId, Anchor), Rect>> = RefCell::new(HashMap::new());
+    static ANCHORS: RefCell<FxHashMap<(WindowId, Anchor), Rect>> = RefCell::new(FxHashMap::default());
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

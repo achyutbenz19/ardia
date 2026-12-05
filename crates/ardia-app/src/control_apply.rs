@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 use ardia_state::actions::{Action, GroupPatch, NewTab, Outcome};
@@ -207,7 +207,7 @@ fn next_outside(
     window: &WindowId,
     profile: &ProfileId,
     from: usize,
-    skip: &HashSet<TabId>,
+    skip: &FxHashSet<TabId>,
 ) -> Option<TabId> {
     let w = state.window(window.as_str())?;
     w.tab_ids
@@ -359,7 +359,7 @@ impl<'a> Runner<'a> {
         Ok(())
     }
 
-    fn guard_emptied(&self, leaving: &HashSet<TabId>, staying: &[GroupId]) -> Done<()> {
+    fn guard_emptied(&self, leaving: &FxHashSet<TabId>, staying: &[GroupId]) -> Done<()> {
         if leaving.is_empty() {
             return Ok(());
         }
@@ -406,7 +406,7 @@ impl<'a> Runner<'a> {
                 format!("There's no tab {id} the ardia command can use."),
             ));
         }
-        let mut seen = HashSet::new();
+        let mut seen = FxHashSet::default();
         ids.retain(|id| seen.insert(id.clone()));
         Ok(ids)
     }
@@ -675,7 +675,7 @@ impl<'a> Runner<'a> {
         &self,
         asked: &Anchor,
         after: bool,
-        moving: &HashSet<TabId>,
+        moving: &FxHashSet<TabId>,
         group: &Target,
     ) -> Done<Destination> {
         let state = self.s();
@@ -803,7 +803,7 @@ impl<'a> Runner<'a> {
     fn destination(
         &self,
         op: &Op,
-        moving: &HashSet<TabId>,
+        moving: &FxHashSet<TabId>,
         group: &Target,
     ) -> Done<Option<Destination>> {
         if let Some(r) = op.anchor() {
@@ -940,7 +940,7 @@ impl<'a> Runner<'a> {
         dest: Option<&Destination>,
         fallback: (Option<GroupId>, bool),
         asked_pinned: Option<bool>,
-        own: &HashSet<GroupId>,
+        own: &FxHashSet<GroupId>,
     ) -> Done<(Option<GroupId>, bool)> {
         let state = self.s();
         let r = dest.and_then(|d| d.anchor.as_ref()).map(|a| a.id.clone());
@@ -989,7 +989,7 @@ impl<'a> Runner<'a> {
         Ok((parent, pinned))
     }
 
-    fn leaving_tabs(&self, ids: &[TabId], to: &Space, placed: bool) -> HashSet<TabId> {
+    fn leaving_tabs(&self, ids: &[TabId], to: &Space, placed: bool) -> FxHashSet<TabId> {
         let state = self.s();
         ids.iter()
             .filter(|id| {
@@ -1058,7 +1058,7 @@ impl<'a> Runner<'a> {
             .map(|w| w.tab_ids.clone())
             .unwrap_or_default();
         let at = |id: &TabId| order.iter().position(|t| t == id).map_or(-1, |i| i as i64);
-        let moving: HashSet<&TabId> = ids.iter().collect();
+        let moving: FxHashSet<&TabId> = ids.iter().collect();
         let marks: Vec<i64> = match anchor.kind {
             AnchorKind::Tab => vec![TabId::new(anchor.id.as_str())],
             AnchorKind::Group => state
@@ -1369,7 +1369,7 @@ impl<'a> Runner<'a> {
         if first.window_id != to.window {
             return None;
         }
-        let skip: HashSet<TabId> = ids.iter().cloned().collect();
+        let skip: FxHashSet<TabId> = ids.iter().cloned().collect();
         next_outside(
             &state,
             &to.window,
@@ -1385,7 +1385,7 @@ impl<'a> Runner<'a> {
         let source = (first.window_id == to.window && first.profile_id == to.profile)
             .then(|| root_of_tab(&state, first.id.as_str()))
             .flatten();
-        let moving: HashSet<&TabId> = ids.iter().collect();
+        let moving: FxHashSet<&TabId> = ids.iter().collect();
         let top = source.and_then(|source| {
             state.window(to.window.as_str()).and_then(|w| {
                 w.tab_ids
@@ -1429,7 +1429,7 @@ impl<'a> Runner<'a> {
                 "A pinned tile or row can't go into a group; pin the group instead.",
             ));
         }
-        let dest = self.destination(op, &HashSet::new(), &group)?;
+        let dest = self.destination(op, &FxHashSet::default(), &group)?;
         if let Some(dest) = &dest {
             self.check_same(&dest.space, op)?;
         }
@@ -1504,7 +1504,7 @@ impl<'a> Runner<'a> {
                 })
             })?),
         };
-        let moving: HashSet<TabId> = panes.iter().cloned().collect();
+        let moving: FxHashSet<TabId> = panes.iter().cloned().collect();
         let dest = self.destination(op, &moving, &group)?;
         if let Some(dest) = &dest {
             self.check_same(&dest.space, op)?;
@@ -1722,7 +1722,7 @@ impl<'a> Runner<'a> {
             None => None,
         };
         let parent_target = parent.clone().map_or(Target::Unset, Target::Group);
-        let moving: HashSet<TabId> = given.iter().cloned().collect();
+        let moving: FxHashSet<TabId> = given.iter().cloned().collect();
         let dest = self.destination(op, &moving, &parent_target)?;
         if let Some(dest) = &dest {
             self.check_same(&dest.space, op)?;
@@ -1734,7 +1734,7 @@ impl<'a> Runner<'a> {
                 parent.as_ref().is_none_or(|p| p.pinned),
             ),
             op.flag("pinned"),
-            &HashSet::new(),
+            &FxHashSet::default(),
         )?;
         let first = given.first().and_then(|id| state.tab(id.as_str())).cloned();
         let to = match &dest {
@@ -1917,7 +1917,7 @@ impl<'a> Runner<'a> {
             ));
         }
         let state = self.s();
-        let own: HashSet<GroupId> = with_descendants(&state, &asked.id).into_iter().collect();
+        let own: FxHashSet<GroupId> = with_descendants(&state, &asked.id).into_iter().collect();
         if let Some(p) = parent.group()
             && own.contains(&p.id)
         {
@@ -1955,7 +1955,7 @@ impl<'a> Runner<'a> {
                 }
             }
         }
-        let moving: HashSet<TabId> = asked.tab_ids.iter().cloned().collect();
+        let moving: FxHashSet<TabId> = asked.tab_ids.iter().cloned().collect();
         let dest = anchor
             .as_ref()
             .map(|a| self.beside_anchor(a, op.has("after"), &moving, &parent))

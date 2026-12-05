@@ -279,12 +279,8 @@ fn golden_device() -> SessionData {
 }
 
 fn golden() -> Vec<(String, Vec<String>)> {
-    let text = std::fs::read_to_string(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../../apps/browser/src/state/sync/fixtures/pin-records.json"
-    ))
-    .unwrap();
-    let records: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let text = include_str!("pin-records.json");
+    let records: Vec<Value> = serde_json::from_str(text).unwrap();
     records
         .iter()
         .map(|r| {

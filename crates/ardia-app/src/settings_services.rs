@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::time::{Duration, Instant};
 
 use ardia_state::ProfileId;
@@ -22,7 +22,7 @@ pub const PASSWORDS_FILE_NAME: &str = "Ardia Passwords.csv";
 
 #[derive(Default)]
 pub struct SettingsValues {
-    entries: HashMap<SettingsQuery, (Value, u64)>,
+    entries: FxHashMap<SettingsQuery, (Value, u64)>,
     next_revision: u64,
 }
 
@@ -56,8 +56,8 @@ impl SettingsValues {
 #[derive(Default)]
 pub struct SettingsServices {
     values: SettingsValues,
-    asked: HashSet<SettingsQuery>,
-    unlocked: HashMap<ProfileId, Instant>,
+    asked: FxHashSet<SettingsQuery>,
+    unlocked: FxHashMap<ProfileId, Instant>,
 }
 
 impl SettingsServices {
@@ -293,7 +293,7 @@ impl AppCoordinator {
                 .chain(services.asked.iter())
                 .filter(|query| matches!(query, SettingsQuery::Extensions(_)))
                 .cloned()
-                .collect::<HashSet<_>>()
+                .collect::<FxHashSet<_>>()
                 .into_iter()
                 .collect()
         };

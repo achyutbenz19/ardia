@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::TabId;
@@ -57,13 +57,13 @@ impl Slides {
 #[derive(Clone, Debug, Default)]
 struct FieldBounds {
     sidebar: Option<Bounds<Pixels>>,
-    toolbar: HashMap<TabId, Bounds<Pixels>>,
+    toolbar: FxHashMap<TabId, Bounds<Pixels>>,
 }
 
 thread_local! {
-    static SLIDES: RefCell<HashMap<String, Slides>> = RefCell::new(HashMap::new());
-    static HELD: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
-    static FIELD_BOUNDS: RefCell<HashMap<String, FieldBounds>> = RefCell::new(HashMap::new());
+    static SLIDES: RefCell<FxHashMap<String, Slides>> = RefCell::new(FxHashMap::default());
+    static HELD: RefCell<FxHashMap<String, bool>> = RefCell::new(FxHashMap::default());
+    static FIELD_BOUNDS: RefCell<FxHashMap<String, FieldBounds>> = RefCell::new(FxHashMap::default());
     static NATIVE_MENUS: Cell<usize> = const { Cell::new(0) };
 }
 

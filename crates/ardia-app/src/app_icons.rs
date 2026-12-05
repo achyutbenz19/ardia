@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
@@ -16,8 +16,8 @@ pub fn bundle_id(browser: &str) -> Option<&'static str> {
         .or_else(|| definition.bundle_ids.first().copied())
 }
 
-static PATHS: Mutex<Option<HashMap<String, Option<String>>>> = Mutex::new(None);
-type PidIcons = HashMap<(i32, u32), Option<Arc<gpui::Image>>>;
+static PATHS: Mutex<Option<FxHashMap<String, Option<String>>>> = Mutex::new(None);
+type PidIcons = FxHashMap<(i32, u32), Option<Arc<gpui::Image>>>;
 
 static PIDS: Mutex<Option<PidIcons>> = Mutex::new(None);
 
@@ -60,7 +60,7 @@ pub fn browser_app_path(browser: &str) -> Option<String> {
 
 pub fn app_path_for_bundle(bundle: &str) -> Option<String> {
     let mut guard = PATHS.lock();
-    let cache = guard.get_or_insert_with(HashMap::new);
+    let cache = guard.get_or_insert_with(FxHashMap::default);
     if let Some(known) = cache.get(bundle) {
         return known.clone();
     }
@@ -75,7 +75,7 @@ pub fn app_path_for_bundle(bundle: &str) -> Option<String> {
 pub fn running_app_icon(pid: i32, points: f32) -> Option<Arc<gpui::Image>> {
     let key = (pid, points.round() as u32);
     let mut guard = PIDS.lock();
-    let cache = guard.get_or_insert_with(HashMap::new);
+    let cache = guard.get_or_insert_with(FxHashMap::default);
     if let Some(known) = cache.get(&key) {
         return known.clone();
     }

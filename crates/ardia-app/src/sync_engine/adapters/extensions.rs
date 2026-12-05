@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -554,9 +555,9 @@ impl IntentStore {
 
 #[derive(Default)]
 struct Memory {
-    tried: HashMap<String, i64>,
-    unsettled: HashSet<String>,
-    first_sight_ids: HashSet<String>,
+    tried: FxHashMap<String, i64>,
+    unsettled: FxHashSet<String>,
+    first_sight_ids: FxHashSet<String>,
 }
 
 const INTENTS_SLOT: &str = "extensions:intents";
@@ -897,10 +898,10 @@ impl Adapter for ExtensionsAdapter {
         let unsettled = self.with_memory(|m| m.unsettled.clone());
         let mut values = IndexMap::new();
         let mut captured: BTreeMap<String, u64> = BTreeMap::new();
-        let mut installed = HashSet::new();
-        let mut first_sight_insert = HashSet::new();
-        let mut first_sight_clear = HashSet::new();
-        let settling: HashSet<&String> = local
+        let mut installed = FxHashSet::default();
+        let mut first_sight_insert = FxHashSet::default();
+        let mut first_sight_clear = FxHashSet::default();
+        let settling: FxHashSet<&String> = local
             .pending
             .iter()
             .chain(local.settling.iter())
@@ -980,8 +981,8 @@ impl Adapter for ExtensionsAdapter {
             values.insert(extension_key(id), json!({ "removed": true }));
             captured.insert(id.clone(), intent.g);
         }
-        let mine: HashSet<String> = values.keys().cloned().collect();
-        let republish_ids: HashSet<String> = captured
+        let mine: FxHashSet<String> = values.keys().cloned().collect();
+        let republish_ids: FxHashSet<String> = captured
             .keys()
             .filter(|id| !cx.queued(&extension_key(id)))
             .cloned()

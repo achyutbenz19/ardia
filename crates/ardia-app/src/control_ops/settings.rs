@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use ardia_state::BrowserState;
 use ardia_state::actions::Action;
 use ardia_state::model::TabLayout;
@@ -7,7 +8,6 @@ use serde_json::{Map, Value, json};
 
 use super::kit::{bad, didnt, expect, now, refused, shown};
 use super::old;
-use super::table::{Run, SocketMethod};
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 use crate::plugins::defaults::{CONFIG_SETTING_KEYS, same_value};
@@ -612,89 +612,17 @@ fn remove(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
     Ok(json!({ "ok": true }))
 }
 
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "settings.get",
-        mutates: false,
-        description: "Settings and their values: every one, or the keys given",
-        params: || old::params("settings.get"),
-        result: "{key: value}",
-        run: Run::Now(get),
-        wait: None,
-    },
-    SocketMethod {
-        name: "settings.schema",
-        mutates: false,
-        description: "Every setting: its JSON schema, default, whether the command can set it, and whether it syncs",
-        params: || old::params("settings.schema"),
-        result: "[{key, schema, default, writable, why?, synced}]",
-        run: Run::Now(schema),
-        wait: None,
-    },
-    SocketMethod {
-        name: "settings.set",
-        mutates: true,
-        description: "Change settings, as the Settings window does; the keys and values config.json takes. Nothing changes unless every value is valid",
-        params: || old::params("settings.set"),
-        result: "{changed, values}",
-        run: Run::Now(set),
-        wait: None,
-    },
-    SocketMethod {
-        name: "settings.reset",
-        mutates: true,
-        description: "Put settings back to their defaults",
-        params: || old::params("settings.reset"),
-        result: "{changed, values}",
-        run: Run::Now(reset),
-        wait: None,
-    },
-    SocketMethod {
-        name: "search.engines",
-        mutates: false,
-        description: "Search engines: built in, added in Settings and from extensions; default marks the one searches use, and controlledBy names the extension that set it",
-        params: || old::params("search.engines"),
-        result: "[{id, name, keyword, url, custom, default, controlledBy?}]",
-        run: Run::Now(engines),
-        wait: None,
-    },
-    SocketMethod {
-        name: "search.setDefault",
-        mutates: true,
-        description: "Make a search engine the default; refused while an extension controls it, as Settings disables the picker",
-        params: || old::params("search.setDefault"),
-        result: "engine",
-        run: Run::Now(set_default),
-        wait: None,
-    },
-    SocketMethod {
-        name: "search.add",
-        mutates: true,
-        description: "Add a search engine",
-        params: || old::params("search.add"),
-        result: "engine",
-        run: Run::Now(add),
-        wait: None,
-    },
-    SocketMethod {
-        name: "search.update",
-        mutates: true,
-        description: "Change a search engine added in Settings",
-        params: || old::params("search.update"),
-        result: "engine",
-        run: Run::Now(update),
-        wait: None,
-    },
-    SocketMethod {
-        name: "search.remove",
-        mutates: true,
-        description: "Remove a search engine added in Settings",
-        params: || old::params("search.remove"),
-        result: "{ok}",
-        run: Run::Now(remove),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "settings.get", false, "Settings and their values: every one, or the keys given", "{key: value}", get ),
+    old_now( "settings.schema", false, "Every setting: its JSON schema, default, whether the command can set it, and whether it syncs", "[{key, schema, default, writable, why?, synced}]", schema ),
+    old_now( "settings.set", true, "Change settings, as the Settings window does; the keys and values config.json takes. Nothing changes unless every value is valid", "{changed, values}", set ),
+    old_now( "settings.reset", true, "Put settings back to their defaults", "{changed, values}", reset ),
+    old_now( "search.engines", false, "Search engines: built in, added in Settings and from extensions; default marks the one searches use, and controlledBy names the extension that set it", "[{id, name, keyword, url, custom, default, controlledBy?}]", engines ),
+    old_now( "search.setDefault", true, "Make a search engine the default; refused while an extension controls it, as Settings disables the picker", "engine", set_default ),
+    old_now("search.add", true, "Add a search engine", "engine", add),
+    old_now( "search.update", true, "Change a search engine added in Settings", "engine", update ),
+    old_now( "search.remove", true, "Remove a search engine added in Settings", "{ok}", remove ),
+}
 
 #[cfg(test)]
 mod tests {

@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -11,14 +11,14 @@ pub const ROWS_SETTLE: Duration = Duration::from_millis(150);
 
 #[derive(Default)]
 struct Held {
-    enters: HashMap<String, (u64, Enter)>,
+    enters: FxHashMap<String, (u64, Enter)>,
     entered: u64,
     settling: bool,
 }
 
 thread_local! {
-    static SCROLLED_AT: RefCell<HashMap<String, Instant>> = RefCell::new(HashMap::new());
-    static HELD: RefCell<HashMap<String, Held>> = RefCell::new(HashMap::new());
+    static SCROLLED_AT: RefCell<FxHashMap<String, Instant>> = RefCell::new(FxHashMap::default());
+    static HELD: RefCell<FxHashMap<String, Held>> = RefCell::new(FxHashMap::default());
     static REPLAYING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 

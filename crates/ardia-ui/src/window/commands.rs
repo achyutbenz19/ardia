@@ -7,6 +7,7 @@ use ardia_state::tabs::Tab;
 use ardia_state::windows::{NewTabTarget, Popover, WindowKind};
 use ardia_state::{Action, NewTab, ProfileId, ProfilePatch, TabId};
 use gpui::{Context, Window};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
 use crate::host::{DevToolsPanel, PageCommand, UtilityWindowKind};
@@ -449,14 +450,13 @@ impl BrowserWindowView {
                     .filter(|c| c.parent_id.as_ref() == Some(&at.id))
                     .cloned()
                     .collect();
-                let mut child_by_tab: std::collections::HashMap<&TabId, usize> =
-                    std::collections::HashMap::new();
+                let mut child_by_tab: FxHashMap<&TabId, usize> = FxHashMap::default();
                 for (ix, child) in children.iter().enumerate() {
                     for tab in &child.tab_ids {
                         child_by_tab.entry(tab).or_insert(ix);
                     }
                 }
-                let mut filed = std::collections::HashSet::new();
+                let mut filed = FxHashSet::default();
                 for tab in &at.tab_ids {
                     if let Some(&ix) = child_by_tab.get(tab) {
                         let child = &children[ix];

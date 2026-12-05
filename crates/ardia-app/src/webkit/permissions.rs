@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 
 use ardia_engine::{PermissionRequest, PermissionResult};
 use ardia_state::TabId;
@@ -41,10 +41,10 @@ pub enum Settled {
 
 #[derive(Default)]
 struct Book {
-    asking: HashMap<u64, Asking>,
-    pending: HashMap<String, Pending>,
-    displays: HashMap<TabId, Vec<DecideDisplay>>,
-    captures: HashMap<TabId, Vec<Capture>>,
+    asking: FxHashMap<u64, Asking>,
+    pending: FxHashMap<String, Pending>,
+    displays: FxHashMap<TabId, Vec<DecideDisplay>>,
+    captures: FxHashMap<TabId, Vec<Capture>>,
     next: u64,
 }
 
@@ -243,12 +243,12 @@ pub fn pending_count() -> usize {
 
 pub fn drop_tab(tab: &TabId) -> Vec<String> {
     let (requests, displays, asking) = with_book(|book| {
-        let (gone, kept): (HashMap<String, Pending>, HashMap<String, Pending>) =
+        let (gone, kept): (FxHashMap<String, Pending>, FxHashMap<String, Pending>) =
             std::mem::take(&mut book.pending)
                 .into_iter()
                 .partition(|(_, p)| p.tab == *tab);
         book.pending = kept;
-        let (asked, waiting): (HashMap<u64, Asking>, HashMap<u64, Asking>) =
+        let (asked, waiting): (FxHashMap<u64, Asking>, FxHashMap<u64, Asking>) =
             std::mem::take(&mut book.asking)
                 .into_iter()
                 .partition(|(_, a)| a.tab == *tab);

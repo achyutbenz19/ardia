@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use ardia_engine::services::{DownloadCommand, Services};
 use ardia_state::BrowserState;
 use ardia_state::actions::Action;
@@ -7,8 +8,7 @@ use ardia_state::downloads::{
 use serde_json::{Value, json};
 
 use super::kit::{bad, didnt, failed, now, page, profile_arg, refused, shown};
-use super::old;
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 
@@ -344,107 +344,19 @@ fn set_settings(c: &AppCoordinator, connection: u64, p: Value, done: Done) {
         );
     });
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "downloads.list",
-        mutates: false,
-        description: "Downloads, newest first, with progress and where the file is",
-        params: || old::params("downloads.list"),
-        result: "{items: [download], total, nextOffset}",
-        run: Run::Now(list),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.pause",
-        mutates: true,
-        description: "Pause a download",
-        params: || old::params("downloads.pause"),
-        result: "{ok}",
-        run: Run::Later(pause),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.resume",
-        mutates: true,
-        description: "Resume a paused download",
-        params: || old::params("downloads.resume"),
-        result: "{ok}",
-        run: Run::Later(resume),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.cancel",
-        mutates: true,
-        description: "Cancel a download",
-        params: || old::params("downloads.cancel"),
-        result: "{ok}",
-        run: Run::Later(cancel),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.keep",
-        mutates: true,
-        description: "Keep a download Ardia held as dangerous",
-        params: || old::params("downloads.keep"),
-        result: "{ok}",
-        run: Run::Later(keep),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.open",
-        mutates: true,
-        description: "Open a finished download with its app",
-        params: || old::params("downloads.open"),
-        result: "{ok}",
-        run: Run::Now(open),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.reveal",
-        mutates: true,
-        description: "Show a finished download in Finder",
-        params: || old::params("downloads.reveal"),
-        result: "{ok}",
-        run: Run::Now(reveal),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.remove",
-        mutates: true,
-        description: "Remove a download from the list (the file stays)",
-        params: || old::params("downloads.remove"),
-        result: "{ok}",
-        run: Run::Now(remove),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.clear",
-        mutates: true,
-        description: "Remove every download that isn't running from the list",
-        params: || old::params("downloads.clear"),
-        result: "{removed}",
-        run: Run::Now(clear),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.settings",
-        mutates: false,
-        description: "Where a profile saves downloads and whether it asks",
-        params: || old::params("downloads.settings"),
-        result: "{folder, askWhereToSave, managed}",
-        run: Run::Later(settings),
-        wait: None,
-    },
-    SocketMethod {
-        name: "downloads.setSettings",
-        mutates: true,
-        description: "Change where a profile saves downloads and whether it asks",
-        params: || old::params("downloads.setSettings"),
-        result: "{folder, askWhereToSave, managed}",
-        run: Run::Later(set_settings),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "downloads.list", false, "Downloads, newest first, with progress and where the file is", "{items: [download], total, nextOffset}", list ),
+    old_later( "downloads.pause", true, "Pause a download", "{ok}", pause, None ),
+    old_later( "downloads.resume", true, "Resume a paused download", "{ok}", resume, None ),
+    old_later( "downloads.cancel", true, "Cancel a download", "{ok}", cancel, None ),
+    old_later( "downloads.keep", true, "Keep a download Ardia held as dangerous", "{ok}", keep, None ),
+    old_now( "downloads.open", true, "Open a finished download with its app", "{ok}", open ),
+    old_now( "downloads.reveal", true, "Show a finished download in Finder", "{ok}", reveal ),
+    old_now( "downloads.remove", true, "Remove a download from the list (the file stays)", "{ok}", remove ),
+    old_now( "downloads.clear", true, "Remove every download that isn't running from the list", "{removed}", clear ),
+    old_later( "downloads.settings", false, "Where a profile saves downloads and whether it asks", "{folder, askWhereToSave, managed}", settings, None ),
+    old_later( "downloads.setSettings", true, "Change where a profile saves downloads and whether it asks", "{folder, askWhereToSave, managed}", set_settings, None ),
+}
 
 #[cfg(test)]
 mod tests {

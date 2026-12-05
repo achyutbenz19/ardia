@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use gpui::{
@@ -233,7 +233,7 @@ pub fn scroll_target(
 struct Memory {
     content_top: Option<f32>,
     items: Vec<VirtualItem>,
-    index: HashMap<SharedString, usize>,
+    index: FxHashMap<SharedString, usize>,
     measured: Vec<Option<(f32, f32)>>,
     revision: Option<u64>,
     shape: Option<Shape>,
@@ -241,8 +241,8 @@ struct Memory {
     plan: Plan,
     scroll: Option<ScrollHandle>,
     shown: Vec<usize>,
-    tops: HashMap<SharedString, f32>,
-    previous_tops: HashMap<SharedString, f32>,
+    tops: FxHashMap<SharedString, f32>,
+    previous_tops: FxHashMap<SharedString, f32>,
     painted_all: bool,
     viewport_hint: Option<f32>,
     scope: Option<SharedString>,
@@ -250,9 +250,9 @@ struct Memory {
 }
 
 thread_local! {
-    static LISTS: RefCell<HashMap<SharedString, Memory>> = RefCell::new(HashMap::new());
-    static HANDLES: RefCell<HashMap<SharedString, ScrollHandle>> = RefCell::new(HashMap::new());
-    static OWNERS: RefCell<HashMap<SharedString, SharedString>> = RefCell::new(HashMap::new());
+    static LISTS: RefCell<FxHashMap<SharedString, Memory>> = RefCell::new(FxHashMap::default());
+    static HANDLES: RefCell<FxHashMap<SharedString, ScrollHandle>> = RefCell::new(FxHashMap::default());
+    static OWNERS: RefCell<FxHashMap<SharedString, SharedString>> = RefCell::new(FxHashMap::default());
     static SETTLE_GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -299,7 +299,7 @@ fn list_of(key: &str, window: &str) -> bool {
     .any(|prefix| crate::window::forget::owns_after(key, prefix, window))
 }
 
-fn owned_by(window: &str) -> HashSet<SharedString> {
+fn owned_by(window: &str) -> FxHashSet<SharedString> {
     OWNERS.with(|owners| {
         owners
             .borrow()
@@ -528,7 +528,7 @@ pub struct VirtualList<'a> {
     items_with: Option<(u64, usize, ItemsWith<'a>)>,
     shape: Shape,
     overscan: f32,
-    keep: HashSet<SharedString>,
+    keep: FxHashSet<SharedString>,
     render_all: bool,
     small_list_rows: usize,
     viewport_hint: Option<f32>,
@@ -544,7 +544,7 @@ pub fn virtual_list<'a>(key: impl Into<SharedString>, scroll: &ScrollHandle) -> 
         items_with: None,
         shape: Shape::List { gap: 0.0 },
         overscan: OVERSCAN,
-        keep: HashSet::new(),
+        keep: FxHashSet::default(),
         render_all: false,
         small_list_rows: SMALL_LIST_ROWS,
         viewport_hint: None,
@@ -728,7 +728,7 @@ impl<'a> VirtualList<'a> {
                 }
             })
             .collect();
-        let tops: HashMap<SharedString, f32> = shown
+        let tops: FxHashMap<SharedString, f32> = shown
             .iter()
             .flat_map(|&row| {
                 let r = &plan.rows[row];

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -17,10 +17,10 @@ struct Cache {
     windows: Vec<DisplaySource>,
     windows_at: Option<Instant>,
     windows_loading: bool,
-    thumbs: HashMap<String, (Arc<gpui::Image>, Instant)>,
+    thumbs: FxHashMap<String, (Arc<gpui::Image>, Instant)>,
     thumbs_loading: bool,
     preview_picker: String,
-    previews_counted: std::collections::HashSet<String>,
+    previews_counted: FxHashSet<String>,
 }
 
 #[derive(Clone)]
@@ -534,12 +534,12 @@ pub fn thumbnails(
     width: f64,
     picker: &str,
     notify: Notify,
-) -> HashMap<String, Arc<gpui::Image>> {
+) -> std::collections::HashMap<String, Arc<gpui::Image>> {
     if background() || ids.is_empty() || width < 1.0 {
-        return HashMap::new();
+        return std::collections::HashMap::new();
     }
     let (found, stale, batch) = with_cache(|cache| {
-        let found: HashMap<String, Arc<gpui::Image>> = ids
+        let found: std::collections::HashMap<String, Arc<gpui::Image>> = ids
             .iter()
             .filter_map(|id| {
                 cache

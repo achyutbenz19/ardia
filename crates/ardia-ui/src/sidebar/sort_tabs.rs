@@ -1,6 +1,6 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
 use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet};
 
 use ardia_state::group_names::site_key;
 use ardia_state::windows::{ToastKind, WindowKind};
@@ -91,7 +91,7 @@ pub struct SortPlan {
 }
 
 thread_local! {
-    static RECORDS: RefCell<(u64, HashMap<u64, Sorted>)> = RefCell::new((0, HashMap::new()));
+    static RECORDS: RefCell<(u64, FxHashMap<u64, Sorted>)> = RefCell::new((0, FxHashMap::default()));
 }
 
 fn entry_key(entry: &Entry) -> String {
@@ -135,7 +135,7 @@ fn entries_of(state: &BrowserState, target: &SortTarget) -> Option<Vec<Entry>> {
 }
 
 fn in_window_order(state: &BrowserState, window: &WindowId, ids: Vec<TabId>) -> Vec<TabId> {
-    let wanted: HashSet<TabId> = ids.into_iter().collect();
+    let wanted: FxHashSet<TabId> = ids.into_iter().collect();
     state
         .window(window.as_str())
         .map(|w| {
@@ -268,8 +268,8 @@ pub fn can_sort(state: &BrowserState, target: &SortTarget, key: SortKey) -> bool
 fn undo_arrangement(state: &BrowserState, sorted: &Sorted) -> Option<(Vec<TabId>, Vec<TabId>)> {
     let entries = entries_of(state, &sorted.target)?;
     let now: Vec<String> = entries.iter().map(entry_key).collect();
-    let live: HashSet<&String> = now.iter().collect();
-    let was: HashSet<&String> = sorted.before.iter().collect();
+    let live: FxHashSet<&String> = now.iter().collect();
+    let was: FxHashSet<&String> = sorted.before.iter().collect();
     let kept: Vec<&String> = now.iter().filter(|e| was.contains(e)).collect();
     let back: Vec<&String> = sorted.before.iter().filter(|e| live.contains(e)).collect();
     let sorted_now: Vec<&String> = sorted.after.iter().filter(|e| live.contains(e)).collect();

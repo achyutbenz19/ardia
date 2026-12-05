@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use super::table::socket_methods;
+use rustc_hash::FxHashSet;
 
 use ardia_state::actions::Action;
 use ardia_state::model::{TabPin, TileFolder};
@@ -7,8 +8,6 @@ use ardia_state::{BrowserState, TabId, WindowId};
 use serde_json::{Value, json};
 
 use super::kit::{NORMAL, bad, didnt, expect, now, refused, tab_of, window_or_focused};
-use super::old;
-use super::table::{Run, SocketMethod};
 use crate::control_methods::eligible_kind;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
@@ -92,7 +91,7 @@ fn located(
     let windows: Vec<WindowId> = match p.get("window") {
         Some(w) => vec![window_or_focused(&s, Some(w), NORMAL)?.id.clone()],
         None => {
-            let mut seen = HashSet::new();
+            let mut seen = FxHashSet::default();
             near.into_iter()
                 .chain(s.focus_order.iter())
                 .chain(s.window_order.iter())
@@ -141,7 +140,7 @@ fn tab_list(p: &Value) -> Vec<Value> {
 }
 
 fn same_space(s: &BrowserState, given: &[Value]) -> Result<Vec<TabId>, ControlError> {
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let mut tabs = Vec::new();
     for id in given {
         let t = tab_of(s, Some(id))?;
@@ -376,59 +375,11 @@ fn remove_from_folder(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, Co
     )?;
     Ok(json!({ "ok": true }))
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "pins.folders",
-        mutates: false,
-        description: "The tile folders among a window's Top Apps, with their tabs",
-        params: || old::params("pins.folders"),
-        result: "[{id, window, profile, name, label, tabs}]",
-        run: Run::Now(folders),
-        wait: None,
-    },
-    SocketMethod {
-        name: "pins.createFolder",
-        mutates: true,
-        description: "Make a tile folder of tabs in one window, pinning them as tiles",
-        params: || old::params("pins.createFolder"),
-        result: "{id, window, profile, name, label, tabs}",
-        run: Run::Now(create_folder),
-        wait: None,
-    },
-    SocketMethod {
-        name: "pins.renameFolder",
-        mutates: true,
-        description: "Rename a tile folder",
-        params: || old::params("pins.renameFolder"),
-        result: "{id, window, profile, name, label, tabs}",
-        run: Run::Now(rename_folder),
-        wait: None,
-    },
-    SocketMethod {
-        name: "pins.removeFolder",
-        mutates: true,
-        description: "Remove a tile folder; its tabs stay pinned as tiles",
-        params: || old::params("pins.removeFolder"),
-        result: "{ok, tabs}",
-        run: Run::Now(remove_folder),
-        wait: None,
-    },
-    SocketMethod {
-        name: "pins.addToFolder",
-        mutates: true,
-        description: "Put tabs from the folder's window into a tile folder, pinning them",
-        params: || old::params("pins.addToFolder"),
-        result: "{id, window, profile, name, label, tabs}",
-        run: Run::Now(add_to_folder),
-        wait: None,
-    },
-    SocketMethod {
-        name: "pins.removeFromFolder",
-        mutates: true,
-        description: "Take tabs out of their tile folder; they stay pinned as tiles",
-        params: || old::params("pins.removeFromFolder"),
-        result: "{ok}",
-        run: Run::Now(remove_from_folder),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "pins.folders", false, "The tile folders among a window's Top Apps, with their tabs", "[{id, window, profile, name, label, tabs}]", folders ),
+    old_now( "pins.createFolder", true, "Make a tile folder of tabs in one window, pinning them as tiles", "{id, window, profile, name, label, tabs}", create_folder ),
+    old_now( "pins.renameFolder", true, "Rename a tile folder", "{id, window, profile, name, label, tabs}", rename_folder ),
+    old_now( "pins.removeFolder", true, "Remove a tile folder; its tabs stay pinned as tiles", "{ok, tabs}", remove_folder ),
+    old_now( "pins.addToFolder", true, "Put tabs from the folder's window into a tile folder, pinning them", "{id, window, profile, name, label, tabs}", add_to_folder ),
+    old_now( "pins.removeFromFolder", true, "Take tabs out of their tile folder; they stay pinned as tiles", "{ok}", remove_from_folder ),
+}

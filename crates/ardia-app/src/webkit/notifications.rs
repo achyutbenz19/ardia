@@ -1,5 +1,6 @@
+use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 use std::collections::btree_map::OccupiedEntry;
-use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -109,13 +110,13 @@ pub struct WebNote {
 
 #[derive(Default)]
 struct Book {
-    asked: HashMap<String, Asked>,
-    shown: HashMap<String, Vec<ShownEntry>>,
-    posted: HashMap<String, PostSlot>,
+    asked: FxHashMap<String, Asked>,
+    shown: FxHashMap<String, Vec<ShownEntry>>,
+    posted: FxHashMap<String, PostSlot>,
     next_post: u64,
     sequence: u64,
     next_request: u64,
-    documents: HashMap<TabId, u64>,
+    documents: FxHashMap<TabId, u64>,
 }
 
 impl Book {
@@ -1452,7 +1453,7 @@ impl AppCoordinator {
         if !response.id.starts_with("web:") {
             return false;
         }
-        let info: HashMap<&str, &str> = response
+        let info: FxHashMap<&str, &str> = response
             .info
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))

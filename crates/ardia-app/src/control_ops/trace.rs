@@ -1,5 +1,4 @@
-use std::collections::{HashMap, HashSet};
-
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::{Map, Value, json};
 
 use super::source_maps::utf16_slice;
@@ -152,7 +151,7 @@ struct Navigation {
 
 struct Model {
     events: Vec<Ev>,
-    main_threads: HashSet<String>,
+    main_threads: FxHashSet<String>,
     main_frame: Option<String>,
     main_pid: Option<f64>,
     navigation: Option<Navigation>,
@@ -182,12 +181,12 @@ fn is_main_navigation(ev: &Ev, main_frame: &Option<String>) -> bool {
     truthy(&url) && url.as_deref().is_some_and(http) && in_main_frame(ev, main_frame)
 }
 
-fn target_frames_of(events: &[Ev], main_frame: &Option<String>) -> HashSet<String> {
-    let mut frames = HashSet::new();
+fn target_frames_of(events: &[Ev], main_frame: &Option<String>) -> FxHashSet<String> {
+    let mut frames = FxHashSet::default();
     let Some(main) = main_frame else {
         return frames;
     };
-    let mut children: HashMap<String, Vec<String>> = HashMap::new();
+    let mut children: FxHashMap<String, Vec<String>> = FxHashMap::default();
     let mut link = |id: Option<String>, parent: Option<String>| {
         if let (Some(id), Some(parent)) = (
             id.filter(|s| !s.is_empty()),
@@ -229,9 +228,9 @@ fn target_frames_of(events: &[Ev], main_frame: &Option<String>) -> HashSet<Strin
     frames
 }
 
-fn requests_of(events: &[Ev], targets: &HashSet<String>) -> Vec<Row> {
+fn requests_of(events: &[Ev], targets: &FxHashSet<String>) -> Vec<Row> {
     let mut rows: Vec<Row> = Vec::new();
-    let mut index: HashMap<String, usize> = HashMap::new();
+    let mut index: FxHashMap<String, usize> = FxHashMap::default();
     for ev in events {
         let data = ev.data();
         let Some(id) = text(field(data, "requestId"), 256).filter(|s| !s.is_empty()) else {
@@ -299,7 +298,7 @@ fn key(pid: f64, tid: f64) -> String {
 fn build_model(raw: &[Value]) -> Model {
     let mut events: Vec<Ev> = raw.iter().filter_map(normalized).collect();
     events.sort_by(|a, b| a.ts.total_cmp(&b.ts));
-    let mut main_threads = HashSet::new();
+    let mut main_threads = FxHashSet::default();
     let mut main_frame: Option<String> = None;
     let mut main_pid: Option<f64> = None;
     for ev in &events {
@@ -437,7 +436,7 @@ fn in_renderer(model: &Model, ev: &Ev) -> bool {
 fn lcp_of(model: &Model) -> Option<Lcp> {
     let mut found: Option<Lcp> = None;
     let mut index = -1.0;
-    let mut image_urls: HashMap<u64, String> = HashMap::new();
+    let mut image_urls: FxHashMap<u64, String> = FxHashMap::default();
     for ev in &model.events {
         if ev.name == "LargestImagePaint::Candidate"
             && ev.ts >= model.origin
@@ -789,7 +788,7 @@ struct Interaction {
 
 fn interactions_of(model: &Model) -> Vec<Interaction> {
     let mut order: Vec<u64> = Vec::new();
-    let mut by_id: HashMap<u64, Interaction> = HashMap::new();
+    let mut by_id: FxHashMap<u64, Interaction> = FxHashMap::default();
     for ev in &model.events {
         if ev.name != "EventTiming" || (ev.ph != "b" && ev.ph != "X") || ev.ts < model.origin {
             continue;

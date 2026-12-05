@@ -157,18 +157,15 @@ impl ServiceArgs {
                 "engine service arguments hold a NUL byte",
             ));
         }
-        let mut bytes = Vec::with_capacity(self.text.len() + 1);
-        bytes.extend_from_slice(self.text.as_bytes());
-        Ok(CString::new(bytes).expect("NUL bytes were refused above"))
+        Ok(CString::new(self.text.as_bytes()).expect("NUL bytes were refused above"))
     }
 }
 
 pub fn reply_error(value: &Value) -> Option<&str> {
     let object = value.as_object()?;
-    if object.len() != 1 {
-        return None;
-    }
-    object.get("error")?.as_str()
+    (object.len() == 1)
+        .then(|| object.get("error")?.as_str())
+        .flatten()
 }
 
 pub fn parse_service_reply(service: &str, json: Option<&str>) -> EngineResult<Value> {
@@ -181,7 +178,7 @@ pub(crate) fn decode_reply(service: &str, json: Option<&str>, secret: bool) -> E
     let mut value: Value =
         serde_json::from_str(json).map_err(|e| EngineError::BadReply(format!("{service}: {e}")))?;
     let failure = match reply_error(&value) {
-        Some(message) if message == "unknown engine service" || message == "unknown call" => {
+        Some("unknown engine service" | "unknown call") => {
             EngineError::MissingService(service.to_owned())
         }
         Some(message) => EngineError::Service {
@@ -212,31 +209,6 @@ impl<E: BrowserEngine + ?Sized> Clone for Services<'_, E> {
 }
 
 impl<E: BrowserEngine + ?Sized> Copy for Services<'_, E> {}
-
-macro_rules! domain {
-    ($name:ident, $method:ident) => {
-        pub struct $name<'a, E: BrowserEngine + ?Sized>(Services<'a, E>);
-
-        impl<'a, E: BrowserEngine + ?Sized> Services<'a, E> {
-            pub fn $method(self) -> $name<'a, E> {
-                $name(self)
-            }
-        }
-    };
-}
-
-domain!(Bookmarks, bookmarks);
-domain!(History, history);
-domain!(Passwords, passwords);
-domain!(Autofill, autofill);
-domain!(Downloads, downloads);
-domain!(Extensions, extensions);
-domain!(Search, search);
-domain!(Permissions, permissions);
-domain!(Sites, sites);
-domain!(ContentBlocker, content_blocker);
-domain!(Media, media);
-domain!(EngineServices, engine);
 
 impl<'a, E: BrowserEngine + ?Sized> Services<'a, E> {
     pub fn new(engine: &'a E, profile_dir: &'a str) -> Self {
@@ -320,184 +292,6 @@ pub(crate) fn wipe_value(value: &mut Value) {
     }
 }
 
-impl<E: BrowserEngine + ?Sized> Bookmarks<'_, E> {
-    pub fn tree(&self) -> Reply<Value> {
-        self.0.call("ac_bookmarks_tree", json!({}))
-    }
-
-    pub fn apply(&self, ops: Value) -> Reply<Value> {
-        self.0.call("ac_bookmarks_apply", json!({ "ops": ops }))
-    }
-
-    pub fn watch(&self) -> Reply<Value> {
-        self.0.call("ac_bookmarks_watch", json!({}))
-    }
-
-    pub fn export_html(&self, path: &str) -> Reply<Value> {
-        self.0
-            .call("ac_bookmarks_export_html", json!({ "path": path }))
-    }
-}
-
-impl<E: BrowserEngine + ?Sized> History<'_, E> {
-    pub fn query(&self, max_urls: u32, max_visits: u32) -> Reply<Value> {
-        self.0.call(
-            "ac_history_query",
-            json!({ "maxUrls": max_urls, "maxVisits": max_visits }),
-        )
-    }
-
-    pub fn add(&self, pages: Value, tolerance_ms: f64) -> Reply<Value> {
-        self.0.call(
-            "ac_history_add",
-            json!({ "pages": pages, "toleranceMs": tolerance_ms }),
-        )
-    }
-
-    pub fn import(&self, rows: Value) -> Reply<Value> {
-        self.0.call("ac_history_import", json!({ "rows": rows }))
-    }
-
-    pub fn delete_urls(&self, urls: &[String]) -> Reply<Value> {
-        self.0
-            .call("ac_history_delete_urls", json!({ "urls": urls }))
-    }
-
-    pub fn watch(&self) -> Reply<Value> {
-        self.0.call("ac_history_watch", json!({}))
-    }
-}
-
-impl<E: BrowserEngine + ?Sized> Passwords<'_, E> {
-    pub fn list(&self) -> Reply<Value> {
-        self.0.call("ac_passwords_list", json!({}))
-    }
-
-    pub fn unlock(&self) -> Reply<Value> {
-        self.0.call("ac_passwords_unlock", json!({}))
-    }
-
-    pub fn reveal(&self, origin: &str, username: &str) -> Reply<SecretValue> {
-        self.0.call_secret(
-            "ac_passwords_reveal",
-            json!({ "origin": origin, "username": username }),
-        )
-    }
-
-    pub fn add(
-        &self,
-        origin: &str,
-        username: &str,
-        password: Zeroizing<String>,
-    ) -> Reply<SecretValue> {
-        self.0.call_secret(
-            "ac_passwords_add",
-            json!({ "origin": origin, "username": username, "password": password.as_str() }),
-        )
-    }
-
-    pub fn update(
-        &self,
-        origin: &str,
-        username: &str,
-        new_username: Option<&str>,
-        password: Zeroizing<String>,
-    ) -> Reply<SecretValue> {
-        let mut args =
-            json!({ "origin": origin, "username": username, "password": password.as_str() });
-        if let Some(new_username) = new_username {
-            args["newUsername"] = json!(new_username);
-        }
-        self.0.call_secret("ac_passwords_update", args)
-    }
-
-    pub fn remove(&self, origin: &str, username: &str) -> Reply<Value> {
-        self.0.call(
-            "ac_passwords_remove",
-            json!({ "origin": origin, "username": username }),
-        )
-    }
-
-    pub fn exceptions(&self) -> Reply<Value> {
-        self.0.call("ac_passwords_exceptions", json!({}))
-    }
-
-    pub fn allow(&self, origin: &str) -> Reply<Value> {
-        self.0
-            .call("ac_passwords_allow", json!({ "origin": origin }))
-    }
-
-    pub fn export(&self, path: &str) -> Reply<SecretValue> {
-        self.0
-            .call_secret("ac_passwords_export", json!({ "path": path }))
-    }
-}
-
-impl<E: BrowserEngine + ?Sized> Autofill<'_, E> {
-    pub fn addresses(&self) -> Reply<Value> {
-        self.0.call("ac_autofill_addresses", json!({}))
-    }
-
-    pub fn cards(&self) -> Reply<Value> {
-        self.0.call("ac_autofill_cards", json!({}))
-    }
-
-    pub fn card_number(&self, id: &str) -> Reply<SecretValue> {
-        self.0
-            .call_secret("ac_autofill_card_number", json!({ "id": id }))
-    }
-
-    pub fn save_address(&self, address: Value) -> Reply<Value> {
-        self.0
-            .call("ac_autofill_save_address", json!({ "address": address }))
-    }
-
-    pub fn save_card(&self, card: Value) -> Reply<SecretValue> {
-        self.0
-            .call_secret("ac_autofill_save_card", json!({ "card": card }))
-    }
-
-    pub fn remove(&self, id: &str) -> Reply<Value> {
-        self.0.call("ac_autofill_remove", json!({ "id": id }))
-    }
-
-    pub fn import(&self, data: Value) -> Reply<SecretValue> {
-        self.0.call_secret("ac_autofill_import", data)
-    }
-}
-
-impl<E: BrowserEngine + ?Sized> Downloads<'_, E> {
-    pub fn list(&self) -> Reply<Value> {
-        self.0.call("ac_downloads_list", json!({}))
-    }
-
-    pub fn settings(&self) -> Reply<Value> {
-        self.0.call("ac_downloads_settings", json!({}))
-    }
-
-    pub fn set_settings(
-        &self,
-        folder: Option<&str>,
-        ask_where_to_save: Option<bool>,
-    ) -> Reply<Value> {
-        let mut args = json!({});
-        if let Some(folder) = folder {
-            args["folder"] = json!(folder);
-        }
-        if let Some(ask) = ask_where_to_save {
-            args["askWhereToSave"] = json!(ask);
-        }
-        self.0.call("ac_downloads_set_settings", args)
-    }
-
-    pub fn command(&self, id: &str, command: DownloadCommand) -> Reply<Value> {
-        self.0.call(
-            "ac_downloads_command",
-            json!({ "id": id, "command": command.as_str() }),
-        )
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum DownloadCommand {
     Cancel,
@@ -517,208 +311,174 @@ impl DownloadCommand {
     }
 }
 
-impl<E: BrowserEngine + ?Sized> Extensions<'_, E> {
-    pub fn list(&self) -> Reply<Value> {
-        self.0.call("ac_extensions_list", json!({}))
-    }
+macro_rules! service_domain {
+    (
+        $name:ident, $accessor:ident {
+            $(
+                $kind:ident $fn_name:ident ( $($arg:ident : $arg_ty:ty),* ) => $svc:literal $(, $body:expr)?
+            );* $(;)?
+        }
+    ) => {
+        pub struct $name<'a, E: BrowserEngine + ?Sized>(Services<'a, E>);
 
-    pub fn install(&self, path: &str) -> Reply<Value> {
-        self.0
-            .call("ac_extensions_install", json!({ "path": path }))
-    }
+        impl<'a, E: BrowserEngine + ?Sized> Services<'a, E> {
+            pub fn $accessor(self) -> $name<'a, E> {
+                $name(self)
+            }
+        }
 
-    pub fn install_crx(&self, path: &str, tab_id: Option<i32>) -> Reply<Value> {
-        let args = match tab_id {
-            Some(tab_id) => json!({ "path": path, "tabId": tab_id }),
-            None => json!({ "path": path }),
-        };
-        self.0.call("ac_extensions_install_crx", args)
-    }
-
-    pub fn set_enabled(&self, id: &str, enabled: bool) -> Reply<Value> {
-        self.0.call(
-            "ac_extensions_set_enabled",
-            json!({ "id": id, "enabled": enabled }),
-        )
-    }
-
-    pub fn uninstall(&self, id: &str) -> Reply<Value> {
-        self.0.call("ac_extensions_uninstall", json!({ "id": id }))
-    }
-
-    pub fn reload(&self, id: &str) -> Reply<Value> {
-        self.0.call("ac_extensions_reload", json!({ "id": id }))
-    }
-
-    pub fn configure(&self, id: &str, options: Value) -> Reply<Value> {
-        self.0.call(
-            "ac_extensions_configure",
-            json!({ "id": id, "options": options }),
-        )
-    }
-
-    pub fn watch_actions(&self) -> Reply<Value> {
-        self.0.call("ac_extensions_watch_actions", json!({}))
-    }
-
-    pub fn sync_state(&self) -> Reply<Value> {
-        self.0.call("ac_extensions_sync_state", json!({}))
-    }
-
-    pub fn sync_apply(&self, plan: Value) -> Reply<Value> {
-        self.0.call("ac_extensions_sync_apply", plan)
-    }
-
-    pub fn load_health(&self) -> Reply<Value> {
-        self.0.call("ac_extensions_load_health", json!({}))
-    }
+        impl<E: BrowserEngine + ?Sized> $name<'_, E> {
+            $(service_domain!(@method $kind $fn_name ( $($arg : $arg_ty),* ) => $svc $(, $body)?);)*
+        }
+    };
+    (@method call $fn_name:ident ( $($arg:ident : $arg_ty:ty),* ) => $svc:literal) => {
+        pub fn $fn_name(&self, $($arg: $arg_ty),*) -> Reply<Value> {
+            self.0.call($svc, json!({}))
+        }
+    };
+    (@method call $fn_name:ident ( $($arg:ident : $arg_ty:ty),* ) => $svc:literal, $body:expr) => {
+        pub fn $fn_name(&self, $($arg: $arg_ty),*) -> Reply<Value> {
+            self.0.call($svc, $body)
+        }
+    };
+    (@method secret $fn_name:ident ( $($arg:ident : $arg_ty:ty),* ) => $svc:literal, $body:expr) => {
+        pub fn $fn_name(&self, $($arg: $arg_ty),*) -> Reply<SecretValue> {
+            self.0.call_secret($svc, $body)
+        }
+    };
 }
 
-impl<E: BrowserEngine + ?Sized> Search<'_, E> {
-    pub fn engines(&self) -> Reply<Value> {
-        self.0.call("ac_search_engines_list", json!({}))
-    }
+service_domain!(Bookmarks, bookmarks {
+    call tree() => "ac_bookmarks_tree";
+    call apply(ops: Value) => "ac_bookmarks_apply", json!({ "ops": ops });
+    call watch() => "ac_bookmarks_watch";
+    call export_html(path: &str) => "ac_bookmarks_export_html", json!({ "path": path });
+});
 
-    pub fn suggest(&self, url: &str, id: u32) -> Reply<Value> {
-        self.0
-            .call("ac_search_suggest", json!({ "url": url, "id": id }))
-    }
+service_domain!(History, history {
+    call query(max_urls: u32, max_visits: u32) => "ac_history_query", json!({ "maxUrls": max_urls, "maxVisits": max_visits });
+    call add(pages: Value, tolerance_ms: f64) => "ac_history_add", json!({ "pages": pages, "toleranceMs": tolerance_ms });
+    call import(rows: Value) => "ac_history_import", json!({ "rows": rows });
+    call delete_urls(urls: &[String]) => "ac_history_delete_urls", json!({ "urls": urls });
+    call watch() => "ac_history_watch";
+});
 
-    pub fn stop_suggest(&self, id: u32) -> Reply<Value> {
-        self.0.call("ac_search_suggest_stop", json!({ "id": id }))
-    }
-}
+service_domain!(Passwords, passwords {
+    call list() => "ac_passwords_list";
+    call unlock() => "ac_passwords_unlock";
+    secret reveal(origin: &str, username: &str) => "ac_passwords_reveal", json!({ "origin": origin, "username": username });
+    secret add(origin: &str, username: &str, password: Zeroizing<String>) => "ac_passwords_add", json!({ "origin": origin, "username": username, "password": password.as_str() });
+    secret update(origin: &str, username: &str, new_username: Option<&str>, password: Zeroizing<String>) => "ac_passwords_update", {
+        let mut args = json!({ "origin": origin, "username": username, "password": password.as_str() });
+        if let Some(new_username) = new_username {
+            args["newUsername"] = json!(new_username);
+        }
+        args
+    };
+    call remove(origin: &str, username: &str) => "ac_passwords_remove", json!({ "origin": origin, "username": username });
+    call exceptions() => "ac_passwords_exceptions";
+    call allow(origin: &str) => "ac_passwords_allow", json!({ "origin": origin });
+    secret export(path: &str) => "ac_passwords_export", json!({ "path": path });
+});
 
-impl<E: BrowserEngine + ?Sized> Permissions<'_, E> {
-    pub fn external_app_allowances(&self) -> Reply<Value> {
-        self.0.call("ac_external_apps_allowances", json!({}))
-    }
+service_domain!(Autofill, autofill {
+    call addresses() => "ac_autofill_addresses";
+    call cards() => "ac_autofill_cards";
+    secret card_number(id: &str) => "ac_autofill_card_number", json!({ "id": id });
+    call save_address(address: Value) => "ac_autofill_save_address", json!({ "address": address });
+    secret save_card(card: Value) => "ac_autofill_save_card", json!({ "card": card });
+    call remove(id: &str) => "ac_autofill_remove", json!({ "id": id });
+    secret import(data: Value) => "ac_autofill_import", data;
+});
 
-    pub fn remove_external_app_allowance(&self, origin: &str, scheme: &str) -> Reply<Value> {
-        self.0.call(
-            "ac_external_apps_remove",
-            json!({ "origin": origin, "scheme": scheme }),
-        )
-    }
-}
+service_domain!(Downloads, downloads {
+    call list() => "ac_downloads_list";
+    call settings() => "ac_downloads_settings";
+    call set_settings(folder: Option<&str>, ask_where_to_save: Option<bool>) => "ac_downloads_set_settings", {
+        let mut args = json!({});
+        if let Some(folder) = folder {
+            args["folder"] = json!(folder);
+        }
+        if let Some(ask) = ask_where_to_save {
+            args["askWhereToSave"] = json!(ask);
+        }
+        args
+    };
+    call command(id: &str, command: DownloadCommand) => "ac_downloads_command", json!({ "id": id, "command": command.as_str() });
+});
 
-impl<E: BrowserEngine + ?Sized> Sites<'_, E> {
-    pub fn settings(&self, origin: &str) -> Reply<Value> {
-        self.0
-            .call("ac_site_settings_get", json!({ "origin": origin }))
-    }
+service_domain!(Extensions, extensions {
+    call list() => "ac_extensions_list";
+    call install(path: &str) => "ac_extensions_install", json!({ "path": path });
+    call install_crx(path: &str, tab_id: Option<i32>) => "ac_extensions_install_crx", match tab_id {
+        Some(tab_id) => json!({ "path": path, "tabId": tab_id }),
+        None => json!({ "path": path }),
+    };
+    call set_enabled(id: &str, enabled: bool) => "ac_extensions_set_enabled", json!({ "id": id, "enabled": enabled });
+    call uninstall(id: &str) => "ac_extensions_uninstall", json!({ "id": id });
+    call reload(id: &str) => "ac_extensions_reload", json!({ "id": id });
+    call configure(id: &str, options: Value) => "ac_extensions_configure", json!({ "id": id, "options": options });
+    call watch_actions() => "ac_extensions_watch_actions";
+    call sync_state() => "ac_extensions_sync_state";
+    call sync_apply(plan: Value) => "ac_extensions_sync_apply", plan;
+    call load_health() => "ac_extensions_load_health";
+});
 
-    pub fn set_setting(&self, origin: &str, kind: &str, value: &str) -> Reply<Value> {
-        self.0.call(
-            "ac_site_settings_set",
-            json!({ "origin": origin, "type": kind, "value": value }),
-        )
-    }
+service_domain!(Search, search {
+    call engines() => "ac_search_engines_list";
+    call suggest(url: &str, id: u32) => "ac_search_suggest", json!({ "url": url, "id": id });
+    call stop_suggest(id: u32) => "ac_search_suggest_stop", json!({ "id": id });
+});
 
-    pub fn origins(&self) -> Reply<Value> {
-        self.0.call("ac_site_settings_origins", json!({}))
-    }
+service_domain!(Permissions, permissions {
+    call external_app_allowances() => "ac_external_apps_allowances";
+    call remove_external_app_allowance(origin: &str, scheme: &str) => "ac_external_apps_remove", json!({ "origin": origin, "scheme": scheme });
+});
 
-    pub fn reset(&self, origin: &str) -> Reply<Value> {
-        self.0
-            .call("ac_site_settings_reset", json!({ "origin": origin }))
-    }
+service_domain!(Sites, sites {
+    call settings(origin: &str) => "ac_site_settings_get", json!({ "origin": origin });
+    call set_setting(origin: &str, kind: &str, value: &str) => "ac_site_settings_set", json!({ "origin": origin, "type": kind, "value": value });
+    call origins() => "ac_site_settings_origins";
+    call reset(origin: &str) => "ac_site_settings_reset", json!({ "origin": origin });
+    call clear_data(origin: &str) => "ac_site_data_clear", json!({ "origin": origin });
+    call clear_data_in(origin: &str, off_the_record: bool) => "ac_site_data_clear", if off_the_record {
+        json!({ "origin": origin, "offTheRecord": true })
+    } else {
+        json!({ "origin": origin })
+    };
+    call zoom_levels() => "ac_zoom_list";
+    call set_zoom(host: &str, level: f64) => "ac_zoom_set", json!({ "host": host, "level": level });
+    call read_storage(origin: &str) => "ac_local_storage_read", json!({ "origin": origin });
+    call write_storage(origin: &str, set: Value, remove: &[String]) => "ac_local_storage_write", json!({ "origin": origin, "set": set, "remove": remove });
+    call registrable_domains(hosts: &[String]) => "ac_registrable_domains", json!({ "hosts": hosts });
+});
 
-    pub fn clear_data(&self, origin: &str) -> Reply<Value> {
-        self.clear_data_in(origin, false)
-    }
+service_domain!(ContentBlocker, content_blocker {
+    call dynamic_rules(extension_id: &str) => "ac_extension_dnr_get_dynamic_rules", json!({ "id": extension_id });
+    call session_rules(extension_id: &str) => "ac_extension_dnr_get_session_rules", json!({ "id": extension_id });
+    call enabled_rulesets(extension_id: &str) => "ac_extension_dnr_get_enabled_rulesets", json!({ "id": extension_id });
+    call disabled_rule_ids(extension_id: &str, options: Value) => "ac_extension_dnr_get_disabled_rule_ids", json!({ "id": extension_id, "options": options });
+    call update_dynamic_rules(extension_id: &str, options: Value) => "ac_extension_dnr_update_dynamic_rules", json!({ "id": extension_id, "options": options });
+    call update_session_rules(extension_id: &str, options: Value) => "ac_extension_dnr_update_session_rules", json!({ "id": extension_id, "options": options });
+    call update_enabled_rulesets(extension_id: &str, options: Value) => "ac_extension_dnr_update_enabled_rulesets", json!({ "id": extension_id, "options": options });
+    call update_static_rules(extension_id: &str, options: Value) => "ac_extension_dnr_update_static_rules", json!({ "id": extension_id, "options": options });
+});
 
-    pub fn clear_data_in(&self, origin: &str, off_the_record: bool) -> Reply<Value> {
-        let args = if off_the_record {
-            json!({ "origin": origin, "offTheRecord": true })
-        } else {
-            json!({ "origin": origin })
-        };
-        self.0.call("ac_site_data_clear", args)
-    }
+service_domain!(EngineServices, engine {
+    call tasks() => "ac_tasks_list";
+    call components() => "ac_components_list";
+    call trim_memory() => "ac_memory_trim";
+    call memory_saver(request: Value) => "ac_memory_saver", request;
+    call battery_saver(mode: &str) => "ac_battery_saver", json!({ "mode": mode });
+    call open_task_manager() => "ac_task_manager_open";
+    call tab_history_generation() => "ac_tab_history_generation";
+});
 
-    pub fn zoom_levels(&self) -> Reply<Value> {
-        self.0.call("ac_zoom_list", json!({}))
-    }
+pub struct Media<'a, E: BrowserEngine + ?Sized>(Services<'a, E>);
 
-    pub fn set_zoom(&self, host: &str, level: f64) -> Reply<Value> {
-        self.0
-            .call("ac_zoom_set", json!({ "host": host, "level": level }))
-    }
-
-    pub fn read_storage(&self, origin: &str) -> Reply<Value> {
-        self.0
-            .call("ac_local_storage_read", json!({ "origin": origin }))
-    }
-
-    pub fn write_storage(&self, origin: &str, set: Value, remove: &[String]) -> Reply<Value> {
-        self.0.call(
-            "ac_local_storage_write",
-            json!({ "origin": origin, "set": set, "remove": remove }),
-        )
-    }
-
-    pub fn registrable_domains(&self, hosts: &[String]) -> Reply<Value> {
-        self.0
-            .call("ac_registrable_domains", json!({ "hosts": hosts }))
-    }
-}
-
-impl<E: BrowserEngine + ?Sized> ContentBlocker<'_, E> {
-    pub fn dynamic_rules(&self, extension_id: &str) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_get_dynamic_rules",
-            json!({ "id": extension_id }),
-        )
-    }
-
-    pub fn session_rules(&self, extension_id: &str) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_get_session_rules",
-            json!({ "id": extension_id }),
-        )
-    }
-
-    pub fn enabled_rulesets(&self, extension_id: &str) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_get_enabled_rulesets",
-            json!({ "id": extension_id }),
-        )
-    }
-
-    pub fn disabled_rule_ids(&self, extension_id: &str, options: Value) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_get_disabled_rule_ids",
-            json!({ "id": extension_id, "options": options }),
-        )
-    }
-
-    pub fn update_dynamic_rules(&self, extension_id: &str, options: Value) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_update_dynamic_rules",
-            json!({ "id": extension_id, "options": options }),
-        )
-    }
-
-    pub fn update_session_rules(&self, extension_id: &str, options: Value) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_update_session_rules",
-            json!({ "id": extension_id, "options": options }),
-        )
-    }
-
-    pub fn update_enabled_rulesets(&self, extension_id: &str, options: Value) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_update_enabled_rulesets",
-            json!({ "id": extension_id, "options": options }),
-        )
-    }
-
-    pub fn update_static_rules(&self, extension_id: &str, options: Value) -> Reply<Value> {
-        self.0.call(
-            "ac_extension_dnr_update_static_rules",
-            json!({ "id": extension_id, "options": options }),
-        )
+impl<'a, E: BrowserEngine + ?Sized> Services<'a, E> {
+    pub fn media(self) -> Media<'a, E> {
+        Media(self)
     }
 }
 
@@ -783,36 +543,6 @@ impl<E: BrowserEngine + ?Sized> Media<'_, E> {
             origin: origin.map(str::to_owned),
             audio: audio.map(str::to_owned),
         })
-    }
-}
-
-impl<E: BrowserEngine + ?Sized> EngineServices<'_, E> {
-    pub fn tasks(&self) -> Reply<Value> {
-        self.0.call("ac_tasks_list", json!({}))
-    }
-
-    pub fn components(&self) -> Reply<Value> {
-        self.0.call("ac_components_list", json!({}))
-    }
-
-    pub fn trim_memory(&self) -> Reply<Value> {
-        self.0.call("ac_memory_trim", json!({}))
-    }
-
-    pub fn memory_saver(&self, request: Value) -> Reply<Value> {
-        self.0.call("ac_memory_saver", request)
-    }
-
-    pub fn battery_saver(&self, mode: &str) -> Reply<Value> {
-        self.0.call("ac_battery_saver", json!({ "mode": mode }))
-    }
-
-    pub fn open_task_manager(&self) -> Reply<Value> {
-        self.0.call("ac_task_manager_open", json!({}))
-    }
-
-    pub fn tab_history_generation(&self) -> Reply<Value> {
-        self.0.call("ac_tab_history_generation", json!({}))
     }
 }
 

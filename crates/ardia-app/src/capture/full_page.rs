@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::time::Duration;
 
 use ardia_engine::CapturedImage;
@@ -26,8 +26,8 @@ pub struct Run {
 
 #[derive(Default)]
 pub struct FullPages {
-    runs: HashMap<TabId, Run>,
-    progress: HashMap<WindowId, Progress>,
+    runs: FxHashMap<TabId, Run>,
+    progress: FxHashMap<WindowId, Progress>,
     last: u64,
 }
 

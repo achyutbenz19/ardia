@@ -6,101 +6,68 @@ use crate::error::{EngineError, EngineResult};
 use crate::events::PromptKey;
 use crate::types::*;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum TabCommand {
-    LoadUrl {
-        url: String,
-        user_initiated: bool,
-    },
-    GoBack,
-    GoForward,
-    Reload,
-    ReloadIgnoringCache,
-    Stop,
-    GoToOffset {
-        offset: i32,
-    },
-    LoadIfNeeded,
-    Focus,
-    Close,
-    CloseNow,
-    Find {
-        text: String,
-        forward: bool,
-    },
-    StopFinding,
-    SetMuted {
-        muted: bool,
-    },
-    SetZoom {
-        factor: f64,
-    },
-    ZoomStep {
-        direction: i32,
-    },
-    SetFrozen {
-        frozen: bool,
-    },
-    ResolveUnresponsive {
-        terminate: bool,
-    },
-    ShowDevTools,
-    ShowDevToolsPanel {
-        panel: String,
-    },
-    CloseDevTools,
-    ExecuteJavaScript {
-        code: String,
-        frame: Option<String>,
-    },
-    CallPage {
-        kind: String,
-        json: String,
-    },
-    CallFrame {
-        frame: String,
-        kind: String,
-        json: String,
-    },
-    GrantUserActivation {
-        frame: String,
-    },
-    DeliverHeldPageMessages,
-    ExitPictureInPicture,
-    ExitFullscreen,
-    ExitExclusiveAccess,
-    OpenBlockedPopup {
-        popup_id: String,
-        always: bool,
-    },
-    ResolvePasswordPrompt {
-        action: PasswordPromptAction,
-        username: Option<String>,
-    },
-    ResolveAutofillPrompt {
-        prompt_id: i64,
-        action: AutofillPromptAction,
-    },
-    SetPageBackgroundColor {
-        color: Option<Rgba>,
-    },
-    SetPageColor {
-        color: Option<String>,
-    },
-    SetContentsBackgroundColor {
-        color: Option<Rgba>,
-    },
-    NoteShown {
-        shown: bool,
-    },
-    NoteInShownSlot,
-    SetTemporary {
-        temporary: bool,
-    },
-    SetTemporarySource {
-        source: Option<EngineTabId>,
-    },
+macro_rules! named_command_enum {
+    (pub enum $name:ident { $($variant:ident $({ $($field:ident : $ty:ty),* $(,)? })? => $wire:literal),* $(,)? }) => {
+        #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+        #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
+        pub enum $name {
+            $($variant $({ $($field: $ty),* })?,)*
+        }
+
+        impl $name {
+            pub fn name(&self) -> &'static str {
+                match self {
+                    $(named_command_enum!(@pat $variant $({ $($field),* })?) => $wire,)*
+                }
+            }
+        }
+    };
+    (@pat $variant:ident { $($field:ident),* }) => { Self::$variant { .. } };
+    (@pat $variant:ident) => { Self::$variant };
+}
+
+named_command_enum! {
+    pub enum TabCommand {
+        LoadUrl { url: String, user_initiated: bool } => "loadUrl",
+        GoBack => "goBack",
+        GoForward => "goForward",
+        Reload => "reload",
+        ReloadIgnoringCache => "reloadIgnoringCache",
+        Stop => "stop",
+        GoToOffset { offset: i32 } => "goToOffset",
+        LoadIfNeeded => "loadIfNeeded",
+        Focus => "focus",
+        Close => "close",
+        CloseNow => "closeNow",
+        Find { text: String, forward: bool } => "find",
+        StopFinding => "stopFinding",
+        SetMuted { muted: bool } => "setMuted",
+        SetZoom { factor: f64 } => "setZoom",
+        ZoomStep { direction: i32 } => "zoomStep",
+        SetFrozen { frozen: bool } => "setFrozen",
+        ResolveUnresponsive { terminate: bool } => "resolveUnresponsive",
+        ShowDevTools => "showDevTools",
+        ShowDevToolsPanel { panel: String } => "showDevToolsPanel",
+        CloseDevTools => "closeDevTools",
+        ExecuteJavaScript { code: String, frame: Option<String> } => "executeJavaScript",
+        CallPage { kind: String, json: String } => "callPage",
+        CallFrame { frame: String, kind: String, json: String } => "callFrame",
+        GrantUserActivation { frame: String } => "grantUserActivation",
+        DeliverHeldPageMessages => "deliverHeldPageMessages",
+        ExitPictureInPicture => "exitPictureInPicture",
+        ExitFullscreen => "exitFullscreen",
+        ExitExclusiveAccess => "exitExclusiveAccess",
+        OpenBlockedPopup { popup_id: String, always: bool } => "openBlockedPopup",
+        ResolvePasswordPrompt { action: PasswordPromptAction, username: Option<String> } => "resolvePasswordPrompt",
+        ResolveAutofillPrompt { prompt_id: i64, action: AutofillPromptAction } => "resolveAutofillPrompt",
+        SetPageBackgroundColor { color: Option<Rgba> } => "setPageBackgroundColor",
+        SetPageColor { color: Option<String> } => "setPageColor",
+        SetContentsBackgroundColor { color: Option<Rgba> } => "setContentsBackgroundColor",
+        NoteShown { shown: bool } => "noteShown",
+        NoteInShownSlot => "noteInShownSlot",
+        SetTemporary { temporary: bool } => "setTemporary",
+        SetTemporarySource { source: Option<EngineTabId> } => "setTemporarySource",
+    }
 }
 
 impl TabCommand {
@@ -124,50 +91,6 @@ impl TabCommand {
                 Err(EngineError::bad_argument("a frame call needs a frame"))
             }
             _ => Ok(()),
-        }
-    }
-
-    pub fn name(&self) -> &'static str {
-        match self {
-            Self::LoadUrl { .. } => "loadUrl",
-            Self::GoBack => "goBack",
-            Self::GoForward => "goForward",
-            Self::Reload => "reload",
-            Self::ReloadIgnoringCache => "reloadIgnoringCache",
-            Self::Stop => "stop",
-            Self::GoToOffset { .. } => "goToOffset",
-            Self::LoadIfNeeded => "loadIfNeeded",
-            Self::Focus => "focus",
-            Self::Close => "close",
-            Self::CloseNow => "closeNow",
-            Self::Find { .. } => "find",
-            Self::StopFinding => "stopFinding",
-            Self::SetMuted { .. } => "setMuted",
-            Self::SetZoom { .. } => "setZoom",
-            Self::ZoomStep { .. } => "zoomStep",
-            Self::SetFrozen { .. } => "setFrozen",
-            Self::ResolveUnresponsive { .. } => "resolveUnresponsive",
-            Self::ShowDevTools => "showDevTools",
-            Self::ShowDevToolsPanel { .. } => "showDevToolsPanel",
-            Self::CloseDevTools => "closeDevTools",
-            Self::ExecuteJavaScript { .. } => "executeJavaScript",
-            Self::CallPage { .. } => "callPage",
-            Self::CallFrame { .. } => "callFrame",
-            Self::GrantUserActivation { .. } => "grantUserActivation",
-            Self::DeliverHeldPageMessages => "deliverHeldPageMessages",
-            Self::ExitPictureInPicture => "exitPictureInPicture",
-            Self::ExitFullscreen => "exitFullscreen",
-            Self::ExitExclusiveAccess => "exitExclusiveAccess",
-            Self::OpenBlockedPopup { .. } => "openBlockedPopup",
-            Self::ResolvePasswordPrompt { .. } => "resolvePasswordPrompt",
-            Self::ResolveAutofillPrompt { .. } => "resolveAutofillPrompt",
-            Self::SetPageBackgroundColor { .. } => "setPageBackgroundColor",
-            Self::SetPageColor { .. } => "setPageColor",
-            Self::SetContentsBackgroundColor { .. } => "setContentsBackgroundColor",
-            Self::NoteShown { .. } => "noteShown",
-            Self::NoteInShownSlot => "noteInShownSlot",
-            Self::SetTemporary { .. } => "setTemporary",
-            Self::SetTemporarySource { .. } => "setTemporarySource",
         }
     }
 }

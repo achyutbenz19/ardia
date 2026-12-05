@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use crate::scale::px;
 use ardia_state::group_panel::fuzzy_score;
@@ -209,7 +209,7 @@ fn strip_order(state: &BrowserState, window: &str) -> Vec<TabId> {
             Entry::Group { members, .. } => members.iter().flat_map(Member::tabs).collect(),
             Entry::Member(m) => m.tabs(),
         });
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = FxHashSet::default();
     pinned
         .chain(rest)
         .filter(|t| seen.insert(t.clone()))
@@ -228,7 +228,7 @@ pub fn strip_sections(
     if mode == TabStripMode::Classic {
         return None;
     }
-    let by_id: HashMap<&TabId, &Row> = open
+    let by_id: FxHashMap<&TabId, &Row> = open
         .iter()
         .filter_map(|r| match &r.kind {
             RowKind::Tab { id, .. } => Some((id, r)),
@@ -268,7 +268,7 @@ pub fn strip_sections(
             )
         })
         .collect();
-    let in_strip: std::collections::HashSet<&TabId> = order.iter().collect();
+    let in_strip: FxHashSet<&TabId> = order.iter().collect();
     let elsewhere: Vec<Row> = open
         .iter()
         .filter(|r| !matches!(&r.kind, RowKind::Tab { id, .. } if in_strip.contains(id)))
@@ -323,7 +323,7 @@ struct Search {
 }
 
 thread_local! {
-    static OPEN: RefCell<HashMap<String, Search>> = RefCell::new(HashMap::new());
+    static OPEN: RefCell<FxHashMap<String, Search>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn is_open(window: &str) -> bool {

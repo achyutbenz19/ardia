@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -204,7 +205,7 @@ type FlushStart = (
 #[derive(Default)]
 struct Subscription {
     topics: Vec<String>,
-    sent: HashMap<String, Sent>,
+    sent: FxHashMap<String, Sent>,
     commits_seen: u64,
     outbox: std::collections::VecDeque<workspace::NavigationFrame>,
 }
@@ -234,7 +235,7 @@ fn host_arguments(entry: &str, memory_mb: u32, digest: Option<String>) -> Vec<St
 }
 
 fn take_run(state: &mut State, name: &str, run: u64) -> Vec<(String, Call)> {
-    let (gone, kept): (HashMap<String, Call>, HashMap<String, Call>) =
+    let (gone, kept): (FxHashMap<String, Call>, FxHashMap<String, Call>) =
         std::mem::take(&mut state.calls)
             .into_iter()
             .partition(|(_, c)| {
@@ -273,7 +274,7 @@ struct Call {
 #[derive(Default)]
 struct Popovers {
     next_generation: u64,
-    by_window: HashMap<WindowId, (u64, PluginPopover)>,
+    by_window: FxHashMap<WindowId, (u64, PluginPopover)>,
 }
 
 impl Popovers {
@@ -289,32 +290,32 @@ impl Popovers {
 struct State {
     listings: BTreeMap<String, Listing>,
     records: BTreeMap<String, PluginRecord>,
-    supervised: HashMap<String, Supervised>,
-    trees: HashMap<(String, String), PluginNode>,
-    mounted: HashMap<(String, String), Mounted>,
-    toolbar_state: HashMap<(String, String), ToolbarUpdate>,
-    side_panels: HashMap<WindowId, SidePanel>,
-    retained: HashMap<WindowId, Vec<SidePanel>>,
-    command_views: HashMap<WindowId, CommandView>,
+    supervised: FxHashMap<String, Supervised>,
+    trees: FxHashMap<(String, String), PluginNode>,
+    mounted: FxHashMap<(String, String), Mounted>,
+    toolbar_state: FxHashMap<(String, String), ToolbarUpdate>,
+    side_panels: FxHashMap<WindowId, SidePanel>,
+    retained: FxHashMap<WindowId, Vec<SidePanel>>,
+    command_views: FxHashMap<WindowId, CommandView>,
     quick_pick: Option<(QuickPickRequest, Prompt)>,
     input_box: Option<(InputBoxRequest, Prompt)>,
     consent: Option<ConsentRequest>,
-    calls: HashMap<String, Call>,
-    last_toast: HashMap<String, Instant>,
-    storage: HashMap<String, Map<String, Value>>,
-    subscriptions: HashMap<(String, u64), Subscription>,
+    calls: FxHashMap<String, Call>,
+    last_toast: FxHashMap<String, Instant>,
+    storage: FxHashMap<String, Map<String, Value>>,
+    subscriptions: FxHashMap<(String, u64), Subscription>,
     commits: std::collections::VecDeque<PageCommit>,
     next_commit: u64,
-    documents: HashMap<TabId, (i32, String)>,
-    fetches_in_flight: HashMap<String, Arc<std::sync::atomic::AtomicUsize>>,
+    documents: FxHashMap<TabId, (i32, String)>,
+    fetches_in_flight: FxHashMap<String, Arc<std::sync::atomic::AtomicUsize>>,
     flushing: bool,
     changes: Vec<crate::counted::Token>,
     delivered: Option<Arc<ardia_state::BrowserState>>,
-    page_reads: HashMap<String, PageRead>,
+    page_reads: FxHashMap<String, PageRead>,
     next_page_read: u64,
-    gestures: HashMap<String, WindowId>,
+    gestures: FxHashMap<String, WindowId>,
     data_to_delete: std::collections::BTreeSet<String>,
-    webkit_committed: std::collections::HashSet<TabId>,
+    webkit_committed: FxHashSet<TabId>,
     next_run: u64,
     next_token: u64,
     next_prompt: u64,
@@ -326,29 +327,29 @@ struct State {
     isolated: bool,
     candidates: BTreeMap<String, Listing>,
     unsaved: Option<String>,
-    page_contexts: HashMap<TabId, page_contexts::HandedContext>,
+    page_contexts: FxHashMap<TabId, page_contexts::HandedContext>,
     update_retries: official_updates::UpdateRetries,
-    installs: HashMap<String, official_install::OfficialInstall>,
+    installs: FxHashMap<String, official_install::OfficialInstall>,
     official_source: Option<PathBuf>,
     official_download: Option<Arc<dyn super::official::Download>>,
-    programs: HashMap<String, program_links::ProgramsEntry>,
+    programs: FxHashMap<String, program_links::ProgramsEntry>,
     program_places: Option<Result<super::programs::Places, String>>,
     next_program_request: u64,
     programs_swept: bool,
-    adoption_tries: HashMap<String, u32>,
+    adoption_tries: FxHashMap<String, u32>,
     control_retried: bool,
     program_jobs: Option<std::sync::mpsc::Sender<program_links::ProgramJob>>,
-    hook_connections: HashMap<(String, u64), u64>,
+    hook_connections: FxHashMap<(String, u64), u64>,
     next_hook_connection: u64,
-    activations: HashMap<String, String>,
+    activations: FxHashMap<String, String>,
     folder_watch: Option<Arc<crate::folder_watch::FolderWatcher>>,
     #[cfg(test)]
     folder_events: u64,
     trash_free: bool,
     refuses_removal: bool,
-    ready_waiters: HashMap<String, Vec<hooks::ReadyWaiter>>,
-    ready_pollers: std::collections::HashSet<String>,
-    dropped_unsent: std::collections::HashSet<String>,
+    ready_waiters: FxHashMap<String, Vec<hooks::ReadyWaiter>>,
+    ready_pollers: FxHashSet<String>,
+    dropped_unsent: FxHashSet<String>,
 }
 
 pub struct PluginService {
@@ -1053,7 +1054,7 @@ impl PluginService {
             };
             state.trees.retain(|(plugin, _), _| plugin != name);
             state.subscriptions.retain(|(plugin, _), _| plugin != name);
-            let (gone, kept): (HashMap<String, Call>, HashMap<String, Call>) =
+            let (gone, kept): (FxHashMap<String, Call>, FxHashMap<String, Call>) =
                 std::mem::take(&mut state.calls)
                     .into_iter()
                     .partition(|(_, c)| {
@@ -2727,7 +2728,7 @@ impl PluginService {
         commits: &std::collections::VecDeque<PageCommit>,
         after: u64,
     ) -> Vec<&PageCommit> {
-        let mut by_tab: HashMap<&TabId, &PageCommit> = HashMap::new();
+        let mut by_tab: FxHashMap<&TabId, &PageCommit> = FxHashMap::default();
         for commit in commits.iter().filter(|c| c.seq > after) {
             by_tab.insert(&commit.tab, commit);
         }
@@ -3658,13 +3659,13 @@ impl PluginService {
     }
 }
 
-static PAGE_BARS_COUNTED: Mutex<Option<HashMap<TabId, String>>> = Mutex::new(None);
+static PAGE_BARS_COUNTED: Mutex<Option<FxHashMap<TabId, String>>> = Mutex::new(None);
 
 fn note_page_bar_shown(state: &State, tab: &TabId, bar: &PageBarMatch) {
     let key = format!("{}|{}", bar.url, bar.plugin);
     {
         let mut counted = PAGE_BARS_COUNTED.lock();
-        let counted = counted.get_or_insert_with(HashMap::new);
+        let counted = counted.get_or_insert_with(FxHashMap::default);
         if counted.get(tab) == Some(&key) {
             return;
         }

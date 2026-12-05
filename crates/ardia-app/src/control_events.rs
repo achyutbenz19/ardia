@@ -1,4 +1,5 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeSet;
 use std::io::Write;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -226,24 +227,24 @@ struct IdleRecord {
 
 #[derive(Default)]
 struct Book {
-    writers: HashMap<u64, (Writer, Permit)>,
-    queues: HashMap<u64, Queue>,
-    subs: HashMap<u64, Subscription>,
+    writers: FxHashMap<u64, (Writer, Permit)>,
+    queues: FxHashMap<u64, Queue>,
+    subs: FxHashMap<u64, Subscription>,
     watching: Option<ardia_state::Subscription>,
     prev: Option<Arc<BrowserState>>,
-    idle: HashMap<i64, HashMap<TabId, IdleRecord>>,
-    touched: HashMap<TabId, i64>,
-    commits: HashMap<TabId, Commit>,
-    held_navigations: HashMap<TabId, Vec<HeldNavigation>>,
-    skipped_commits: HashMap<TabId, String>,
-    webkit_committed: HashSet<TabId>,
+    idle: FxHashMap<i64, FxHashMap<TabId, IdleRecord>>,
+    touched: FxHashMap<TabId, i64>,
+    commits: FxHashMap<TabId, Commit>,
+    held_navigations: FxHashMap<TabId, Vec<HeldNavigation>>,
+    skipped_commits: FxHashMap<TabId, String>,
+    webkit_committed: FxHashSet<TabId>,
     menus: u64,
-    passwords: HashMap<TabId, (ardia_engine::PasswordPrompt, String)>,
+    passwords: FxHashMap<TabId, (ardia_engine::PasswordPrompt, String)>,
     password_serial: u64,
-    permissions: HashMap<TabId, String>,
-    pending_replay: HashMap<(u64, u64), Vec<(&'static str, Value)>>,
+    permissions: FxHashMap<TabId, String>,
+    pending_replay: FxHashMap<(u64, u64), Vec<(&'static str, Value)>>,
     launch: Option<(Instant, i64, Value)>,
-    launch_sent: HashSet<u64>,
+    launch_sent: FxHashSet<u64>,
     idle_thread: bool,
 }
 
@@ -1334,14 +1335,14 @@ pub fn diff(
         }
     }
     if !Arc::ptr_eq(&prev.downloads, &next.downloads) {
-        let was: HashMap<&str, &ardia_state::downloads::Download> = prev
+        let was: FxHashMap<&str, &ardia_state::downloads::Download> = prev
             .downloads
             .items()
             .iter()
             .filter(|d| ardia_state::downloads::download_session(prev, d).is_none())
             .map(|d| (d.id.as_str(), d))
             .collect();
-        let now: HashMap<&str, &ardia_state::downloads::Download> = next
+        let now: FxHashMap<&str, &ardia_state::downloads::Download> = next
             .downloads
             .items()
             .iter()
@@ -1513,7 +1514,7 @@ pub fn bookmark_changes(prev: &BrowserState, next: &BrowserState) -> Vec<Value> 
         .collect()
 }
 
-fn shown_tabs(state: &BrowserState) -> HashSet<TabId> {
+fn shown_tabs(state: &BrowserState) -> FxHashSet<TabId> {
     crate::menu_bridge::focused_window(state)
         .and_then(|w| active_of(state, w.as_str()))
         .into_iter()
@@ -1703,7 +1704,7 @@ impl AppCoordinator {
             let mut fresh: Vec<i64> = Vec::new();
             for t in &needs {
                 if !book.idle.contains_key(t) {
-                    book.idle.insert(*t, HashMap::new());
+                    book.idle.insert(*t, FxHashMap::default());
                     fresh.push(*t);
                 }
             }

@@ -2,6 +2,8 @@ use crate::host::ProfileFlagKind as Flag;
 use crate::host::UtilityWindowKind;
 use crate::primitives::icons::Icon;
 use ardia_state::settings::Settings;
+#[cfg(test)]
+use rustc_hash::FxHashSet;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pane {
@@ -1461,7 +1463,7 @@ mod tests {
         for pane in Pane::ALL {
             assert!(rows_for(pane).next().is_some(), "{pane:?}");
         }
-        let mut ids = std::collections::HashSet::new();
+        let mut ids = FxHashSet::default();
         for row in ROWS {
             assert!(ids.insert(row.id), "{} twice", row.id);
             assert!(

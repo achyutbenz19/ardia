@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 pub const MAX_WHEN_LENGTH: usize = 200;
 const MAX_DEPTH: usize = 16;
@@ -320,7 +320,7 @@ fn evaluate(expr: &Expr, context: &WhenContext) -> bool {
 }
 
 thread_local! {
-    static PARSED: RefCell<HashMap<String, Result<Expr, String>>> = RefCell::new(HashMap::new());
+    static PARSED: RefCell<FxHashMap<String, Result<Expr, String>>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn when_holds(source: Option<&str>, context: &WhenContext) -> bool {

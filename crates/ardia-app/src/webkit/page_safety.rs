@@ -1,4 +1,5 @@
-use std::collections::{HashSet, VecDeque};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::VecDeque;
 
 use objc2::Message as _;
 use std::path::PathBuf;
@@ -321,14 +322,14 @@ struct PendingExternal {
 }
 
 thread_local! {
-    static SAFETY: RefCell<HashMap<usize, Safety>> = RefCell::new(HashMap::new());
-    static PENDING_EXTERNAL: RefCell<HashMap<String, PendingExternal>> = RefCell::new(HashMap::new());
-    static EXTERNAL_GRANTS: RefCell<HashSet<ExternalGrant>> = RefCell::new(HashSet::new());
+    static SAFETY: RefCell<FxHashMap<usize, Safety>> = RefCell::new(FxHashMap::default());
+    static PENDING_EXTERNAL: RefCell<FxHashMap<String, PendingExternal>> = RefCell::new(FxHashMap::default());
+    static EXTERNAL_GRANTS: RefCell<FxHashSet<ExternalGrant>> = RefCell::new(FxHashSet::default());
     static NEXT_EXTERNAL: Cell<u64> = const { Cell::new(0) };
     static NEXT_TRUST: Cell<u64> = const { Cell::new(0) };
     static FILE_PANEL_SEQ: Cell<u64> = const { Cell::new(0) };
     static HISTORY_DIR: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
-    static CHALLENGES: RefCell<HashMap<u64, crate::counted::Counted<ChallengeAnswer>>> = RefCell::new(HashMap::new());
+    static CHALLENGES: RefCell<FxHashMap<u64, crate::counted::Counted<ChallengeAnswer>>> = RefCell::new(FxHashMap::default());
     static NEXT_CHALLENGE: Cell<u64> = const { Cell::new(0) };
 }
 
@@ -2481,9 +2482,9 @@ struct HistoryBacklog {
     jobs: VecDeque<crate::counted::Counted<HistoryJob>>,
     serviced: bool,
     snapshot_failed: bool,
-    uncleared: HashSet<PathBuf>,
-    in_trash: HashSet<PathBuf>,
-    last_removal: HashMap<PathBuf, bool>,
+    uncleared: FxHashSet<PathBuf>,
+    in_trash: FxHashSet<PathBuf>,
+    last_removal: FxHashMap<PathBuf, bool>,
 }
 
 #[derive(Default)]
@@ -2933,7 +2934,7 @@ struct CopiedHistory {
 }
 
 thread_local! {
-    static COPIED_HISTORY: RefCell<HashMap<TabId, CopiedHistory>> = RefCell::new(HashMap::new());
+    static COPIED_HISTORY: RefCell<FxHashMap<TabId, CopiedHistory>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn copy_history(copy: &TabId, source: &TabId, profile: &str) {
@@ -3113,11 +3114,11 @@ fn schedule_history_save(delegate: &PageDelegate) {
 
 #[derive(Default)]
 struct HistoryWrites {
-    cleared_ranges: HashMap<PathBuf, Vec<(std::time::SystemTime, std::time::SystemTime)>>,
-    generations: HashMap<PathBuf, u64>,
-    written: HashMap<PathBuf, u64>,
-    epochs: HashMap<PathBuf, Option<String>>,
-    unmarked: HashSet<PathBuf>,
+    cleared_ranges: FxHashMap<PathBuf, Vec<(std::time::SystemTime, std::time::SystemTime)>>,
+    generations: FxHashMap<PathBuf, u64>,
+    written: FxHashMap<PathBuf, u64>,
+    epochs: FxHashMap<PathBuf, Option<String>>,
+    unmarked: FxHashSet<PathBuf>,
     next_ticket: u64,
 }
 

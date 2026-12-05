@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -14,7 +14,7 @@ use crate::primitives::controls::hover_fill_tween;
 use crate::primitives::tokens::{SNAPPY, Tween};
 
 thread_local! {
-    static OVERLAY_CLOSED: RefCell<HashMap<gpui::WindowId, u64>> = RefCell::new(HashMap::new());
+    static OVERLAY_CLOSED: RefCell<FxHashMap<gpui::WindowId, u64>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn note_overlay_closed(window: gpui::WindowId) -> u64 {

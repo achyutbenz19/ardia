@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use super::table::socket_methods;
+use rustc_hash::FxHashSet;
 use std::time::{Duration, Instant};
 
 use ardia_state::actions::Action;
@@ -7,7 +8,7 @@ use ardia_state::windows::WindowKind;
 use ardia_state::{BrowserState, TabId, WindowId};
 use serde_json::{Value, json};
 
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use super::targets::{
     ANY_WINDOW, LITTLE, NORMAL, Serving, expect, openable, profile_arg, timer, window_of,
 };
@@ -23,8 +24,8 @@ const POLL: Duration = Duration::from_millis(50);
 const COORDINATE: f64 = 100_000.0;
 const UNSEEN: &str = "Ardia would have to ask first, and nobody can see that question here (its window isn't on screen, or Ardia runs in the background)";
 
-static FULL_SCREEN_TURNS: PerScope<HashSet<String>> = PerScope::new();
-static CLOSING: PerScope<HashSet<String>> = PerScope::new();
+static FULL_SCREEN_TURNS: PerScope<FxHashSet<String>> = PerScope::new();
+static CLOSING: PerScope<FxHashSet<String>> = PerScope::new();
 
 fn window_tab_count(state: &BrowserState, window: &str) -> usize {
     state.window(window).map_or(0, |w| {
@@ -281,11 +282,11 @@ fn close_little(c: &AppCoordinator, connection: u64, params: Value, done: Done) 
     close_in(c, connection, params, done, LITTLE, "littleArdia.close");
 }
 
-fn claim(book: &PerScope<HashSet<String>>, id: &str) -> bool {
+fn claim(book: &PerScope<FxHashSet<String>>, id: &str) -> bool {
     book.with(|set| set.insert(id.to_owned()))
 }
 
-fn release(book: &PerScope<HashSet<String>>, id: &str) {
+fn release(book: &PerScope<FxHashSet<String>>, id: &str) {
     book.with(|set| set.remove(id));
 }
 
@@ -682,193 +683,22 @@ fn set_full_screen(c: &AppCoordinator, connection: u64, params: Value, done: Don
     });
 }
 
-fn window_schema() -> Value {
-    json!({ "type": "object", "properties": { "window": { "type": "string", "description": "A window id from windows" } }, "required": ["window"], "additionalProperties": false })
+socket_methods! {
+    old_now( "windows.get", false, "One window: kind, profile, layout, frame, focus and its active tab", "window", get ),
+    old_now( "windows.create", true, "Open a new window", "window", create ),
+    old_later( "windows.close", true, "Close a window as its close button does: Ardia asks first when the user set it to (refused when nobody can see the question), and the last window is kept to reopen (its tabs go to recently closed)", "{ok}", close_window, Some(super::table::A_PERSON_ANSWERS) ),
+    old_now( "windows.focus", true, "Bring a window to the front and make it key", "{ok}", focus ),
+    old_now( "windows.setLayout", true, "Put a window's tabs in the sidebar or along the top, and show or hide them", "window", set_layout ),
+    old_now( "windows.switchProfile", true, "Show another profile (space) in a window", "window", switch_profile ),
+    old_now( "windows.merge", true, "Move every other window's tabs into this one", "window", merge ),
+    old_now( "littleArdia.open", true, "Open a Little Ardia window", "window", open_little ),
+    old_later( "littleArdia.close", true, "Close a Little Ardia window; the reply comes once it's closed", "{ok}", close_little, Some(Duration::from_secs(110)) ),
+    old_now( "littleArdia.toMain", true, "Move a Little Ardia's page into a main window as a tab", "{tab, window}", little_to_main ),
+    old_now( "windows.geometry", false, "Where a window is on screen: its frame, whether it's zoomed, full screen or in the Dock, and its display", "{frame, zoomed, fullScreen, miniaturized, visible, display}", geometry ),
+    old_now( "windows.setFrame", true, "Move and resize a window; it stays on a display and at least its smallest size", "window", set_frame ),
+    old_now( "windows.setMaximized", true, "Zoom a window to fill its display, as double-clicking its title bar does, or put it back", "window", set_maximized ),
+    old_later( "windows.setFullScreen", true, "Put a window in full screen in its own Space, or bring it back; answers once the change has finished, one change at a time per window", "window", set_full_screen, Some(Duration::from_secs(12)) ),
 }
-
-fn profile_param() -> Value {
-    json!({ "type": "string", "description": "A profile id from profiles.list; the default profile when left out" })
-}
-
-fn layout_param() -> Value {
-    json!({ "type": "string", "enum": ["sidebar", "top"], "description": "Tabs in a sidebar or along the top" })
-}
-
-fn coordinate(minimum: i64) -> Value {
-    json!({ "type": "number", "minimum": minimum, "maximum": COORDINATE as i64 })
-}
-
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "windows.get",
-        mutates: false,
-        description: "One window: kind, profile, layout, frame, focus and its active tab",
-        params: window_schema,
-        result: "window",
-        run: Run::Now(get),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.create",
-        mutates: true,
-        description: "Open a new window",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "profile": profile_param(),
-                "url": { "type": "string", "description": "The first tab's URL; a New Tab when left out" },
-                "layout": layout_param()
-            }, "required": [], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Now(create),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.close",
-        mutates: true,
-        description: "Close a window as its close button does: Ardia asks first when the user set it to (refused when nobody can see the question), and the last window is kept to reopen (its tabs go to recently closed)",
-        params: window_schema,
-        result: "{ok}",
-        run: Run::Later(close_window),
-        wait: Some(super::table::A_PERSON_ANSWERS),
-    },
-    SocketMethod {
-        name: "windows.focus",
-        mutates: true,
-        description: "Bring a window to the front and make it key",
-        params: window_schema,
-        result: "{ok}",
-        run: Run::Now(focus),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.setLayout",
-        mutates: true,
-        description: "Put a window's tabs in the sidebar or along the top, and show or hide them",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "window": { "type": "string", "description": "A window id from windows" },
-                "layout": layout_param(),
-                "tabsShown": { "type": "boolean", "description": "false hides the tabs until the pointer reaches the edge" }
-            }, "required": ["window"], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Now(set_layout),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.switchProfile",
-        mutates: true,
-        description: "Show another profile (space) in a window",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "window": { "type": "string", "description": "A window id from windows" },
-                "profile": profile_param()
-            }, "required": ["window", "profile"], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Now(switch_profile),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.merge",
-        mutates: true,
-        description: "Move every other window's tabs into this one",
-        params: window_schema,
-        result: "window",
-        run: Run::Now(merge),
-        wait: None,
-    },
-    SocketMethod {
-        name: "littleArdia.open",
-        mutates: true,
-        description: "Open a Little Ardia window",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "url": { "type": "string", "description": "Its page; a New Tab when left out" },
-                "profile": profile_param()
-            }, "required": [], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Now(open_little),
-        wait: None,
-    },
-    SocketMethod {
-        name: "littleArdia.close",
-        mutates: true,
-        description: "Close a Little Ardia window; the reply comes once it's closed",
-        params: window_schema,
-        result: "{ok}",
-        run: Run::Later(close_little),
-        wait: Some(Duration::from_secs(110)),
-    },
-    SocketMethod {
-        name: "littleArdia.toMain",
-        mutates: true,
-        description: "Move a Little Ardia's page into a main window as a tab",
-        params: window_schema,
-        result: "{tab, window}",
-        run: Run::Now(little_to_main),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.geometry",
-        mutates: false,
-        description: "Where a window is on screen: its frame, whether it's zoomed, full screen or in the Dock, and its display",
-        params: window_schema,
-        result: "{frame, zoomed, fullScreen, miniaturized, visible, display}",
-        run: Run::Now(geometry),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.setFrame",
-        mutates: true,
-        description: "Move and resize a window; it stays on a display and at least its smallest size",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "window": { "type": "string", "description": "A window id from windows" },
-                "frame": {
-                    "type": "array",
-                    "description": "[x, y, width, height] in screen points, from the bottom-left of the main display, as windows reports it; it has to overlap a display",
-                    "prefixItems": [coordinate(-(COORDINATE as i64)), coordinate(-(COORDINATE as i64)), coordinate(1), coordinate(1)],
-                    "minItems": 4,
-                    "maxItems": 4
-                }
-            }, "required": ["window", "frame"], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Now(set_frame),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.setMaximized",
-        mutates: true,
-        description: "Zoom a window to fill its display, as double-clicking its title bar does, or put it back",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "window": { "type": "string", "description": "A window id from windows" },
-                "on": { "type": "boolean", "description": "Zoomed or not" }
-            }, "required": ["window", "on"], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Now(set_maximized),
-        wait: None,
-    },
-    SocketMethod {
-        name: "windows.setFullScreen",
-        mutates: true,
-        description: "Put a window in full screen in its own Space, or bring it back; answers once the change has finished, one change at a time per window",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "window": { "type": "string", "description": "A window id from windows" },
-                "on": { "type": "boolean", "description": "Full screen or not" }
-            }, "required": ["window", "on"], "additionalProperties": false })
-        },
-        result: "window",
-        run: Run::Later(set_full_screen),
-        wait: Some(Duration::from_secs(12)),
-    },
-];
 
 pub mod native {
     use ardia_state::WindowId;

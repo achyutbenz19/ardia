@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -45,14 +45,14 @@ struct Field {
 
 #[derive(Default)]
 struct Book {
-    listings: HashMap<String, (Instant, Vec<Login>)>,
+    listings: FxHashMap<String, (Instant, Vec<Login>)>,
     field: Option<Field>,
-    shown: HashMap<String, Login>,
+    shown: FxHashMap<String, Login>,
     ticket: u64,
-    pending: HashMap<TabId, Pending>,
-    landings: HashMap<TabId, u64>,
+    pending: FxHashMap<TabId, Pending>,
+    landings: FxHashMap<TabId, u64>,
     turns: u64,
-    never: HashSet<String>,
+    never: FxHashSet<String>,
 }
 
 static BOOK: Mutex<Option<Book>> = Mutex::new(None);

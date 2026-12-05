@@ -1,7 +1,7 @@
 pub mod oauth;
 pub mod sources;
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
@@ -68,7 +68,7 @@ struct FetchRun {
 type FetchKey = (LiveSourceId, Option<i64>, String, u64);
 type Fetched = Result<Vec<LiveItem>, LiveError>;
 type ResolveKey = (LiveSourceId, Option<i64>, Vec<(String, String)>, u64);
-type Resolved = Result<HashMap<String, CompletionState>, LiveError>;
+type Resolved = Result<std::collections::HashMap<String, CompletionState>, LiveError>;
 
 pub struct LiveHub {
     me: Weak<LiveHub>,
@@ -90,11 +90,11 @@ pub struct LiveHub {
     notify: Mutex<Vec<Notify>>,
     store: Option<Arc<BrowserStore>>,
     counter: AtomicU64,
-    inflight: Mutex<HashSet<String>>,
-    next_auto_at: Mutex<HashMap<String, i64>>,
+    inflight: Mutex<FxHashSet<String>>,
+    next_auto_at: Mutex<FxHashMap<String, i64>>,
     fetch_clock: AtomicU64,
-    shared_fetches: Mutex<HashMap<FetchKey, (u64, bool, bool, Fetched)>>,
-    shared_resolves: Mutex<HashMap<ResolveKey, (u64, bool, bool, Resolved)>>,
+    shared_fetches: Mutex<FxHashMap<FetchKey, (u64, bool, bool, Fetched)>>,
+    shared_resolves: Mutex<FxHashMap<ResolveKey, (u64, bool, bool, Resolved)>>,
     main: Mutex<Option<MainRunner>>,
     last_saved: Mutex<Option<Value>>,
 }
@@ -154,11 +154,11 @@ impl LiveHub {
             notify: Mutex::new(Vec::new()),
             store,
             counter: AtomicU64::new(0),
-            inflight: Mutex::new(HashSet::new()),
-            next_auto_at: Mutex::new(HashMap::new()),
+            inflight: Mutex::new(FxHashSet::default()),
+            next_auto_at: Mutex::new(FxHashMap::default()),
             fetch_clock: AtomicU64::new(0),
-            shared_fetches: Mutex::new(HashMap::new()),
-            shared_resolves: Mutex::new(HashMap::new()),
+            shared_fetches: Mutex::new(FxHashMap::default()),
+            shared_resolves: Mutex::new(FxHashMap::default()),
             main: Mutex::new(None),
             last_saved: Mutex::new(None),
         })
@@ -876,7 +876,7 @@ impl LiveHub {
                 (res, held)
             }
             LiveSourceId::Bitbucket => (sources::resolve_bitbucket(net, state, items), false),
-            _ => (Ok(HashMap::new()), false),
+            _ => (Ok(std::collections::HashMap::new()), false),
         };
         if (source != LiveSourceId::Github
             || self.github_generation.load(Ordering::Acquire) == run.github_gen)
@@ -1005,8 +1005,8 @@ impl LiveHub {
                     .is_some_and(|f| f.hidden_repos.contains(&repo))
             })
         };
-        let ids: HashSet<&str> = fetched.iter().map(|it| it.id.as_str()).collect();
-        let animating: HashSet<String> = landed
+        let ids: FxHashSet<&str> = fetched.iter().map(|it| it.id.as_str()).collect();
+        let animating: FxHashSet<String> = landed
             .completing
             .get(folder_id)
             .cloned()
@@ -1029,10 +1029,10 @@ impl LiveHub {
             })
             .cloned()
             .collect();
-        let mut gone = HashMap::new();
-        let mut unresolved = HashSet::new();
+        let mut gone = std::collections::HashMap::new();
+        let mut unresolved = FxHashSet::default();
         let mut resolve_failed: Vec<(LiveSourceId, LiveError)> = Vec::new();
-        let mut seen = HashSet::new();
+        let mut seen = FxHashSet::default();
         for source in missing.iter().map(|it| it.source) {
             if seen.insert(source) {
                 let of_source: Vec<LiveItem> = missing
@@ -1058,7 +1058,7 @@ impl LiveHub {
                 }
             }
         }
-        let fetched_ids: HashSet<String> = fetched.iter().map(|it| it.id.clone()).collect();
+        let fetched_ids: FxHashSet<String> = fetched.iter().map(|it| it.id.clone()).collect();
         let warning = if failed.is_empty() {
             folder
                 .sources
@@ -1116,7 +1116,7 @@ impl LiveHub {
             let s = Arc::make_mut(&mut guard);
             s.hide_new_repos(folder_id, &fetched);
             let prev = s.items.get(folder_id).cloned().unwrap_or_default();
-            let animating: HashSet<String> = s
+            let animating: FxHashSet<String> = s
                 .completing
                 .get(folder_id)
                 .cloned()
@@ -1153,7 +1153,7 @@ impl LiveHub {
                 Vec::new()
             } else {
                 order_items(&mut next);
-                let succeeded: HashSet<LiveSourceId> = folder
+                let succeeded: std::collections::HashSet<LiveSourceId> = folder
                     .sources
                     .iter()
                     .copied()
@@ -1164,7 +1164,7 @@ impl LiveHub {
                     next,
                     &gone,
                     now_ms(),
-                    &HashSet::new(),
+                    &std::collections::HashSet::new(),
                     &succeeded,
                 );
                 if let Some((source, error)) = failed
@@ -1336,8 +1336,8 @@ impl LiveHub {
     fn mark_completed_tabs_for(
         &self,
         folder: &str,
-        gone: &HashMap<String, CompletionState>,
-        listed: &HashSet<String>,
+        gone: &std::collections::HashMap<String, CompletionState>,
+        listed: &FxHashSet<String>,
         expected_gen: Option<u64>,
     ) {
         let Some(store) = &self.store else {
@@ -1346,7 +1346,7 @@ impl LiveHub {
         let _ui = expected_gen.map(|_| self.github_ui.lock());
         let (live, gh_stale) = self.github_snapshot(expected_gen);
         let allow_item = |id: &str| !gh_stale || !id.starts_with("github:");
-        let hidden: HashSet<String> = live
+        let hidden: FxHashSet<String> = live
             .hidden
             .get(folder)
             .map(|h| h.iter().map(|it| it.id.clone()).collect())
@@ -1396,7 +1396,7 @@ impl LiveHub {
             return;
         };
         let state = store.snapshot();
-        let shown: HashSet<TabId> = state
+        let shown: FxHashSet<TabId> = state
             .windows
             .values()
             .filter_map(|w| state.active_tab(w.id.as_str()).map(|t| t.id.clone()))
@@ -1468,7 +1468,7 @@ impl LiveHub {
                 });
             }
         }
-        let profiles: HashSet<String> = state
+        let profiles: FxHashSet<String> = state
             .profiles
             .keys()
             .map(|p| p.as_str().to_owned())

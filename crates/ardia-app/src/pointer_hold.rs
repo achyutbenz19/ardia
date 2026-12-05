@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{LazyLock, Mutex};
 
 use ardia_engine::{EngineEvent, EngineTabId, PageMessage};
@@ -6,7 +6,7 @@ use serde_json::Value;
 
 #[derive(Debug, Default)]
 pub struct PointerHolds {
-    frames: HashMap<EngineTabId, HashSet<String>>,
+    frames: FxHashMap<EngineTabId, FxHashSet<String>>,
 }
 
 impl PointerHolds {

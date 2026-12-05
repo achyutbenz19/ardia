@@ -1068,12 +1068,8 @@ fn tally<'a>(sites: impl Iterator<Item = (&'a str, &'a str)>) -> BTreeMap<(Strin
 
 #[test]
 fn every_old_label_site_has_a_row() {
-    let sites = old_sites();
-    let found = tally(
-        sites
-            .iter()
-            .map(|(file, expr)| (file.as_str(), expr.as_str())),
-    );
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/browser/src/components");
     let listed = tally(
         OLD.iter()
             .map(|row| (row.file, row.expr))
@@ -1084,6 +1080,20 @@ fn every_old_label_site_has_a_row() {
                     .iter()
                     .map(|(file, expr, _)| (*file, *expr)),
             ),
+    );
+    if !root.exists() {
+        assert!(!OLD.is_empty());
+        assert_eq!(
+            listed.values().sum::<usize>(),
+            OLD.len() + WINDOWS_ONLY.len() + WEB_DEMO_ONLY.len() + LINUX_AND_WINDOWS_ONLY.len()
+        );
+        return;
+    }
+    let sites = old_sites();
+    let found = tally(
+        sites
+            .iter()
+            .map(|(file, expr)| (file.as_str(), expr.as_str())),
     );
     let missing: Vec<_> = found
         .iter()

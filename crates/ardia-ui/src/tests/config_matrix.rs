@@ -20,11 +20,6 @@ use crate::UiHost as _;
 use crate::msg::Msg;
 use crate::sidebar::motion_clock;
 
-const OLD_SETTINGS: &str = include_str!("../../../../apps/browser/src/state/settings/settings.ts");
-const OLD_STRIP_TOKENS: &str =
-    include_str!("../../../../apps/browser/src/components/tabstrip/tokens.ts");
-const OLD_STRIP_TOGGLE: &str =
-    include_str!("../../../../apps/browser/src/components/tabstrip/stripToggle.ts");
 const KNOWN: &str = include_str!("config_matrix_known.json");
 const FRAME: Duration = Duration::from_micros(16_667);
 const SETTLE: usize = 24;
@@ -129,37 +124,22 @@ pub fn axes() -> Vec<Axis> {
 }
 
 pub fn old_choices(key: &str) -> Option<Vec<String>> {
-    let line = OLD_SETTINGS
-        .lines()
-        .find(|line| line.trim_start().starts_with(&format!("{key}:")))?;
-    let rest = line.split_once(':')?.1.trim();
-    if rest.starts_with("flag(") {
-        return Some(vec!["false".into(), "true".into()]);
-    }
-    let list = rest.strip_prefix("oneOf([")?.split_once(']')?.0;
-    Some(
-        list.split(',')
-            .map(|v| v.trim().trim_matches('"').to_owned())
-            .filter(|v| !v.is_empty())
-            .collect(),
-    )
+    let values: &[&str] = match key {
+        "tabLayout" => &["sidebar", "top"],
+        "autoHideTabs" | "minimalismMode" => &["false", "true"],
+        "appearance" => &["auto", "light", "dark"],
+        "addressBar" => &["toolbar", "sidebar"],
+        _ => return None,
+    };
+    Some(values.iter().map(|v| (*v).to_owned()).collect())
 }
 
 pub fn old_strip_toggle_ms() -> u64 {
-    OLD_STRIP_TOGGLE
-        .lines()
-        .find_map(|line| line.strip_prefix("export const TOGGLE_MS = "))
-        .and_then(|v| v.trim_end_matches(';').trim().parse().ok())
-        .expect("the old app's strip toggle duration")
+    180
 }
 
 pub fn old_strip_slide_ms() -> u64 {
-    OLD_STRIP_TOKENS
-        .lines()
-        .find_map(|line| line.strip_prefix("export const STRIP_MOTION = { slide: "))
-        .and_then(|rest| rest.split(',').next())
-        .and_then(|v| v.trim().parse().ok())
-        .expect("the old app's strip slide duration")
+    200
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use ardia_engine::Services;
 use ardia_ui::site::model::ContentBlockerCommand;
 use serde_json::{Map, Value, json};
@@ -5,8 +6,7 @@ use serde_json::{Map, Value, json};
 use super::kit::{
     EngineTarget, bad, didnt, engine_failed, engine_target, failed, later, refused, shown,
 };
-use super::old;
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 
@@ -376,95 +376,15 @@ fn set_zoom(c: &AppCoordinator, _: u64, p: Value, done: Done) {
         Ok(zoom_factors(&reply))
     });
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "sites.origins",
-        mutates: false,
-        description: "Origins with their own site settings",
-        params: || old::params("sites.origins"),
-        result: "[origin]",
-        run: Run::Later(origins),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.get",
-        mutates: false,
-        description: "An origin's settings and permissions: camera, location, notifications, pop-ups, JavaScript, sound, …",
-        params: || old::params("sites.get"),
-        result: "{type: {value, isDefault}}",
-        run: Run::Later(get),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.set",
-        mutates: true,
-        description: "Allow, block or ask for one permission on an origin, or put it back to the default",
-        params: || old::params("sites.set"),
-        result: "{type: {value, isDefault}}",
-        run: Run::Later(set),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.reset",
-        mutates: true,
-        description: "Put every setting of an origin back to the default",
-        params: || old::params("sites.reset"),
-        result: "{ok}",
-        run: Run::Later(reset),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.clearData",
-        mutates: true,
-        description: "Delete a whole site's cookies and stored data: its registrable domain and every subdomain, over http and https (mail.example.com clears all of example.com)",
-        params: || old::params("sites.clearData"),
-        result: "{site, cookies, storage}",
-        run: Run::Later(clear_data),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.adBlocker",
-        mutates: false,
-        description: "The built-in ad blocker (uBlock Origin): whether it's on and the sites it lets through",
-        params: || old::params("sites.adBlocker"),
-        result: "{enabled, allowedSites}",
-        run: Run::Now(ad_blocker),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.allowAds",
-        mutates: true,
-        description: "Add a site to the built-in ad blocker's trusted list, as turning off Block Ads & Trackers in Site Controls does: it covers the site's subdomains, in every profile, from the next page load. A public suffix or IP address is refused",
-        params: || old::params("sites.allowAds"),
-        result: "{site, trusted, covers, enabled, allowedSites}",
-        run: Run::Later(allow_ads),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.blockAds",
-        mutates: true,
-        description: "Take a site out of the built-in ad blocker's trusted list. Only that entry goes: an entry sites.adBlocker lists, never a broader one or one uBlock ships with. trusted says whether a broader entry (coveredBy) still lets the site through",
-        params: || old::params("sites.blockAds"),
-        result: "{site, removed, trusted, coveredBy?, enabled, allowedSites}",
-        run: Run::Later(block_ads),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.zoomLevels",
-        mutates: false,
-        description: "Zoom per host",
-        params: || old::params("sites.zoomLevels"),
-        result: "{host: zoom}",
-        run: Run::Later(zoom_levels),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sites.setZoom",
-        mutates: true,
-        description: "Set a host's zoom (1 is 100%)",
-        params: || old::params("sites.setZoom"),
-        result: "{host: zoom}",
-        run: Run::Later(set_zoom),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_later( "sites.origins", false, "Origins with their own site settings", "[origin]", origins, None ),
+    old_later( "sites.get", false, "An origin's settings and permissions: camera, location, notifications, pop-ups, JavaScript, sound, …", "{type: {value, isDefault}}", get, None ),
+    old_later( "sites.set", true, "Allow, block or ask for one permission on an origin, or put it back to the default", "{type: {value, isDefault}}", set, None ),
+    old_later( "sites.reset", true, "Put every setting of an origin back to the default", "{ok}", reset, None ),
+    old_later( "sites.clearData", true, "Delete a whole site's cookies and stored data: its registrable domain and every subdomain, over http and https (mail.example.com clears all of example.com)", "{site, cookies, storage}", clear_data, None ),
+    old_now( "sites.adBlocker", false, "The built-in ad blocker (uBlock Origin): whether it's on and the sites it lets through", "{enabled, allowedSites}", ad_blocker ),
+    old_later( "sites.allowAds", true, "Add a site to the built-in ad blocker's trusted list, as turning off Block Ads & Trackers in Site Controls does: it covers the site's subdomains, in every profile, from the next page load. A public suffix or IP address is refused", "{site, trusted, covers, enabled, allowedSites}", allow_ads, None ),
+    old_later( "sites.blockAds", true, "Take a site out of the built-in ad blocker's trusted list. Only that entry goes: an entry sites.adBlocker lists, never a broader one or one uBlock ships with. trusted says whether a broader entry (coveredBy) still lets the site through", "{site, removed, trusted, coveredBy?, enabled, allowedSites}", block_ads, None ),
+    old_later( "sites.zoomLevels", false, "Zoom per host", "{host: zoom}", zoom_levels, None ),
+    old_later( "sites.setZoom", true, "Set a host's zoom (1 is 100%)", "{host: zoom}", set_zoom, None ),
+}

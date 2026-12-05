@@ -14,6 +14,7 @@ mod switch_consent;
 mod two_locks;
 mod wakes;
 
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::path::PathBuf;
@@ -35,8 +36,8 @@ static REPLAYS: AtomicU64 = AtomicU64::new(0);
 
 thread_local! {
     static OFFERS_WEBKIT: Cell<bool> = const { Cell::new(false) };
-    static WEBKIT_PAGES: RefCell<std::collections::HashMap<TabId, String>> =
-        RefCell::new(std::collections::HashMap::new());
+    static WEBKIT_PAGES: RefCell<FxHashMap<TabId, String>> =
+        RefCell::new(FxHashMap::default());
 }
 
 thread_local! {
@@ -384,7 +385,7 @@ impl Lab {
     }
 
     fn pending_labels(&self) -> Vec<String> {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = FxHashSet::default();
         let mut labels: Vec<String> = self
             .held_replies()
             .iter()

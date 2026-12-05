@@ -1,11 +1,13 @@
-use std::collections::{HashMap, VecDeque};
+use super::table::socket_methods;
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::time::Duration;
 
 use crate::control_scope::PerScope;
 use serde_json::{Map, Value, json};
 
 use super::tab_engine::{engine_failure, engine_tab};
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use super::targets::{STOPPED, Serving, tab_of};
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
@@ -26,7 +28,7 @@ pub struct Owned {
     pub profile: String,
 }
 
-static SESSIONS: PerScope<HashMap<i64, Owned>> = PerScope::new();
+static SESSIONS: PerScope<FxHashMap<i64, Owned>> = PerScope::new();
 static CLOSED_UNSEEN: PerScope<VecDeque<i64>> = PerScope::new();
 static LOSSES: PerScope<u64> = PerScope::new();
 
@@ -74,7 +76,7 @@ pub async fn opened_alive(
     !take_closed_unseen(session)
 }
 
-fn with_sessions<R>(run: impl FnOnce(&mut HashMap<i64, Owned>) -> R) -> R {
+fn with_sessions<R>(run: impl FnOnce(&mut FxHashMap<i64, Owned>) -> R) -> R {
     SESSIONS.with(run)
 }
 
@@ -410,7 +412,7 @@ struct Watched {
     events: Vec<(String, Value)>,
 }
 
-type HeldEvents = HashMap<i64, Watched>;
+type HeldEvents = FxHashMap<i64, Watched>;
 
 static INSPECTING: PerScope<HeldEvents> = PerScope::new();
 
@@ -651,74 +653,16 @@ pub fn close_served(connections: &[u64]) {
     EPOCH.with(|epoch| *epoch += 1);
 }
 
-fn session_param() -> Value {
-    json!({ "type": "integer", "description": "A session from devtools.attach", "minimum": 1, "maximum": 2147483647 })
-}
-
 const ATTACH_WAIT: Option<Duration> = Some(Duration::from_secs(30));
 const SEND_WAIT: Option<Duration> = Some(Duration::from_secs(125));
 
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "devtools.attach",
-        mutates: false,
-        description: "Open a DevTools session on a tab over this connection, with no approval prompt (the socket already checked who you are): every domain of that tab, its own iframes and workers through Target.setAutoAttach with flatten, and nothing else (no Target.getTargets, attachToTarget or createTarget; never a private tab or a chrome:// page). Events the tab sends arrive on this connection as devtools.event {session, method, params, sessionId?} (cut: true with bytes when one is over 900 KiB), and devtools.detached {session, reason} when it ends. It ends with devtools.detach, when the tab closes, when this connection closes or when control goes off. A tab that isn't on screen keeps drawing while the session is open",
-        params: || json!({ "type": "object", "properties": { "tab": { "type": "string", "description": "A tab id from windows or tabs.list" } }, "required": ["tab"], "additionalProperties": false }),
-        result: "{session, targetId, tab}",
-        run: Run::Later(attach),
-        wait: ATTACH_WAIT,
-    },
-    SocketMethod {
-        name: "devtools.send",
-        mutates: true,
-        description: "Send one DevTools command on a session from devtools.attach and answer its result. Target.setAutoAttach with flatten gives child sessions whose sessionId you pass here. Page.captureScreenshot on a tab that isn't on screen is answered from an offscreen copy of its surface (offscreen: true)",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "session": session_param(),
-                "method": { "type": "string", "description": "A DevTools method, like Runtime.evaluate" },
-                "params": { "type": "object", "description": "The method's params, as DevTools takes them" },
-                "sessionId": { "type": "string", "description": "A child target's sessionId from Target.attachedToTarget, for flattened sessions" },
-                "timeoutMs": { "type": "integer", "description": "Give up after this long (default 10000)", "minimum": 1, "maximum": 120000 }
-            }, "required": ["session", "method"], "additionalProperties": false })
-        },
-        result: "{result, offscreen?}",
-        run: Run::Later(send),
-        wait: SEND_WAIT,
-    },
-    SocketMethod {
-        name: "devtools.batch",
-        mutates: true,
-        description: "Send up to 64 DevTools commands on one session, one after another, and answer every result in order; by default it stops at the first error",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "session": session_param(),
-                "commands": { "type": "array", "minItems": 1, "maxItems": MAX_BATCH, "items": { "type": "object" }, "description": "[{method, params?, sessionId?}]" },
-                "stopOnError": { "type": "boolean", "description": "Stop at the first command that fails (default true)" }
-            }, "required": ["session", "commands"], "additionalProperties": false })
-        },
-        result: "{results: [{result} | {error}], completed, stopped}",
-        run: Run::Later(batch),
-        wait: SEND_WAIT,
-    },
-    SocketMethod {
-        name: "devtools.detach",
-        mutates: false,
-        description: "End a DevTools session from devtools.attach",
-        params: || json!({ "type": "object", "properties": { "session": session_param() }, "required": ["session"], "additionalProperties": false }),
-        result: "{closed}",
-        run: Run::Later(detach),
-        wait: None,
-    },
-    SocketMethod {
-        name: "devtools.sessions",
-        mutates: false,
-        description: "The DevTools sessions this connection has open",
-        params: || json!({ "type": "object", "properties": {}, "required": [], "additionalProperties": false }),
-        result: "[{session, tab, targetId}]",
-        run: Run::Now(sessions),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_later( "devtools.attach", false, "Open a DevTools session on a tab over this connection, with no approval prompt (the socket already checked who you are): every domain of that tab, its own iframes and workers through Target.setAutoAttach with flatten, and nothing else (no Target.getTargets, attachToTarget or createTarget; never a private tab or a chrome:// page). Events the tab sends arrive on this connection as devtools.event {session, method, params, sessionId?} (cut: true with bytes when one is over 900 KiB), and devtools.detached {session, reason} when it ends. It ends with devtools.detach, when the tab closes, when this connection closes or when control goes off. A tab that isn't on screen keeps drawing while the session is open", "{session, targetId, tab}", attach, ATTACH_WAIT ),
+    old_later( "devtools.send", true, "Send one DevTools command on a session from devtools.attach and answer its result. Target.setAutoAttach with flatten gives child sessions whose sessionId you pass here. Page.captureScreenshot on a tab that isn't on screen is answered from an offscreen copy of its surface (offscreen: true)", "{result, offscreen?}", send, SEND_WAIT ),
+    old_later( "devtools.batch", true, "Send up to 64 DevTools commands on one session, one after another, and answer every result in order; by default it stops at the first error", "{results: [{result} | {error}], completed, stopped}", batch, SEND_WAIT ),
+    old_later( "devtools.detach", false, "End a DevTools session from devtools.attach", "{closed}", detach, None ),
+    old_now( "devtools.sessions", false, "The DevTools sessions this connection has open", "[{session, tab, targetId}]", sessions ),
+}
 
 #[cfg(test)]
 mod tests {

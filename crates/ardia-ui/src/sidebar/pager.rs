@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::ProfileId;
@@ -254,7 +254,7 @@ impl Pager {
 }
 
 thread_local! {
-    static PAGERS: RefCell<HashMap<String, Pager>> = RefCell::new(HashMap::new());
+    static PAGERS: RefCell<FxHashMap<String, Pager>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn with_pager<R>(window: &str, f: impl FnOnce(&mut Pager) -> R) -> R {

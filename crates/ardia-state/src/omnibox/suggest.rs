@@ -11,7 +11,8 @@ use crate::omnibox::site_search::{ScopeKind, SearchScope, scoped_search_url};
 use crate::omnibox::url::{
     display_url, fixup_url, host_of, preserve_chrome_scheme, same_address, spaced_address_guess,
 };
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxBuildHasher, FxHashMap, FxHashSet};
+use std::borrow::Cow;
 
 const DAY_MS: f64 = 86_400_000.0;
 const MAX_INDEXED_SHOWN: usize = 2048;
@@ -202,8 +203,18 @@ pub fn route_of(url: &str) -> &str {
     }
 }
 
+fn page_key_cow(url: &str) -> Cow<'_, str> {
+    let route = route_of(url);
+    let doc = document_key(url);
+    if route.is_empty() {
+        Cow::Borrowed(doc)
+    } else {
+        Cow::Owned(format!("{doc}{route}"))
+    }
+}
+
 pub fn page_key(url: &str) -> String {
-    format!("{}{}", document_key(url), route_of(url))
+    page_key_cow(url).into_owned()
 }
 
 pub fn with_root_slash(url: &str) -> String {
@@ -337,7 +348,28 @@ impl Candidate {
 #[derive(Clone, Debug, Default)]
 pub struct SuggestionIndex {
     pages: Vec<Candidate>,
-    by_key: HashMap<String, usize>,
+    by_key: FxHashMap<String, usize>,
+    trigrams: FxHashMap<[u8; 3], Vec<u32>>,
+}
+
+fn push_trigrams(map: &mut FxHashMap<[u8; 3], Vec<u32>>, text: &str, idx: u32) {
+    let bytes = text.as_bytes();
+    if bytes.len() < 3 {
+        return;
+    }
+    for w in bytes.windows(3) {
+        let key = [w[0], w[1], w[2]];
+        let list = map.entry(key).or_default();
+        if list.last().copied() != Some(idx) {
+            list.push(idx);
+        }
+    }
+}
+
+enum CandidateHits<'a> {
+    All,
+    Slice(&'a [u32]),
+    Owned(Vec<u32>),
 }
 
 impl SuggestionIndex {
@@ -354,7 +386,8 @@ impl SuggestionIndex {
                 c
             })
             .collect();
-        let marked: HashMap<&str, &Candidate> = marks.iter().map(|c| (c.key.as_str(), c)).collect();
+        let marked: FxHashMap<&str, &Candidate> =
+            marks.iter().map(|c| (c.key.as_str(), c)).collect();
         for h in history {
             let mut c = Candidate::new(h.url, h.title, h.favicon);
             if index.by_key.contains_key(&c.key) {
@@ -373,16 +406,75 @@ impl SuggestionIndex {
                     c.title_words = words_of(&c.title_lower);
                 }
             }
-            index.by_key.insert(c.key.clone(), index.pages.len());
-            index.pages.push(c);
+            index.push(c);
         }
         for c in marks {
             if !index.by_key.contains_key(&c.key) {
-                index.by_key.insert(c.key.clone(), index.pages.len());
-                index.pages.push(c);
+                index.push(c);
             }
         }
         index
+    }
+
+    fn push(&mut self, c: Candidate) {
+        let idx = self.pages.len();
+        self.by_key.insert(c.key.clone(), idx);
+        push_trigrams(&mut self.trigrams, &c.shown_lower, idx as u32);
+        push_trigrams(&mut self.trigrams, &c.title_lower, idx as u32);
+        self.pages.push(c);
+    }
+
+    fn candidates_for(&self, needle: &str) -> CandidateHits<'_> {
+        let bytes = needle.as_bytes();
+        if bytes.len() < 3 {
+            return CandidateHits::All;
+        }
+        let mut top: [&[u32]; 4] = [&[]; 4];
+        let mut count = 0usize;
+        for w in bytes.windows(3) {
+            let Some(list) = self.trigrams.get(&[w[0], w[1], w[2]]) else {
+                return CandidateHits::Slice(&[]);
+            };
+            let slice = list.as_slice();
+            let pos = top[..count]
+                .iter()
+                .position(|l| slice.len() < l.len())
+                .unwrap_or(count);
+            if pos < 4 {
+                if count < 4 {
+                    count += 1;
+                }
+                for k in (pos + 1..count).rev() {
+                    top[k] = top[k - 1];
+                }
+                top[pos] = slice;
+            }
+        }
+        if count <= 1 {
+            return CandidateHits::Slice(top[0]);
+        }
+        let mut acc: Vec<u32> = top[0].to_vec();
+        let mut next: Vec<u32> = Vec::new();
+        for &other in &top[1..count] {
+            if acc.is_empty() {
+                break;
+            }
+            next.clear();
+            let (mut i, mut j) = (0, 0);
+            while i < acc.len() && j < other.len() {
+                match acc[i].cmp(&other[j]) {
+                    std::cmp::Ordering::Equal => {
+                        next.push(acc[i]);
+                        i += 1;
+                        j += 1;
+                    }
+                    std::cmp::Ordering::Less => i += 1,
+                    std::cmp::Ordering::Greater => j += 1,
+                }
+            }
+            std::mem::swap(&mut acc, &mut next);
+        }
+        CandidateHits::Owned(acc)
     }
 
     pub fn hosts(&self) -> impl Iterator<Item = &str> {
@@ -442,12 +534,14 @@ impl<'a> SuggestOptions<'a> {
     }
 }
 
-struct Query {
-    q: String,
-    tokens: Vec<String>,
-    needle: String,
+struct Query<'q> {
+    q: &'q str,
+    tokens: Vec<&'q str>,
+    needle: &'q str,
     word: bool,
     segment_starts: Option<[String; 2]>,
+    spaced_tokens: Vec<(String, bool, bool)>,
+    spaced_q: String,
 }
 
 fn is_word(text: &str) -> bool {
@@ -457,31 +551,41 @@ fn is_word(text: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
 }
 
-impl Query {
-    fn new(q: &str) -> Self {
-        let tokens: Vec<String> = q.split_whitespace().map(str::to_owned).collect();
-        let needle = tokens
-            .iter()
-            .max_by_key(|t| t.len())
-            .cloned()
-            .unwrap_or_default();
+impl<'q> Query<'q> {
+    fn new(q: &'q str) -> Self {
+        let tokens: Vec<&'q str> = q.split_whitespace().collect();
+        let needle = tokens.iter().copied().max_by_key(|t| t.len()).unwrap_or("");
+        let spaced_tokens = if tokens.len() > 1 {
+            tokens
+                .iter()
+                .map(|&t| (format!(" {t}"), is_word(t), t.chars().count() >= 3))
+                .collect()
+        } else {
+            Vec::new()
+        };
         Query {
             segment_starts: (!q.contains(['.', '/'])).then(|| [format!(".{q}"), format!("/{q}")]),
             word: is_word(q),
             needle,
+            spaced_tokens,
+            spaced_q: if tokens.len() == 1 && q.chars().count() < 2 {
+                format!(" {q}")
+            } else {
+                String::new()
+            },
             tokens,
-            q: q.to_owned(),
+            q,
         }
     }
 
     fn score_words(&self, c: &Candidate) -> f64 {
         let (shown, title) = (&c.shown_lower, &c.title_lower);
-        if !shown.contains(&self.needle) && !title.contains(&self.needle) {
+        if !shown.contains(self.needle) && !title.contains(self.needle) {
             return 0.0;
         }
         let mut s = 0.0;
         if shown.contains(char::is_whitespace) {
-            if shown.starts_with(&self.q) {
+            if shown.starts_with(self.q) {
                 s = 100.0;
             } else if self
                 .segment_starts
@@ -489,11 +593,11 @@ impl Query {
                 .is_some_and(|[a, b]| shown.contains(a.as_str()) || shown.contains(b.as_str()))
             {
                 s = 60.0;
-            } else if shown.contains(&self.q) {
+            } else if shown.contains(self.q) {
                 s = 30.0;
             }
         }
-        match title.find(&self.q) {
+        match title.find(self.q) {
             Some(0) => s += 40.0,
             Some(_) => s += 20.0,
             None => {}
@@ -501,15 +605,12 @@ impl Query {
         if s > 0.0 {
             return s;
         }
-        for token in &self.tokens {
-            let spaced = format!(" {token}");
-            if is_word(token) && c.title_words.contains(&spaced) {
+        for (&token, (spaced, word, long3)) in self.tokens.iter().zip(&self.spaced_tokens) {
+            if *word && c.title_words.contains(spaced.as_str()) {
                 s += 15.0;
-            } else if is_word(token) && c.shown_words.contains(&spaced) {
+            } else if *word && c.shown_words.contains(spaced.as_str()) {
                 s += 10.0;
-            } else if token.chars().count() >= 3
-                && (title.contains(token.as_str()) || shown.contains(token.as_str()))
-            {
+            } else if *long3 && (title.contains(token) || shown.contains(token)) {
                 s += 5.0;
             } else {
                 return 0.0;
@@ -519,11 +620,8 @@ impl Query {
     }
 
     fn score_word(&self, c: &Candidate) -> f64 {
-        let q = &self.q;
-        let (si, ti) = (
-            c.shown_lower.find(q.as_str()),
-            c.title_lower.find(q.as_str()),
-        );
+        let q = self.q;
+        let (si, ti) = (c.shown_lower.find(q), c.title_lower.find(q));
         if si.is_none() && ti.is_none() {
             return 0.0;
         }
@@ -543,7 +641,7 @@ impl Query {
         match ti {
             Some(0) => s += 40.0,
             Some(_) if long => s += 20.0,
-            _ if !long && self.word && c.title_words.contains(&format!(" {q}")) => s += 20.0,
+            _ if !long && self.word && c.title_words.contains(self.spaced_q.as_str()) => s += 20.0,
             _ => {}
         }
         s
@@ -558,10 +656,10 @@ impl Query {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 struct Ranked<'c> {
     c: &'c Candidate,
-    tab: Option<TabId>,
+    tab: Option<&'c TabId>,
     m: f64,
     s: f64,
 }
@@ -593,11 +691,19 @@ fn typed_is_page(c: &Candidate, q: &str) -> bool {
 
 struct Output {
     items: Vec<Suggestion>,
-    seen: HashSet<String>,
+    seen: FxHashSet<String>,
     limit: usize,
 }
 
 impl Output {
+    fn new(limit: usize) -> Self {
+        Output {
+            items: Vec::with_capacity(limit),
+            seen: FxHashSet::with_capacity_and_hasher(limit, FxBuildHasher),
+            limit,
+        }
+    }
+
     fn push(&mut self, row: Suggestion) {
         if self.items.len() >= self.limit {
             return;
@@ -609,7 +715,11 @@ impl Output {
 }
 
 fn dedupe_remote<'r>(remote: &'r [String], query: &str) -> Vec<&'r str> {
-    let mut seen = HashSet::from([query.trim().to_lowercase()]);
+    if remote.is_empty() {
+        return Vec::new();
+    }
+    let mut seen = FxHashSet::with_capacity_and_hasher(remote.len() + 1, FxBuildHasher);
+    seen.insert(query.trim().to_lowercase());
     remote
         .iter()
         .map(|r| r.trim())
@@ -722,11 +832,7 @@ pub fn build_suggestions(
     if query.is_empty() && !provider_scope {
         return SuggestionResult::default();
     }
-    let mut out = Output {
-        items: Vec::new(),
-        seen: HashSet::new(),
-        limit: options.limit,
-    };
+    let mut out = Output::new(options.limit);
     let engine = options.engine;
     if let Some(scope) = options.scope {
         return scoped_suggestions(query, scope, index, tabs, options);
@@ -768,21 +874,23 @@ pub fn build_suggestions(
     let no_inline = options.prevent_inline
         || (one_word && raw.len() != query.len() && raw.ends_with(char::is_whitespace));
     let completes = one_word && !no_inline;
-    let current_key = options.current_url.map(page_key);
+    let current_key = options.current_url.map(page_key_cow);
 
-    let mut tab_of: HashMap<String, TabId> = HashMap::new();
+    let mut tab_of: FxHashMap<Cow<'_, str>, &TabId> =
+        FxHashMap::with_capacity_and_hasher(tabs.len(), FxBuildHasher);
     let mut extra: Vec<Candidate> = Vec::new();
     for tab in tabs
         .iter()
         .filter(|t| !t.url.is_empty() && Some(t.id) != options.current_tab)
     {
-        let key = page_key(tab.url);
+        let key = page_key_cow(tab.url);
         let renamed = tab.custom_title.filter(|t| !t.is_empty());
-        if tab_of.contains_key(&key) && renamed.is_none() {
+        if tab_of.contains_key(key.as_ref()) && renamed.is_none() {
             continue;
         }
-        tab_of.insert(key.clone(), tab.id.clone());
-        if index.by_key.contains_key(&key) && renamed.is_none() {
+        let in_index = index.by_key.contains_key(key.as_ref());
+        if in_index && renamed.is_none() {
+            tab_of.insert(key, tab.id);
             continue;
         }
         let mut c = Candidate::new(tab.url, renamed.unwrap_or(tab.title), tab.favicon);
@@ -790,33 +898,50 @@ pub fn build_suggestions(
             c.title_lower = format!("{}\n{}", name.to_lowercase(), tab.title.to_lowercase());
             c.title_words = words_of(&c.title_lower);
             c.renamed = true;
-            if let Some(&at) = index.by_key.get(&key) {
+            if let Some(&at) = index.by_key.get(key.as_ref()) {
                 let listed = &index.pages[at];
                 c.visits = listed.visits;
                 c.last_visit = listed.last_visit;
                 c.bookmarked = listed.bookmarked;
             }
         }
+        tab_of.insert(key, tab.id);
         c.tab_id = Some(tab.id.clone());
         c.fresh = true;
         extra.push(c);
     }
-    let renamed_keys: HashSet<&str> = extra
+    let renamed_keys: FxHashSet<&str> = extra
         .iter()
         .filter(|c| c.renamed)
         .map(|c| c.key.as_str())
         .collect();
 
-    let mut ranked: Vec<Ranked<'_>> = Vec::new();
+    let keep = options.limit + 1;
+    let mut ranked: Vec<Ranked<'_>> = Vec::with_capacity(keep + 1);
     let mut tab_rows: Vec<Ranked<'_>> = Vec::new();
     let mut inline: Option<Ranked<'_>> = None;
-    for (listed, c) in index
-        .pages
-        .iter()
+    let needle_key = if one_word { parsed.q } else { parsed.needle };
+    let indexed_hits = index.candidates_for(needle_key);
+    let all_pages = matches!(indexed_hits, CandidateHits::All);
+    let hits: &[u32] = match &indexed_hits {
+        CandidateHits::All => &[],
+        CandidateHits::Slice(s) => s,
+        CandidateHits::Owned(v) => v.as_slice(),
+    };
+    let page_iter = all_pages
+        .then(|| index.pages.iter())
+        .into_iter()
+        .flatten()
+        .chain(
+            (!all_pages)
+                .then(|| hits.iter().map(|&idx| &index.pages[idx as usize]))
+                .into_iter()
+                .flatten(),
+        )
         .map(|c| (true, c))
-        .chain(extra.iter().map(|c| (false, c)))
-    {
-        if listed && renamed_keys.contains(c.key.as_str()) {
+        .chain(extra.iter().map(|c| (false, c)));
+    for (listed, c) in page_iter {
+        if listed && !renamed_keys.is_empty() && renamed_keys.contains(c.key.as_str()) {
             continue;
         }
         let m = parsed.score(c);
@@ -834,26 +959,51 @@ pub fn build_suggestions(
         } else {
             10.0
         };
-        let tab = c.tab_id.clone().or_else(|| tab_of.get(&c.key).cloned());
+        let tab_ref = c
+            .tab_id
+            .as_ref()
+            .or_else(|| tab_of.get(c.key.as_str()).copied());
         let s = m + log_visits(c.visits) - age
             + if c.bookmarked { BOOKMARK_BONUS } else { 0.0 }
-            + if tab.is_some() { OPEN_TAB_BONUS } else { 0.0 }
+            + if tab_ref.is_some() {
+                OPEN_TAB_BONUS
+            } else {
+                0.0
+            }
             - derank;
-        let r = Ranked { c, tab, m, s };
-        if completes
+        let want_inline = completes
             && c.visits > 0
             && inline_match(c, &q)
-            && inline.as_ref().is_none_or(|i| s > i.s)
-        {
-            inline = Some(r.clone());
+            && inline.as_ref().is_none_or(|i| s > i.s);
+        let want_rank = ranked.len() < keep || ranked.last().is_some_and(|worst| s > worst.s);
+        if !want_inline && !want_rank && tab_ref.is_none() {
+            continue;
+        }
+        let r = Ranked {
+            c,
+            tab: tab_ref,
+            m,
+            s,
+        };
+        if want_inline {
+            inline = Some(r);
         }
         if r.tab.is_some() {
-            tab_rows.push(r.clone());
+            tab_rows.push(r);
         }
-        ranked.push(r);
+        if want_rank {
+            let pos = ranked
+                .iter()
+                .position(|item| s > item.s)
+                .unwrap_or(ranked.len());
+            if pos < keep {
+                ranked.insert(pos, r);
+                if ranked.len() > keep {
+                    ranked.pop();
+                }
+            }
+        }
     }
-    ranked.sort_by(|a, b| b.s.total_cmp(&a.s));
-    ranked.truncate(options.limit + 1);
     tab_rows.sort_by(|a, b| b.m.total_cmp(&a.m).then(b.s.total_cmp(&a.s)));
 
     let typed = fixup_url(query).map(|url| preserve_chrome_scheme(query, url));
@@ -889,10 +1039,11 @@ pub fn build_suggestions(
         if !options.switch_to_open_tab {
             return None;
         }
-        let tab = tab_of.get(&page_key(&with_root_slash(url)))?;
+        let root = with_root_slash(url);
+        let &tab = tab_of.get(page_key_cow(&root).as_ref())?;
         let shown = tabs.iter().find(|t| *t.id == *tab)?;
         Some(Suggestion::Page {
-            url: with_root_slash(url),
+            url: root,
             title: shown
                 .custom_title
                 .filter(|t| !t.is_empty())
@@ -933,7 +1084,7 @@ pub fn build_suggestions(
         }),
         _ => None,
     };
-    let matching_tab = |t: &Ranked<'_>| t.c.row(t.tab.as_ref());
+    let matching_tab = |t: &Ranked<'_>| t.c.row(t.tab);
 
     let (extension_rows, extension_exact) =
         extension_suggestions(query, options.extensions, EXTENSION_ROWS);
@@ -980,7 +1131,7 @@ pub fn build_suggestions(
     }) {
         match tab_leads.filter(|t| best.tab.is_none() && t.m >= best.m) {
             Some(t) => tag(matching_tab(t), Some(SuggestionVia::MatchingTab)),
-            None => tag(best.c.row(best.tab.as_ref()), renamed_tab(best.c)),
+            None => tag(best.c.row(best.tab), renamed_tab(best.c)),
         }
     } else if let Some(t) = tab_leads {
         tag(matching_tab(t), Some(SuggestionVia::MatchingTab))
@@ -1059,7 +1210,7 @@ pub fn build_suggestions(
         } else {
             Some(SuggestionVia::LeadingTab)
         };
-        out.push(tag(r.c.row(r.tab.as_ref()), via));
+        out.push(tag(r.c.row(r.tab), via));
     }
     for (url, title) in options
         .remote_sites
@@ -1096,7 +1247,7 @@ pub fn build_suggestions(
     let trailing: Vec<Suggestion> = listed
         .iter()
         .filter(|r| !lead.iter().any(|l| l.c.key == r.c.key))
-        .map(|r| tag(r.c.row(r.tab.as_ref()), renamed_tab(r.c)))
+        .map(|r| tag(r.c.row(r.tab), renamed_tab(r.c)))
         .collect();
     let provider_rows = if options.providers.is_empty() {
         Vec::new()
@@ -1182,11 +1333,7 @@ fn scoped_suggestions(
             via: Vec::new(),
         };
     }
-    let mut out = Output {
-        items: Vec::new(),
-        seen: HashSet::new(),
-        limit: options.limit,
-    };
+    let mut out = Output::new(options.limit);
     out.push(Suggestion::Search {
         query: query.to_owned(),
         url: scoped_search_url(scope, query, options.engine),
@@ -1233,11 +1380,7 @@ fn bang_suggestions(
     tabs: &[OpenTabRow<'_>],
     options: &SuggestOptions<'_>,
 ) -> SuggestionResult {
-    let mut out = Output {
-        items: Vec::new(),
-        seen: HashSet::new(),
-        limit: options.limit,
-    };
+    let mut out = Output::new(options.limit);
     if found.query.is_empty() {
         out.push(Suggestion::Page {
             url: found.bang.home.clone(),

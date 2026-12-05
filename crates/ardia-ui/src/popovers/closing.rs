@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::Instant;
 
 use ardia_state::windows::Popover;
@@ -9,7 +9,7 @@ use crate::primitives::presence::{Leaving, Switch};
 use crate::primitives::tokens::duration;
 
 thread_local! {
-    static SITE_PANELS: RefCell<HashMap<String, Leaving<Popover>>> = RefCell::new(HashMap::new());
+    static SITE_PANELS: RefCell<FxHashMap<String, Leaving<Popover>>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

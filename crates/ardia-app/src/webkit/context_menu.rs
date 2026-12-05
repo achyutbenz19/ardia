@@ -920,8 +920,7 @@ impl crate::coordinator::AppCoordinator {
 #[cfg(target_os = "macos")]
 pub(crate) mod mac {
     use std::cell::RefCell;
-    use std::collections::HashMap;
-    use std::ffi::CStr;
+    use std::ffi::{CStr, c_void};
     use std::rc::Rc;
 
     use block2::RcBlock;
@@ -1028,7 +1027,7 @@ pub(crate) mod mac {
             .map(str::to_owned)
     }
 
-    fn take_natives(menu: &NSMenu) -> HashMap<String, Retained<NSMenuItem>> {
+    fn take_natives(menu: &NSMenu) -> rustc_hash::FxHashMap<String, Retained<NSMenuItem>> {
         let found = menu
             .itemArray()
             .iter()
@@ -1313,7 +1312,7 @@ pub(crate) mod mac {
         ctx: &Rc<Ctx>,
         title: &str,
         entries: &[Entry],
-        natives: &mut HashMap<String, Retained<NSMenuItem>>,
+        natives: &mut rustc_hash::FxHashMap<String, Retained<NSMenuItem>>,
     ) -> Retained<NSMenu> {
         let mtm = ctx.mtm;
         let menu = NSMenu::initWithTitle(NSMenu::alloc(mtm), &NSString::from_str(title));

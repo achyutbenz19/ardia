@@ -1,9 +1,8 @@
-use std::collections::HashMap;
-
 use ardia_engine::{ServiceEvent, Services};
 use ardia_state::actions::Action;
 use ardia_state::history::{HistoryEntry, MAX_ENTRIES, MAX_VISIT_TIMES};
 use ardia_state::{BrowserState, ProfileId};
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::Value;
 
 use crate::coordinator::AppCoordinator;
@@ -96,7 +95,7 @@ fn merge_history_entry(existing: &mut HistoryEntry, incoming: HistoryEntry) {
 }
 
 pub fn merged_history(engine: Vec<HistoryEntry>, kept: &[HistoryEntry]) -> Vec<HistoryEntry> {
-    let mut by_page: HashMap<String, HistoryEntry> = HashMap::new();
+    let mut by_page: FxHashMap<String, HistoryEntry> = FxHashMap::default();
     for entry in engine.into_iter().chain(kept.iter().cloned()) {
         let key = ardia_state::omnibox::suggest::page_key(&entry.url);
         match by_page.entry(key) {
@@ -217,7 +216,7 @@ impl AppCoordinator {
             return;
         };
         let mut distinct_owners: Vec<ProfileId> = Vec::new();
-        let mut seen_keys: std::collections::HashSet<String> = std::collections::HashSet::new();
+        let mut seen_keys: FxHashSet<String> = FxHashSet::default();
         for profile in &owners {
             if seen_keys.insert(state.engine_profile(profile)) {
                 distinct_owners.push(profile.clone());

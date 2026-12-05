@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -14,8 +14,8 @@ use crate::coordinator::AppCoordinator;
 
 #[derive(Default)]
 struct AppLinks {
-    loaded: HashMap<ProfileId, Vec<AppLink>>,
-    asked: HashSet<ProfileId>,
+    loaded: FxHashMap<ProfileId, Vec<AppLink>>,
+    asked: FxHashSet<ProfileId>,
 }
 
 static APP_LINKS: Mutex<Option<AppLinks>> = Mutex::new(None);

@@ -1,10 +1,9 @@
-use std::collections::HashMap;
-
 use ardia_state::windows::CommandBarState;
 use ardia_state::{Action, BrowserState, WindowId};
 use ardia_telemetry::consent::Consent;
 use ardia_telemetry::counts::add_for;
 use gpui::{Context, Focusable, Window};
+use rustc_hash::FxHashMap;
 
 use crate::window::browser_window::BrowserWindowView;
 
@@ -28,7 +27,7 @@ pub fn open_bars(state: &BrowserState) -> Vec<OpenBar> {
 
 #[derive(Default)]
 pub struct BarKeyLoss {
-    held: HashMap<WindowId, Option<Consent>>,
+    held: FxHashMap<WindowId, Option<Consent>>,
 }
 
 impl gpui::Global for BarKeyLoss {}

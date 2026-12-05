@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,7 +56,7 @@ struct RuleSlot {
     notices: Mutex<crate::approval_notices::Notices>,
 }
 
-type RuleSlots = std::collections::HashMap<(PathBuf, PathBuf), std::sync::Arc<RuleSlot>>;
+type RuleSlots = FxHashMap<(PathBuf, PathBuf), std::sync::Arc<RuleSlot>>;
 
 static SLOTS: Mutex<Option<RuleSlots>> = Mutex::new(None);
 

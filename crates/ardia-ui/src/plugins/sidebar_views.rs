@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use ardia_state::WindowId;
@@ -21,8 +21,8 @@ use crate::scale::px;
 pub struct PluginSidebarViews {
     host: Arc<dyn UiHost>,
     window_id: WindowId,
-    closed: HashMap<String, bool>,
-    surfaces: HashMap<String, Entity<PluginSurfaceView>>,
+    closed: FxHashMap<String, bool>,
+    surfaces: FxHashMap<String, Entity<PluginSurfaceView>>,
     synced: Vec<(String, bool)>,
     p: Palette,
     _link: HostLink,
@@ -49,8 +49,8 @@ impl PluginSidebarViews {
         let mut view = PluginSidebarViews {
             host,
             window_id,
-            closed: HashMap::new(),
-            surfaces: HashMap::new(),
+            closed: FxHashMap::default(),
+            surfaces: FxHashMap::default(),
             synced: Vec::new(),
             p,
             _link: link,

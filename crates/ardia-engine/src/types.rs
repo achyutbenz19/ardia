@@ -44,13 +44,28 @@ engine_id!(EngineWindowId, "window-");
 engine_id!(EngineTabId, "tab-");
 engine_id!(EngineProfileId, "profile-");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[repr(transparent)]
-pub struct NativeViewHandle(pub *mut c_void);
+macro_rules! native_handle {
+    ($name:ident) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #[repr(transparent)]
+        pub struct $name(pub *mut c_void);
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-#[repr(transparent)]
-pub struct NativeWindowHandle(pub *mut c_void);
+        impl $name {
+            pub const NULL: Self = Self(std::ptr::null_mut());
+
+            pub const fn as_ptr(self) -> *mut c_void {
+                self.0
+            }
+
+            pub fn is_null(self) -> bool {
+                self.0.is_null()
+            }
+        }
+    };
+}
+
+native_handle!(NativeViewHandle);
+native_handle!(NativeWindowHandle);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ViewToken(u64);
@@ -66,30 +81,8 @@ impl ViewToken {
 }
 
 impl NativeViewHandle {
-    pub const NULL: Self = Self(std::ptr::null_mut());
-
-    pub const fn as_ptr(self) -> *mut c_void {
-        self.0
-    }
-
-    pub fn is_null(self) -> bool {
-        self.0.is_null()
-    }
-
     pub fn token(self) -> ViewToken {
         ViewToken(self.0 as usize as u64)
-    }
-}
-
-impl NativeWindowHandle {
-    pub const NULL: Self = Self(std::ptr::null_mut());
-
-    pub const fn as_ptr(self) -> *mut c_void {
-        self.0
-    }
-
-    pub fn is_null(self) -> bool {
-        self.0.is_null()
     }
 }
 
@@ -99,141 +92,87 @@ pub(crate) struct ObjectOwnership {
     pub(crate) release: unsafe extern "C" fn(*mut c_void),
 }
 
-pub struct NativeView {
-    handle: NativeViewHandle,
-    ownership: Option<ObjectOwnership>,
+macro_rules! native_owned {
+    ($name:ident, $handle:ident, $adopt_cfg:meta) => {
+        pub struct $name {
+            handle: $handle,
+            ownership: Option<ObjectOwnership>,
+        }
+
+        impl $name {
+            pub fn borrowed(handle: $handle) -> Self {
+                Self {
+                    handle,
+                    ownership: None,
+                }
+            }
+
+            #[$adopt_cfg]
+            pub(crate) unsafe fn adopt_retained(
+                handle: $handle,
+                ownership: ObjectOwnership,
+            ) -> Self {
+                Self {
+                    handle,
+                    ownership: (!handle.is_null()).then_some(ownership),
+                }
+            }
+
+            pub fn handle(&self) -> $handle {
+                self.handle
+            }
+
+            pub fn is_owned(&self) -> bool {
+                self.ownership.is_some()
+            }
+
+            #[cfg(target_os = "macos")]
+            pub(crate) fn live_object(&self) -> Option<*mut c_void> {
+                self.ownership.map(|_| self.handle.as_ptr())
+            }
+        }
+
+        impl Clone for $name {
+            fn clone(&self) -> Self {
+                if let Some(ownership) = self.ownership {
+                    unsafe { (ownership.retain)(self.handle.as_ptr()) };
+                }
+                Self {
+                    handle: self.handle,
+                    ownership: self.ownership,
+                }
+            }
+        }
+
+        impl Drop for $name {
+            fn drop(&mut self) {
+                if let Some(ownership) = self.ownership.take() {
+                    unsafe { (ownership.release)(self.handle.as_ptr()) };
+                }
+            }
+        }
+
+        impl fmt::Debug for $name {
+            fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.debug_struct(stringify!($name))
+                    .field("handle", &self.handle)
+                    .field("owned", &self.is_owned())
+                    .finish()
+            }
+        }
+    };
 }
+
+native_owned!(
+    NativeView,
+    NativeViewHandle,
+    cfg(any(target_os = "macos", test))
+);
+native_owned!(NativeWindow, NativeWindowHandle, cfg(target_os = "macos"));
 
 impl NativeView {
-    pub fn borrowed(handle: NativeViewHandle) -> Self {
-        Self {
-            handle,
-            ownership: None,
-        }
-    }
-
-    #[cfg(any(target_os = "macos", test))]
-    pub(crate) unsafe fn adopt_retained(
-        handle: NativeViewHandle,
-        ownership: ObjectOwnership,
-    ) -> Self {
-        Self {
-            handle,
-            ownership: (!handle.is_null()).then_some(ownership),
-        }
-    }
-
-    pub fn handle(&self) -> NativeViewHandle {
-        self.handle
-    }
-
     pub fn token(&self) -> ViewToken {
         self.handle.token()
-    }
-
-    pub fn is_owned(&self) -> bool {
-        self.ownership.is_some()
-    }
-
-    #[cfg(target_os = "macos")]
-    pub(crate) fn live_object(&self) -> Option<*mut c_void> {
-        self.ownership.map(|_| self.handle.as_ptr())
-    }
-}
-
-impl Clone for NativeView {
-    fn clone(&self) -> Self {
-        if let Some(ownership) = self.ownership {
-            unsafe { (ownership.retain)(self.handle.as_ptr()) };
-        }
-        Self {
-            handle: self.handle,
-            ownership: self.ownership,
-        }
-    }
-}
-
-impl Drop for NativeView {
-    fn drop(&mut self) {
-        if let Some(ownership) = self.ownership.take() {
-            unsafe { (ownership.release)(self.handle.as_ptr()) };
-        }
-    }
-}
-
-impl fmt::Debug for NativeView {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("NativeView")
-            .field("handle", &self.handle)
-            .field("owned", &self.is_owned())
-            .finish()
-    }
-}
-
-pub struct NativeWindow {
-    handle: NativeWindowHandle,
-    ownership: Option<ObjectOwnership>,
-}
-
-impl NativeWindow {
-    pub fn borrowed(handle: NativeWindowHandle) -> Self {
-        Self {
-            handle,
-            ownership: None,
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    pub(crate) unsafe fn adopt_retained(
-        handle: NativeWindowHandle,
-        ownership: ObjectOwnership,
-    ) -> Self {
-        Self {
-            handle,
-            ownership: (!handle.is_null()).then_some(ownership),
-        }
-    }
-
-    pub fn handle(&self) -> NativeWindowHandle {
-        self.handle
-    }
-
-    pub fn is_owned(&self) -> bool {
-        self.ownership.is_some()
-    }
-
-    #[cfg(target_os = "macos")]
-    pub(crate) fn live_object(&self) -> Option<*mut c_void> {
-        self.ownership.map(|_| self.handle.as_ptr())
-    }
-}
-
-impl Clone for NativeWindow {
-    fn clone(&self) -> Self {
-        if let Some(ownership) = self.ownership {
-            unsafe { (ownership.retain)(self.handle.as_ptr()) };
-        }
-        Self {
-            handle: self.handle,
-            ownership: self.ownership,
-        }
-    }
-}
-
-impl Drop for NativeWindow {
-    fn drop(&mut self) {
-        if let Some(ownership) = self.ownership.take() {
-            unsafe { (ownership.release)(self.handle.as_ptr()) };
-        }
-    }
-}
-
-impl fmt::Debug for NativeWindow {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("NativeWindow")
-            .field("handle", &self.handle)
-            .field("owned", &self.is_owned())
-            .finish()
     }
 }
 
@@ -997,43 +936,39 @@ pub struct ServiceEvent {
     pub payload: Value,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ServiceTopic {
-    BookmarksChanged,
-    HistoryChanged,
-    ExtensionsChanged,
-    ExtensionInstalled,
-    ExtensionInstallInvalidated,
-    ExtensionsAction,
-    ExtensionsSync,
-    ContentBlockerChanged,
-    TabsStrips,
-    CliControl,
-    CliDevTools,
-    EngineCounts,
-    PagePressed,
-    Other,
+macro_rules! service_topics {
+    ($($variant:ident => $wire:literal),* $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum ServiceTopic {
+            $($variant,)*
+            Other,
+        }
+
+        impl ServiceEvent {
+            pub fn topic_kind(&self) -> ServiceTopic {
+                match self.topic.as_str() {
+                    $($wire => ServiceTopic::$variant,)*
+                    _ => ServiceTopic::Other,
+                }
+            }
+        }
+    };
 }
 
-impl ServiceEvent {
-    pub fn topic_kind(&self) -> ServiceTopic {
-        match self.topic.as_str() {
-            "bookmarks.changed" => ServiceTopic::BookmarksChanged,
-            "history.changed" => ServiceTopic::HistoryChanged,
-            "extensions.changed" => ServiceTopic::ExtensionsChanged,
-            "extensionInstalled" => ServiceTopic::ExtensionInstalled,
-            "extensionInstallInvalidated" => ServiceTopic::ExtensionInstallInvalidated,
-            "extensions.action" => ServiceTopic::ExtensionsAction,
-            "extensions.sync" => ServiceTopic::ExtensionsSync,
-            "contentBlocker.changed" => ServiceTopic::ContentBlockerChanged,
-            "tabs.strips" => ServiceTopic::TabsStrips,
-            "cliControl" => ServiceTopic::CliControl,
-            "cliDevTools" => ServiceTopic::CliDevTools,
-            "engine.counts" => ServiceTopic::EngineCounts,
-            "tab.pagePress" => ServiceTopic::PagePressed,
-            _ => ServiceTopic::Other,
-        }
-    }
+service_topics! {
+    BookmarksChanged => "bookmarks.changed",
+    HistoryChanged => "history.changed",
+    ExtensionsChanged => "extensions.changed",
+    ExtensionInstalled => "extensionInstalled",
+    ExtensionInstallInvalidated => "extensionInstallInvalidated",
+    ExtensionsAction => "extensions.action",
+    ExtensionsSync => "extensions.sync",
+    ContentBlockerChanged => "contentBlocker.changed",
+    TabsStrips => "tabs.strips",
+    CliControl => "cliControl",
+    CliDevTools => "cliDevTools",
+    EngineCounts => "engine.counts",
+    PagePressed => "tab.pagePress",
 }
 
 pub type ExtensionActionStates = BTreeMap<String, ExtensionActionState>;

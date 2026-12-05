@@ -46,8 +46,8 @@ pub mod tidy_tabs;
 pub mod tile_letters;
 pub mod update_button;
 
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::Instant;
 
 use crate::scale::px;
@@ -220,10 +220,10 @@ struct CachedPageSnapshot {
 }
 
 thread_local! {
-    static DOCKED: RefCell<HashMap<String, bool>> = RefCell::new(HashMap::new());
-    static LIST_OFFSETS: RefCell<HashMap<String, (f32, Instant)>> = RefCell::new(HashMap::new());
+    static DOCKED: RefCell<FxHashMap<String, bool>> = RefCell::new(FxHashMap::default());
+    static LIST_OFFSETS: RefCell<FxHashMap<String, (f32, Instant)>> = RefCell::new(FxHashMap::default());
     static LIST_CADENCE: RefCell<ScrollCadence> = RefCell::new(ScrollCadence::default());
-    static PAGE_SNAPSHOTS: RefCell<HashMap<String, CachedPageSnapshot>> = RefCell::new(HashMap::new());
+    static PAGE_SNAPSHOTS: RefCell<FxHashMap<String, CachedPageSnapshot>> = RefCell::new(FxHashMap::default());
 }
 
 const NEW_SCROLL_GAP_MS: f32 = 250.0;

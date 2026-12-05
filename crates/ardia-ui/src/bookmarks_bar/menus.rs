@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::time::Duration;
 
 use crate::primitives::a11y::{Accessible, Role};
@@ -20,8 +21,8 @@ use crate::pages::bookmarks::open::OpenAll;
 use crate::primitives::virtual_list::{VirtualItem, virtual_list};
 
 thread_local! {
-    static PANEL_OPENED: std::cell::RefCell<std::collections::HashMap<String, Option<std::time::Instant>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static PANEL_OPENED: std::cell::RefCell<FxHashMap<String, Option<std::time::Instant>>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

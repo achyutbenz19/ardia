@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::codec::{FORMAT, SnapshotBodyRef, SnapshotHeader, doc_value, encoded_len};
@@ -123,7 +124,7 @@ pub fn next_snapshot_len_of(head: &Head) -> Option<u64> {
 
 pub fn bounded_applying(head: &Head, max_batches_per_prefix: usize) -> Result<(), Broken> {
     for (scope, state) in head.scopes.iter() {
-        let mut per_prefix: HashMap<&str, usize> = HashMap::new();
+        let mut per_prefix: FxHashMap<&str, usize> = FxHashMap::default();
         for batch in state.applying.iter().flatten().filter(|b| b.ok.is_none()) {
             let count = per_prefix.entry(batch.p.as_str()).or_insert(0);
             *count += 1;
@@ -217,7 +218,7 @@ impl GrowthSample {
         let mut outbox_ops = 0usize;
         let mut journal_files = 0usize;
         for state in head.scopes.values() {
-            let mut per_prefix: HashMap<&str, usize> = HashMap::new();
+            let mut per_prefix: FxHashMap<&str, usize> = FxHashMap::default();
             for batch in state.applying.iter().flatten() {
                 applying_batches += 1;
                 applying_steps += batch.k.len();

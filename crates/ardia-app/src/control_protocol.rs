@@ -589,8 +589,12 @@ pub fn catalog() -> Value {
     )
 }
 
+static CATALOG_BY_NAME: std::sync::LazyLock<
+    rustc_hash::FxHashMap<&'static str, &'static MethodSpec>,
+> = std::sync::LazyLock::new(|| CATALOG.iter().map(|spec| (spec.name, spec)).collect());
+
 pub fn is_method(name: &str) -> bool {
-    CATALOG.iter().any(|spec| spec.name == name) || crate::control_ops::table::find(name).is_some()
+    CATALOG_BY_NAME.contains_key(name) || crate::control_ops::table::find(name).is_some()
 }
 
 pub const LINE_BYTE_LIMIT: usize = 1024 * 1024;
@@ -600,9 +604,7 @@ const WROTE: &str = "The change was made; the full result was over 1 MiB, so rea
 const WROTE_PART: &str = "Part of the change was made (applied says how much, error what stopped it); the full result was over 1 MiB, so read it back with the matching read method.";
 
 pub fn mutates(method: &str) -> bool {
-    CATALOG
-        .iter()
-        .any(|spec| spec.name == method && spec.mutates)
+    CATALOG_BY_NAME.get(method).is_some_and(|spec| spec.mutates)
         || crate::control_ops::table::find(method).is_some_and(|m| m.mutates)
 }
 

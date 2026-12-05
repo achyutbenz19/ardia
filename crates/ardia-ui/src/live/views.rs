@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::time::Duration;
 
 use ardia_state::live::LiveState;
@@ -744,8 +745,8 @@ pub fn meeting_alert(
 }
 
 thread_local! {
-    static CALENDAR_ANCHORS: std::cell::RefCell<std::collections::HashMap<String, (f32, f32, f32, f32)>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static CALENDAR_ANCHORS: std::cell::RefCell<FxHashMap<String, (f32, f32, f32, f32)>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub fn calendar_anchor(window: &str) -> Option<(f32, f32, f32, f32)> {

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 
 pub const OVERLAY_LAYER: i64 = 500;
 pub const PAIRING_SECONDS: f64 = 3.0;
@@ -72,7 +72,7 @@ pub fn under_pointer(
 
 pub fn left_to_window_manager(
     own: i32,
-    window_managers: &HashSet<i32>,
+    window_managers: &FxHashSet<i32>,
     front_to_back: &[Listed],
     refresh: impl FnMut() -> Vec<Listed>,
     clicked_below: impl FnMut(i64) -> i64,
@@ -98,7 +98,7 @@ fn resolve(
     let mut current = list;
     let mut refreshed = false;
     let mut below = 0;
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     loop {
         let number = clicked_below(below);
         if number <= 0 || !seen.insert(number) {
@@ -204,7 +204,6 @@ pub fn little_opened(
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::{Cell, RefCell};
-    use std::collections::HashSet;
     use std::ffi::c_void;
     use std::ptr::NonNull;
     use std::sync::{Arc, Weak as ArcWeak};
@@ -591,7 +590,7 @@ mod mac {
     }
 
     fn left_to_window_manager_now(on_screen: &[Listed]) -> bool {
-        let managers: HashSet<i32> = WINDOW_MANAGER_BUNDLES
+        let managers: FxHashSet<i32> = WINDOW_MANAGER_BUNDLES
             .iter()
             .flat_map(|bundle| pids_of(bundle))
             .collect();
@@ -1144,7 +1143,7 @@ mod tests {
         }
     }
 
-    fn managers() -> HashSet<i32> {
+    fn managers() -> FxHashSet<i32> {
         [DOCK, STAGE_MANAGER].into_iter().collect()
     }
 

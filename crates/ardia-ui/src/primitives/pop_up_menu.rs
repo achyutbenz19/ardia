@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 use gpui::{App, ClickEvent, SharedString, Window};
@@ -56,11 +57,7 @@ pub fn menu_ids(choices: &[PopUpChoice]) -> Vec<String> {
         .map(|choice| choice.value.as_deref())
         .collect();
     let unique = values.iter().all(Option::is_some)
-        && values
-            .iter()
-            .collect::<std::collections::HashSet<_>>()
-            .len()
-            == values.len();
+        && values.iter().collect::<FxHashSet<_>>().len() == values.len();
     values
         .iter()
         .enumerate()

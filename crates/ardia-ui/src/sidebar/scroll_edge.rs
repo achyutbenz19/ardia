@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use crate::scale::px;
@@ -49,8 +49,8 @@ pub fn span_of(handle: &ScrollHandle) -> Span {
 }
 
 thread_local! {
-    static HANDLES: RefCell<HashMap<String, ScrollHandle>> = RefCell::new(HashMap::new());
-    static SEEN: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
+    static HANDLES: RefCell<FxHashMap<String, ScrollHandle>> = RefCell::new(FxHashMap::default());
+    static SEEN: RefCell<FxHashSet<String>> = RefCell::new(FxHashSet::default());
 }
 
 fn edge_of(key: &str, window: &str) -> bool {

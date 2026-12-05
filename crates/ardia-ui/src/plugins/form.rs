@@ -1,5 +1,4 @@
-use std::collections::HashMap;
-
+use rustc_hash::FxHashMap;
 use serde_json::{Map, Value};
 
 use super::model::{Child, PluginNode};
@@ -110,7 +109,7 @@ pub fn controlled_value_of(field: &PluginNode) -> Option<FormValue> {
 
 pub fn form_values(
     fields: &[PluginNode],
-    edits: &HashMap<String, FormValue>,
+    edits: &FxHashMap<String, FormValue>,
 ) -> Vec<(String, FormValue)> {
     let mut out: Vec<(String, FormValue)> = Vec::new();
     for field in fields {
@@ -165,7 +164,7 @@ mod tests {
         .unwrap();
         let fields = field_nodes(&form);
         assert_eq!(fields.len(), 5);
-        let mut edits = HashMap::new();
+        let mut edits = FxHashMap::default();
         let values = form_values(&fields, &edits);
         assert_eq!(
             values_json(&values),

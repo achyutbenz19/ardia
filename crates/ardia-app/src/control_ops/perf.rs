@@ -1,10 +1,11 @@
+use super::table::socket_methods;
 use std::time::{Duration, Instant};
 
 use serde_json::{Map, Value, json};
 
 use super::devtools::TRANSPORT_LOSS;
 use super::devtools_inspect::{Inspection, SESSION_ENDED};
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use super::targets::{Serving, tab_of, timer};
 use super::trace::{MAX_TRACE_EVENTS, analyze_trace, overall_rating, trace_events_of};
 use crate::coordinator::AppCoordinator;
@@ -435,45 +436,10 @@ fn perf_trace(c: &AppCoordinator, connection: u64, params: Value, done: Done) {
     });
 }
 
-fn insight_param() -> Value {
-    json!({ "type": "string", "enum": INSIGHT_IDS, "description": "Answer only this insight" })
+socket_methods! {
+    old_later( "devtools.perfTrace", false, "Record a performance trace of a tab in its own DevTools session (no emulation or network override of yours is touched) and answer Core Web Vitals with insights: LCP phases, layout-shift culprits, INP phases, long tasks, render-blocking and slow requests. reload needs a tab the command opened", "{tab, durationMs, reloaded, complete, navigation, metrics:{fcp, lcp, ttfb, tbt, inp, cls}, insights:[{id, title, rating, summary, savingsMs, details}], counts, truncated, rating, fieldData}", perf_trace, Some(Duration::from_secs(100)) ),
+    old_now( "devtools.perfInsight", false, "Analyse a trace you already have (a list of trace events, or {traceEvents}) into the same metrics and insights devtools.perfTrace answers", "{navigation, metrics, insights, counts, truncated, rating}", perf_insight ),
 }
-
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "devtools.perfTrace",
-        mutates: false,
-        description: "Record a performance trace of a tab in its own DevTools session (no emulation or network override of yours is touched) and answer Core Web Vitals with insights: LCP phases, layout-shift culprits, INP phases, long tasks, render-blocking and slow requests. reload needs a tab the command opened",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "tab": { "type": "string", "description": "A tab id from windows or tabs.list" },
-                "durationMs": { "type": "integer", "description": "How long to record, in milliseconds (default 5000)", "minimum": 250, "maximum": 30000 },
-                "reload": { "type": "boolean", "description": "Reload the tab at the start so loading metrics are measured; only for a tab the command opened" },
-                "insight": insight_param(),
-                "includeFieldData": { "type": "boolean", "description": "Also ask the public field-data service for real-user metrics of the traced page's origin. Off unless you set it; sends only that origin, never a path or query" },
-                "fieldDataKey": { "type": "string", "description": "Your API key for the field-data service; needed with includeFieldData" },
-                "formFactor": { "type": "string", "enum": ["PHONE", "DESKTOP", "TABLET"], "description": "Field data for one device class; all when left out" }
-            }, "required": ["tab"], "additionalProperties": false })
-        },
-        result: "{tab, durationMs, reloaded, complete, navigation, metrics:{fcp, lcp, ttfb, tbt, inp, cls}, insights:[{id, title, rating, summary, savingsMs, details}], counts, truncated, rating, fieldData}",
-        run: Run::Later(perf_trace),
-        wait: Some(Duration::from_secs(100)),
-    },
-    SocketMethod {
-        name: "devtools.perfInsight",
-        mutates: false,
-        description: "Analyse a trace you already have (a list of trace events, or {traceEvents}) into the same metrics and insights devtools.perfTrace answers",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "trace": { "type": ["array", "object"], "description": "Trace events, or an object with traceEvents" },
-                "insight": insight_param()
-            }, "required": ["trace"], "additionalProperties": false })
-        },
-        result: "{navigation, metrics, insights, counts, truncated, rating}",
-        run: Run::Now(perf_insight),
-        wait: None,
-    },
-];
 
 #[cfg(test)]
 mod tests {

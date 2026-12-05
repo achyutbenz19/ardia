@@ -1,11 +1,10 @@
-use std::collections::HashSet;
-
 use ardia_state::automation_rules::{
     ApprovalRule, Approvals, HOOKS_FILE, approval_for, launch_action_approval,
 };
 use ardia_state::windows::{Toast, ToastKind};
 use ardia_state::{Action, BrowserState, WindowId};
 use ardia_ui::popovers::toast::{TOAST_MS, next_toast_id};
+use rustc_hash::FxHashSet;
 
 use crate::coordinator::AppCoordinator;
 
@@ -15,8 +14,8 @@ const ICON: &str = "lock.fill";
 
 #[derive(Debug, Default)]
 pub struct Notices {
-    offered: Vec<(&'static str, HashSet<String>)>,
-    unshown: Vec<(&'static str, HashSet<String>)>,
+    offered: Vec<(&'static str, FxHashSet<String>)>,
+    unshown: Vec<(&'static str, FxHashSet<String>)>,
     released: bool,
 }
 
@@ -56,13 +55,13 @@ pub fn notice_window(state: &BrowserState) -> Option<WindowId> {
 }
 
 fn entry<'a>(
-    list: &'a mut Vec<(&'static str, HashSet<String>)>,
+    list: &'a mut Vec<(&'static str, FxHashSet<String>)>,
     source: &'static str,
-) -> &'a mut HashSet<String> {
+) -> &'a mut FxHashSet<String> {
     let at = match list.iter().position(|(s, _)| *s == source) {
         Some(at) => at,
         None => {
-            list.push((source, HashSet::new()));
+            list.push((source, FxHashSet::default()));
             list.len() - 1
         }
     };

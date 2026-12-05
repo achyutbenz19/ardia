@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::Instant;
 
 use gpui::{
@@ -22,15 +22,15 @@ pub const FADE_EDGE: f32 = 0.03;
 struct Group {
     reset: String,
     iterations: i32,
-    overflows: HashMap<&'static str, f32>,
+    overflows: FxHashMap<&'static str, f32>,
     started: Instant,
 }
 
 thread_local! {
-    static GROUPS: RefCell<HashMap<String, Group>> = RefCell::new(HashMap::new());
+    static GROUPS: RefCell<FxHashMap<String, Group>> = RefCell::new(FxHashMap::default());
 }
 
-fn max_overflow(overflows: &HashMap<&'static str, f32>) -> f32 {
+fn max_overflow(overflows: &FxHashMap<&'static str, f32>) -> f32 {
     overflows.values().copied().fold(0.0, f32::max)
 }
 
@@ -62,7 +62,7 @@ fn sync_group(key: &str, reset: &str, iterations: i32) {
         let group = groups.entry(key.to_owned()).or_insert_with(|| Group {
             reset: reset.to_owned(),
             iterations,
-            overflows: HashMap::new(),
+            overflows: FxHashMap::default(),
             started: Instant::now(),
         });
         if group.reset != reset || group.iterations != iterations {

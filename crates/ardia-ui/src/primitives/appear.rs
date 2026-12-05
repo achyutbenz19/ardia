@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::Duration;
 
 use gpui::{
@@ -120,7 +120,7 @@ pub fn pose(rise: Rise, t: f32, size: Option<(f32, f32)>) -> Pose {
 }
 
 thread_local! {
-    static SIZES: RefCell<HashMap<ElementId, (f32, f32)>> = RefCell::new(HashMap::new());
+    static SIZES: RefCell<FxHashMap<ElementId, (f32, f32)>> = RefCell::new(FxHashMap::default());
 }
 
 fn measured(id: &ElementId) -> Option<(f32, f32)> {

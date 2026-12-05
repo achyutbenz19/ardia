@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use ardia_state::actions::GroupPatch;
@@ -119,7 +119,7 @@ struct Open {
 }
 
 thread_local! {
-    static OPEN: RefCell<HashMap<String, Open>> = RefCell::new(HashMap::new());
+    static OPEN: RefCell<FxHashMap<String, Open>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn current_icon(state: &BrowserState, target: &Target) -> Option<String> {

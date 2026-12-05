@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
 use ardia_state::WindowId;
@@ -201,14 +201,14 @@ fn section_height(title: &Option<String>, subtitle: &Option<String>) -> f32 {
 struct ListEntries {
     entries: Vec<Entry>,
     rows: Vec<VirtualItem>,
-    first_index_of: HashMap<String, usize>,
+    first_index_of: FxHashMap<String, usize>,
     first_item: Option<usize>,
 }
 
 impl ListEntries {
     fn new(entries: Vec<Entry>) -> Self {
-        let mut first_index_of = HashMap::new();
-        let mut used = HashSet::new();
+        let mut first_index_of = FxHashMap::default();
+        let mut used = FxHashSet::default();
         let mut first_item = None;
         let rows = entries
             .iter()
@@ -299,19 +299,19 @@ pub struct PluginSurfaceView {
     pub instance: String,
     kind: SurfaceKind,
     window_id: WindowId,
-    lists: HashMap<String, ListState>,
-    forms: HashMap<String, HashMap<String, FormValue>>,
-    own: HashMap<String, FormValue>,
-    pending: HashMap<String, (PluginNode, FormValue)>,
-    inputs: HashMap<String, Entity<TextInput>>,
-    latest: HashMap<String, PluginNode>,
-    list_cache: HashMap<String, ListCache>,
-    markdown_cache: HashMap<String, (String, Arc<Vec<Block>>)>,
-    touched: HashSet<String>,
-    list_keys: HashSet<SharedString>,
-    form_of_field: HashMap<String, String>,
-    collapsed: HashMap<String, bool>,
-    closed_items: HashMap<String, bool>,
+    lists: FxHashMap<String, ListState>,
+    forms: FxHashMap<String, FxHashMap<String, FormValue>>,
+    own: FxHashMap<String, FormValue>,
+    pending: FxHashMap<String, (PluginNode, FormValue)>,
+    inputs: FxHashMap<String, Entity<TextInput>>,
+    latest: FxHashMap<String, PluginNode>,
+    list_cache: FxHashMap<String, ListCache>,
+    markdown_cache: FxHashMap<String, (String, Arc<Vec<Block>>)>,
+    touched: FxHashSet<String>,
+    list_keys: FxHashSet<SharedString>,
+    form_of_field: FxHashMap<String, String>,
+    collapsed: FxHashMap<String, bool>,
+    closed_items: FxHashMap<String, bool>,
     registrations: Vec<(usize, usize, Vec<Binding<PluginNode>>)>,
     bindings: Vec<Binding<PluginNode>>,
     menu: Option<Menu>,
@@ -372,19 +372,19 @@ impl PluginSurfaceView {
             instance,
             kind: spec.kind,
             window_id: spec.window,
-            lists: HashMap::new(),
-            forms: HashMap::new(),
-            own: HashMap::new(),
-            pending: HashMap::new(),
-            inputs: HashMap::new(),
-            latest: HashMap::new(),
-            list_cache: HashMap::new(),
-            markdown_cache: HashMap::new(),
-            touched: HashSet::new(),
-            list_keys: HashSet::new(),
-            form_of_field: HashMap::new(),
-            collapsed: HashMap::new(),
-            closed_items: HashMap::new(),
+            lists: FxHashMap::default(),
+            forms: FxHashMap::default(),
+            own: FxHashMap::default(),
+            pending: FxHashMap::default(),
+            inputs: FxHashMap::default(),
+            latest: FxHashMap::default(),
+            list_cache: FxHashMap::default(),
+            markdown_cache: FxHashMap::default(),
+            touched: FxHashSet::default(),
+            list_keys: FxHashSet::default(),
+            form_of_field: FxHashMap::default(),
+            collapsed: FxHashMap::default(),
+            closed_items: FxHashMap::default(),
             registrations: Vec::new(),
             bindings: Vec::new(),
             menu: None,
@@ -2385,8 +2385,8 @@ fn node_json(node: &PluginNode) -> Value {
     Value::Object(fields)
 }
 
-fn register_fields(node: &PluginNode, path: &str, out: &mut HashMap<String, String>) {
-    fn walk(node: &PluginNode, path: &str, form: &str, out: &mut HashMap<String, String>) {
+fn register_fields(node: &PluginNode, path: &str, out: &mut FxHashMap<String, String>) {
+    fn walk(node: &PluginNode, path: &str, form: &str, out: &mut FxHashMap<String, String>) {
         for (index, child) in node.children.iter().enumerate() {
             let Child::Node(inner) = child else {
                 continue;

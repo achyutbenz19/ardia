@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -620,7 +620,7 @@ pub struct Motion {
     shown: bool,
     from: f32,
     since: Option<Instant>,
-    seen: Option<HashSet<String>>,
+    seen: Option<FxHashSet<String>>,
     seen_list: Option<Arc<ardia_state::downloads::DownloadList>>,
     pub flight: Option<Flight>,
 }
@@ -680,7 +680,7 @@ impl Motion {
             return;
         }
         self.seen_list = Some(Arc::clone(&state.downloads));
-        let ids: HashSet<String> = state
+        let ids: FxHashSet<String> = state
             .downloads
             .items()
             .iter()

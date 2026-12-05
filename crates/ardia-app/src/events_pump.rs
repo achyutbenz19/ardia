@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -327,10 +327,10 @@ impl PageBatch {
     }
 }
 
-type MediaReportFrames = HashMap<EngineTabId, HashSet<String>>;
+type MediaReportFrames = FxHashMap<EngineTabId, FxHashSet<String>>;
 
 fn drop_retired_media_reports(events: &mut Vec<crate::counted::Counted<EngineEvent>>) {
-    let mut retired = HashSet::new();
+    let mut retired = FxHashSet::default();
     events.reverse();
     events.retain(|event| match event.get() {
         EngineEvent::DiscardedChanged { tab, .. } => {
@@ -374,7 +374,7 @@ impl AppCoordinator {
         {
             let _counting = overflow.enter();
             drop_retired_media_reports(&mut events);
-            let mut media_report_frames = MediaReportFrames::new();
+            let mut media_report_frames = MediaReportFrames::default();
             for event in &events {
                 if let EngineEvent::PageMessage { tab, message } = event.get()
                     && message.kind == "nowPlaying"

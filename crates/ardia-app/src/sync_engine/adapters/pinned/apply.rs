@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
 use ardia_state::closed::{ParkedGroup, ParkedPins, ParkedTab};
@@ -75,9 +75,9 @@ fn by_slot(a: &Slot, z: &Slot) -> std::cmp::Ordering {
 }
 
 struct Ids {
-    tab_of_key: HashMap<String, String>,
-    group_of_key: HashMap<String, String>,
-    key_of_local: HashMap<String, String>,
+    tab_of_key: FxHashMap<String, String>,
+    group_of_key: FxHashMap<String, String>,
+    key_of_local: FxHashMap<String, String>,
 }
 
 impl Ids {
@@ -154,7 +154,7 @@ pub fn adopt_parked(
         Arc::make_mut(&mut s.tabs).insert(id.clone(), Arc::new(tab));
         made.push((p.group_id.clone(), id));
     }
-    let group_ids: HashMap<String, GroupId> = parked
+    let group_ids: FxHashMap<String, GroupId> = parked
         .groups
         .iter()
         .map(|g| (g.id.clone(), new_group_id()))
@@ -281,7 +281,7 @@ pub fn park_back(
 }
 
 fn remove_quietly(s: &mut BrowserState, ids: &[TabId]) {
-    let gone: HashSet<TabId> = ids
+    let gone: std::collections::HashSet<TabId> = ids
         .iter()
         .filter(|id| s.split_of(id.as_str()).is_none())
         .cloned()
@@ -371,13 +371,13 @@ pub fn pinned_state(
         }
     }
     let new_pin_window = if shown { home.clone() } else { park.clone() };
-    let scope: HashSet<WindowId> = [home.clone(), park.clone()].into_iter().collect();
+    let scope: FxHashSet<WindowId> = [home.clone(), park.clone()].into_iter().collect();
     let mut ids = Ids {
-        tab_of_key: HashMap::new(),
-        group_of_key: HashMap::new(),
-        key_of_local: HashMap::new(),
+        tab_of_key: FxHashMap::default(),
+        group_of_key: FxHashMap::default(),
+        key_of_local: FxHashMap::default(),
     };
-    let pinned_member: HashSet<TabId> = s
+    let pinned_member: FxHashSet<TabId> = s
         .groups
         .values()
         .filter(|g| g.pinned && g.profile_id == *profile)
@@ -424,8 +424,8 @@ pub fn pinned_state(
     let mut pins: IndexMap<String, PinValue> = IndexMap::new();
     let mut group_values: IndexMap<String, Look> = IndexMap::new();
     let mut nest_values: IndexMap<String, Look> = IndexMap::new();
-    let mut awaiting: HashMap<String, String> = HashMap::new();
-    let mut had_group: HashSet<String> = s
+    let mut awaiting: FxHashMap<String, String> = FxHashMap::default();
+    let mut had_group: FxHashSet<String> = s
         .groups
         .values()
         .filter(|g| g.profile_id == *profile)
@@ -494,7 +494,7 @@ pub fn pinned_state(
         .chain(nest_values.keys())
         .cloned()
         .collect();
-    let mut parent_group: HashMap<String, Option<String>> = HashMap::new();
+    let mut parent_group: FxHashMap<String, Option<String>> = FxHashMap::default();
     for id in &all {
         let p = nest_values.get(id).and_then(|n| n.p.clone());
         let parent = match p {
@@ -505,10 +505,10 @@ pub fn pinned_state(
     }
     let mut sorted: Vec<&String> = all.iter().collect();
     sorted.sort_by_key(|id| ids.key_of(id));
-    let mut rooted: HashSet<String> = HashSet::new();
+    let mut rooted: FxHashSet<String> = FxHashSet::default();
     for start in sorted {
         let mut path: Vec<String> = Vec::new();
-        let mut on_path: HashMap<String, usize> = HashMap::new();
+        let mut on_path: FxHashMap<String, usize> = FxHashMap::default();
         let mut at = Some(start.clone());
         while let Some(cur) = at.clone() {
             if rooted.contains(&cur) {
@@ -606,8 +606,8 @@ pub fn pinned_state(
         }
     }));
     area_slots.sort_by(by_slot);
-    let mut kids: HashMap<String, Vec<Slot>> = HashMap::new();
-    let mut placed_groups: HashSet<String> = HashSet::new();
+    let mut kids: FxHashMap<String, Vec<Slot>> = FxHashMap::default();
+    let mut placed_groups: FxHashSet<String> = FxHashSet::default();
     let mut members: Vec<(Slot, Vec<String>)> = pins
         .iter()
         .filter_map(|(id, v)| {
@@ -643,7 +643,7 @@ pub fn pinned_state(
     }
     let mut tree: Vec<Slot> = Vec::new();
     let mut member_ids: Vec<String> = Vec::new();
-    let mut member_range: HashMap<String, (usize, usize)> = HashMap::new();
+    let mut member_range: FxHashMap<String, (usize, usize)> = FxHashMap::default();
     let mut visiting: Vec<(Slot, bool)> = area_slots
         .iter()
         .rev()
@@ -911,7 +911,7 @@ pub fn pinned_state(
             Arc::make_mut(w).tab_ids.push(TabId::new(id.as_str()));
         }
     }
-    let standalone: HashSet<TabId> = tile_order
+    let standalone: std::collections::HashSet<TabId> = tile_order
         .iter()
         .filter(|id| s.tabs.get(id.as_str()).is_some_and(|t| t.pin.is_some()))
         .map(|id| TabId::new(id.as_str()))
@@ -930,7 +930,7 @@ pub fn pinned_state(
         .map(|(k, g)| (k.clone(), g.clone()))
         .collect();
     merged.extend(regular);
-    let in_group: HashSet<String> = member_order
+    let in_group: FxHashSet<String> = member_order
         .values()
         .flatten()
         .filter(|id| s.tabs.contains_key(id.as_str()))
@@ -959,7 +959,7 @@ pub fn pinned_state(
     }
     merged.retain(|_, g| g.profile_id != *profile || !g.tab_ids.is_empty());
     s.groups = Arc::new(merged);
-    let mut copied: HashMap<String, String> = HashMap::new();
+    let mut copied: FxHashMap<String, String> = FxHashMap::default();
     let mut pinned_here: Vec<(GroupId, usize)> = s
         .groups
         .values()
@@ -1061,7 +1061,7 @@ pub fn pinned_state(
         .filter(|x| !x.group)
         .map(|x| copied.get(&x.id).cloned().unwrap_or_else(|| x.id.clone()))
         .collect();
-    let rank: HashMap<&str, usize> = sequence
+    let rank: FxHashMap<&str, usize> = sequence
         .iter()
         .enumerate()
         .map(|(i, id)| (id.as_str(), i))

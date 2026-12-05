@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use std::sync::Arc;
 
 use ardia_state::live::{
@@ -9,8 +10,7 @@ use super::kit::{
     ANY_WINDOW, PAGE_BYTE_BUDGET, bad, didnt, expect, failed, now, page, profile_arg, refused,
     shown, window_or_focused,
 };
-use super::old;
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 use crate::live::LiveHub;
@@ -533,104 +533,16 @@ fn open(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
     };
     Ok(json!({ "tab": tab, "window": w.id }))
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "live.list",
-        mutates: false,
-        description: "Live folders (pull requests, documents) with their status and counts, and the connected accounts",
-        params: || old::params("live.list"),
-        result: "{folders: [{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}], accounts}",
-        run: Run::Now(list),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.items",
-        mutates: false,
-        description: "A live folder's items, a page at a time: listed, then hidden, then recently completed, each with whether it's unread",
-        params: || old::params("live.items"),
-        result: "{items: [{item, shown, unread, completed}], total, nextOffset}",
-        run: Run::Now(items),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.create",
-        mutates: true,
-        description: "Make a live folder in a profile's sidebar; it fetches at once",
-        params: || old::params("live.create"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Now(create),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.update",
-        mutates: true,
-        description: "Rename a live folder or change its icon, colour, sources, filters and options",
-        params: || old::params("live.update"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Now(update),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.remove",
-        mutates: true,
-        description: "Delete a live folder and close the tabs opened from it",
-        params: || old::params("live.remove"),
-        result: "{ok}",
-        run: Run::Now(remove),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.refresh",
-        mutates: true,
-        description: "Fetch a live folder now, bringing back the items hidden in it",
-        params: || old::params("live.refresh"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Later(refresh),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.hide",
-        mutates: true,
-        description: "Hide items from a live folder until it's refreshed by hand",
-        params: || old::params("live.hide"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Now(hide),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.unhide",
-        mutates: true,
-        description: "Show a live folder's hidden items again",
-        params: || old::params("live.unhide"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Now(unhide),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.markRead",
-        mutates: true,
-        description: "Mark a live folder's items read; all of them when items is left out",
-        params: || old::params("live.markRead"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Now(mark_read),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.setRepoHidden",
-        mutates: true,
-        description: "Hide or show a repository's pull requests in a folder",
-        params: || old::params("live.setRepoHidden"),
-        result: "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}",
-        run: Run::Now(set_repo_hidden),
-        wait: None,
-    },
-    SocketMethod {
-        name: "live.open",
-        mutates: true,
-        description: "Open a live folder's item as a tab in a window showing its profile",
-        params: || old::params("live.open"),
-        result: "{tab, window}",
-        run: Run::Now(open),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "live.list", false, "Live folders (pull requests, documents) with their status and counts, and the connected accounts", "{folders: [{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}], accounts}", list ),
+    old_now( "live.items", false, "A live folder's items, a page at a time: listed, then hidden, then recently completed, each with whether it's unread", "{items: [{item, shown, unread, completed}], total, nextOffset}", items ),
+    old_now( "live.create", true, "Make a live folder in a profile's sidebar; it fetches at once", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", create ),
+    old_now( "live.update", true, "Rename a live folder or change its icon, colour, sources, filters and options", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", update ),
+    old_now( "live.remove", true, "Delete a live folder and close the tabs opened from it", "{ok}", remove ),
+    old_later( "live.refresh", true, "Fetch a live folder now, bringing back the items hidden in it", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", refresh, None ),
+    old_now( "live.hide", true, "Hide items from a live folder until it's refreshed by hand", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", hide ),
+    old_now( "live.unhide", true, "Show a live folder's hidden items again", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", unhide ),
+    old_now( "live.markRead", true, "Mark a live folder's items read; all of them when items is left out", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", mark_read ),
+    old_now( "live.setRepoHidden", true, "Hide or show a repository's pull requests in a folder", "{id, profile, kind, name, sources, filters, status, items, unread, hidden, …}", set_repo_hidden ),
+    old_now( "live.open", true, "Open a live folder's item as a tab in a window showing its profile", "{tab, window}", open ),
+}

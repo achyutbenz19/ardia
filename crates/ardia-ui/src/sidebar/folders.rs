@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -86,7 +86,7 @@ pub fn plural_tabs(count: usize) -> String {
 
 pub fn tile_cells(tiles: &[Arc<Tab>]) -> Vec<TileCell> {
     let mut out: Vec<TileCell> = Vec::new();
-    let mut at: HashMap<String, usize> = HashMap::new();
+    let mut at: FxHashMap<String, usize> = FxHashMap::default();
     for tab in tiles {
         match tab.pin.as_ref().and_then(TabPin::folder) {
             None => out.push(TileCell::Tab(Arc::clone(tab))),
@@ -110,7 +110,7 @@ pub fn tile_cells(tiles: &[Arc<Tab>]) -> Vec<TileCell> {
 }
 
 pub fn cell_count(tiles: &[Arc<Tab>]) -> usize {
-    let mut folders: HashSet<&str> = HashSet::new();
+    let mut folders: FxHashSet<&str> = FxHashSet::default();
     tiles
         .iter()
         .filter(|tab| match tab.pin.as_ref().and_then(TabPin::folder) {

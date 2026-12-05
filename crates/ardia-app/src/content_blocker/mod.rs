@@ -2,7 +2,7 @@ pub mod menu_pick;
 pub mod pick;
 pub mod scripts;
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
@@ -47,17 +47,17 @@ struct PickerDocument {
 #[derive(Default)]
 pub struct BlockerBook {
     extension: Option<Option<PathBuf>>,
-    loaded: HashMap<EngineProfileId, String>,
-    pages: HashMap<EngineProfileId, (EngineWindowId, EngineTabId)>,
-    locks: HashMap<EngineProfileId, ProfileLock>,
-    idle_deadlines: HashMap<EngineProfileId, Instant>,
-    idle_watching: HashSet<EngineProfileId>,
+    loaded: FxHashMap<EngineProfileId, String>,
+    pages: FxHashMap<EngineProfileId, (EngineWindowId, EngineTabId)>,
+    locks: FxHashMap<EngineProfileId, ProfileLock>,
+    idle_deadlines: FxHashMap<EngineProfileId, Instant>,
+    idle_watching: FxHashSet<EngineProfileId>,
     default_profile: Option<EngineProfileId>,
     default_settled: bool,
     waiting: Vec<EngineProfileId>,
     view: Option<ContentBlockerView>,
-    session: HashMap<ProfileId, Vec<String>>,
-    picking: HashSet<TabId>,
+    session: FxHashMap<ProfileId, Vec<String>>,
+    picking: FxHashSet<TabId>,
     keys: Option<Arc<PickerKeys>>,
     fail_next: bool,
     idle_timer_fails: bool,
@@ -1165,7 +1165,7 @@ impl AppCoordinator {
         let Some(current) = state.tab(tab.as_str()).cloned() else {
             return;
         };
-        let session: HashSet<String> = self
+        let session: FxHashSet<String> = self
             .bridge
             .lock()
             .blocker

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::hash::Hash;
 
 use ardia_engine::EngineProfileId;
@@ -6,15 +6,15 @@ use ardia_state::ProfileId;
 
 #[derive(Clone, Debug)]
 pub struct BiMap<A, B> {
-    forward: HashMap<A, B>,
-    backward: HashMap<B, A>,
+    forward: FxHashMap<A, B>,
+    backward: FxHashMap<B, A>,
 }
 
 impl<A, B> Default for BiMap<A, B> {
     fn default() -> Self {
         Self {
-            forward: HashMap::new(),
-            backward: HashMap::new(),
+            forward: FxHashMap::default(),
+            backward: FxHashMap::default(),
         }
     }
 }
@@ -103,9 +103,9 @@ impl ProfileOwner {
 
 #[derive(Clone, Debug, Default)]
 pub struct ProfileMap {
-    engine: HashMap<ProfileId, EngineProfileId>,
-    owners: HashMap<EngineProfileId, ProfileOwner>,
-    epochs: HashMap<EngineProfileId, u64>,
+    engine: FxHashMap<ProfileId, EngineProfileId>,
+    owners: FxHashMap<EngineProfileId, ProfileOwner>,
+    epochs: FxHashMap<EngineProfileId, u64>,
     next_epoch: u64,
 }
 

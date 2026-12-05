@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -28,7 +28,7 @@ pub(super) struct SitePanelRun {
     tab: TabId,
     a: String,
     b: String,
-    engine_values: Arc<Mutex<HashMap<String, String>>>,
+    engine_values: Arc<Mutex<FxHashMap<String, String>>>,
     user_set_on: RefCell<Option<String>>,
 }
 
@@ -37,7 +37,7 @@ fn site_panel_start() -> (Lab, SitePanelRun) {
     let a = lab.origin("panel-a");
     let b = lab.origin("panel-b");
     let tab = lab.open(&format!("{a}/"));
-    let engine_values = Arc::new(Mutex::new(HashMap::from([
+    let engine_values = Arc::new(Mutex::new(FxHashMap::from_iter([
         (a.clone(), "block".to_owned()),
         (b.clone(), "allow".to_owned()),
     ])));
@@ -259,11 +259,11 @@ fn class1_find_selection_after_navigation() {
     );
 }
 
-type Seen = Arc<Mutex<HashMap<String, (u64, u64)>>>;
+type Seen = Arc<Mutex<FxHashMap<String, (u64, u64)>>>;
 
 pub(super) struct TargetsRun {
     tabs: Vec<TabId>,
-    homes: Arc<Mutex<HashMap<String, Vec<u64>>>>,
+    homes: Arc<Mutex<FxHashMap<String, Vec<u64>>>>,
     seen: Seen,
     broken: Arc<Mutex<Vec<Broken>>>,
 }
@@ -335,8 +335,8 @@ fn targets_start() -> (Lab, TargetsRun) {
     });
     let run = TargetsRun {
         tabs,
-        homes: Arc::new(Mutex::new(HashMap::new())),
-        seen: Arc::new(Mutex::new(HashMap::new())),
+        homes: Arc::new(Mutex::new(FxHashMap::default())),
+        seen: Arc::new(Mutex::new(FxHashMap::default())),
         broken: Arc::new(Mutex::new(Vec::new())),
     };
     note_homes(&lab, &run);

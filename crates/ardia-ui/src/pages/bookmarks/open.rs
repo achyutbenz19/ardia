@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 use ardia_state::splits::SplitSide;
@@ -43,7 +43,7 @@ fn window_facts(
     (private, profile, active)
 }
 
-fn newest_window(host: &Arc<dyn UiHost>, before: &HashSet<WindowId>) -> Option<WindowId> {
+fn newest_window(host: &Arc<dyn UiHost>, before: &FxHashSet<WindowId>) -> Option<WindowId> {
     let state = host.store().snapshot();
     state
         .window_order
@@ -59,7 +59,7 @@ fn open_window(
     profile: Option<ProfileId>,
     url: &str,
 ) -> Option<WindowId> {
-    let before: HashSet<WindowId> = host
+    let before: FxHashSet<WindowId> = host
         .store()
         .snapshot()
         .window_order
@@ -139,7 +139,7 @@ fn tab_after(
     let index = after
         .and_then(|after| ids.iter().position(|id| id == after))
         .map(|at| at + 1);
-    let before: HashSet<TabId> = ids.iter().cloned().collect();
+    let before: FxHashSet<TabId> = ids.iter().cloned().collect();
     host.dispatch(Action::NewTab {
         window: window.clone(),
         tab: NewTab {
@@ -210,7 +210,7 @@ pub fn open_links(
         made.extend(open_in_order(host, &created, rest, active));
         return made;
     }
-    let before: HashSet<TabId> = host
+    let before: FxHashSet<TabId> = host
         .store()
         .snapshot()
         .window(window.as_str())

@@ -1,3 +1,5 @@
+#[cfg(test)]
+use rustc_hash::FxHashSet;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -583,7 +585,7 @@ mod tests {
 
     #[test]
     fn every_tally_is_sent_under_a_name_of_its_own() {
-        let names: std::collections::HashSet<&str> = Tally::ALL.iter().map(|t| t.field()).collect();
+        let names: FxHashSet<&str> = Tally::ALL.iter().map(|t| t.field()).collect();
         assert_eq!(names.len(), Tally::ALL.len());
         assert!(names.contains("drops_gap_under_pinned_group"));
     }

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{OnceLock, Weak};
 
 use ardia_engine::{EngineEvent, PageScrollAck, PageViewQuery};
@@ -52,8 +52,8 @@ impl Owner {
 pub struct PageSwipes {
     tracker: SwipeTracker,
     owner: Owner,
-    queued: HashMap<WindowId, Vec<PageSwipe>>,
-    lists: HashSet<WindowId>,
+    queued: FxHashMap<WindowId, Vec<PageSwipe>>,
+    lists: FxHashSet<WindowId>,
 }
 
 fn swipes() -> &'static Mutex<PageSwipes> {
@@ -83,7 +83,7 @@ pub fn swipe_availability(
 
 pub const MAX_QUEUED: usize = 64;
 
-fn enqueue(queued: &mut HashMap<WindowId, Vec<PageSwipe>>, window: WindowId, swipe: PageSwipe) {
+fn enqueue(queued: &mut FxHashMap<WindowId, Vec<PageSwipe>>, window: WindowId, swipe: PageSwipe) {
     let list = queued.entry(window).or_default();
     if list.len() >= MAX_QUEUED {
         list.remove(0);
@@ -93,7 +93,7 @@ fn enqueue(queued: &mut HashMap<WindowId, Vec<PageSwipe>>, window: WindowId, swi
 
 struct Lookup<'a> {
     me: &'a AppCoordinator,
-    lists: &'a HashSet<WindowId>,
+    lists: &'a FxHashSet<WindowId>,
     begin: Option<SwipeBegin>,
 }
 
@@ -512,7 +512,7 @@ mod tests {
 
     #[test]
     fn queued_swipes_stay_bounded() {
-        let mut queued = HashMap::new();
+        let mut queued = FxHashMap::default();
         let window = WindowId::new("w");
         for i in 0..(MAX_QUEUED + 5) {
             enqueue(

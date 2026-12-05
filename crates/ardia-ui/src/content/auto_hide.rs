@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::scale::px;
@@ -130,8 +130,8 @@ pub fn label_fade(p: f32) -> f32 {
 }
 
 thread_local! {
-    static SHOWN: RefCell<HashMap<WindowId, TabId>> = RefCell::new(HashMap::new());
-    static MOTION: RefCell<HashMap<WindowId, HideMotion>> = RefCell::new(HashMap::new());
+    static SHOWN: RefCell<FxHashMap<WindowId, TabId>> = RefCell::new(FxHashMap::default());
+    static MOTION: RefCell<FxHashMap<WindowId, HideMotion>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &WindowId) {

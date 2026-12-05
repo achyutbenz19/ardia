@@ -1,6 +1,5 @@
-use std::collections::HashMap;
-
 use ardia_engine::{EngineTabId, PageMessage, Services, TabCommand};
+use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
 
 use crate::coordinator::AppCoordinator;
@@ -33,8 +32,8 @@ struct Sender {
 
 #[derive(Default)]
 pub(crate) struct Book {
-    by_wire: HashMap<String, Sender>,
-    by_sender: HashMap<Sender, String>,
+    by_wire: FxHashMap<String, Sender>,
+    by_sender: FxHashMap<Sender, String>,
     sequence: u64,
 }
 

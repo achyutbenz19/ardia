@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -686,7 +687,7 @@ fn merged_image(
     {
         return None;
     }
-    let mut pages: std::collections::HashMap<usize, &[u8]> = main
+    let mut pages: FxHashMap<usize, &[u8]> = main
         .chunks(page)
         .enumerate()
         .map(|(index, bytes)| (index + 1, bytes))
@@ -701,7 +702,7 @@ fn merged_image(
             && sum == (be_word(wal, 24), be_word(wal, 28))
         {
             let salt = &wal[16..24];
-            let mut pending: std::collections::HashMap<usize, &[u8]> = Default::default();
+            let mut pending: FxHashMap<usize, &[u8]> = Default::default();
             let mut at = HEADER;
             while at + FRAME + page <= wal.len() && &wal[at + 8..at + 16] == salt {
                 sum = wal_checksum(wal, at, at + 8, big, sum);

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::ffi::c_void;
 use std::ptr::NonNull;
 
@@ -19,16 +19,16 @@ struct Owned {
 
 #[derive(Default)]
 struct NativeOwners {
-    views: HashMap<usize, Owned>,
+    views: FxHashMap<usize, Owned>,
 }
 
 impl Global for NativeOwners {}
 
 #[derive(Default)]
 pub struct NativeViews {
-    slots: HashMap<(TabId, bool), usize>,
+    slots: FxHashMap<(TabId, bool), usize>,
     retired_seen: u64,
-    refused: std::collections::HashSet<usize>,
+    refused: FxHashSet<usize>,
 }
 
 const RETIRED_KEPT: usize = 1024;
@@ -79,13 +79,14 @@ struct Held {
     wake: Option<(WindowId, futures::channel::oneshot::Sender<()>)>,
 }
 
-static HELD_ELSEWHERE: std::sync::Mutex<Option<HashMap<usize, Held>>> = std::sync::Mutex::new(None);
+static HELD_ELSEWHERE: std::sync::Mutex<Option<FxHashMap<usize, Held>>> =
+    std::sync::Mutex::new(None);
 
-fn with_held<R>(run: impl FnOnce(&mut HashMap<usize, Held>) -> R) -> R {
+fn with_held<R>(run: impl FnOnce(&mut FxHashMap<usize, Held>) -> R) -> R {
     let mut held = HELD_ELSEWHERE
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
-    run(held.get_or_insert_with(HashMap::new))
+    run(held.get_or_insert_with(FxHashMap::default))
 }
 
 pub fn set_held_elsewhere(

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::time::{Duration, Instant};
 
 use ardia_engine::EngineTabId;
@@ -23,7 +23,7 @@ pub(crate) struct StrayRewrite {
 impl AppCoordinator {
     fn with_stray_rewrites<R>(
         &self,
-        run: impl FnOnce(&mut HashMap<EngineTabId, StrayRewrite>) -> R,
+        run: impl FnOnce(&mut FxHashMap<EngineTabId, StrayRewrite>) -> R,
     ) -> R {
         run(&mut self.bridge.lock().stray_rewrites)
     }

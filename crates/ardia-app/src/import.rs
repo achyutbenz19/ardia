@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::path::{Path, PathBuf};
 
 use ardia_import_core::BookmarkNode;
@@ -98,261 +99,66 @@ impl BrowserDefinition {
     }
 }
 
-const fn chromium(
-    id: &'static str,
-    name: &'static str,
-    bundle_ids: &'static [&'static str],
-    data_path: &'static str,
-    keychain: (&'static str, &'static str),
-) -> BrowserDefinition {
-    BrowserDefinition {
-        id,
-        name,
-        family: Family::Chromium,
-        bundle_ids,
-        data_path: Some(data_path),
-        linux_path: None,
-        keychain: Some(keychain),
-        root_is_profile: false,
-        sidebar: ImportSidebar::None,
-    }
+const K_CR: (&str, &str) = ("Chrome Safe Storage", "Chrome");
+const K_ED: (&str, &str) = ("Microsoft Edge Safe Storage", "Microsoft Edge");
+const K_BR: (&str, &str) = ("Brave Safe Storage", "Brave");
+const K_OP: (&str, &str) = ("Opera Safe Storage", "Opera");
+const K_VV: (&str, &str) = ("Vivaldi Safe Storage", "Vivaldi");
+
+macro_rules! opt {
+    (_) => {
+        None
+    };
+    ($v:expr) => {
+        Some($v)
+    };
 }
 
-const fn linux(mut definition: BrowserDefinition, path: &'static str) -> BrowserDefinition {
-    definition.linux_path = Some(path);
-    definition
+macro_rules! browser_defs {
+    ($( $id:literal => $name:literal, $fam:ident, $b:expr, $data:tt, $lnx:tt, $key:tt, $root:expr, $sb:ident; )*) => {
+        [$(BrowserDefinition {
+            id: $id,
+            name: $name,
+            family: Family::$fam,
+            bundle_ids: $b,
+            data_path: opt!($data),
+            linux_path: opt!($lnx),
+            keychain: opt!($key),
+            root_is_profile: $root,
+            sidebar: ImportSidebar::$sb,
+        }),*]
+    };
 }
 
-const fn root_profile(mut definition: BrowserDefinition) -> BrowserDefinition {
-    definition.root_is_profile = true;
-    definition
-}
-
-pub const BROWSERS: [BrowserDefinition; 27] = [
-    linux(
-        chromium(
-            "chrome",
-            "Google Chrome",
-            &["com.google.Chrome"],
-            "Google/Chrome",
-            ("Chrome Safe Storage", "Chrome"),
-        ),
-        ".config/google-chrome",
-    ),
-    BrowserDefinition {
-        id: "arc",
-        name: "Arc",
-        family: Family::Arc,
-        bundle_ids: &["company.thebrowser.Browser"],
-        data_path: Some("Arc/User Data"),
-        linux_path: Some(".config/arc"),
-        keychain: Some(("Arc Safe Storage", "Arc")),
-        root_is_profile: false,
-        sidebar: ImportSidebar::Arc,
-    },
-    linux(
-        chromium(
-            "dia",
-            "Dia",
-            &["company.thebrowser.dia"],
-            "Dia/User Data",
-            ("Dia Safe Storage", "Dia"),
-        ),
-        ".config/dia",
-    ),
-    BrowserDefinition {
-        id: "safari",
-        name: "Safari",
-        family: Family::Safari,
-        bundle_ids: &["com.apple.Safari"],
-        data_path: None,
-        linux_path: None,
-        keychain: None,
-        root_is_profile: false,
-        sidebar: ImportSidebar::None,
-    },
-    BrowserDefinition {
-        id: "firefox",
-        name: "Firefox",
-        family: Family::Firefox,
-        bundle_ids: &["org.mozilla.firefox"],
-        data_path: Some("Firefox"),
-        linux_path: Some(".mozilla/firefox"),
-        keychain: None,
-        root_is_profile: false,
-        sidebar: ImportSidebar::None,
-    },
-    BrowserDefinition {
-        id: "zen",
-        name: "Zen",
-        family: Family::Firefox,
-        bundle_ids: &["app.zen-browser.zen"],
-        data_path: Some("zen"),
-        linux_path: Some(".zen"),
-        keychain: None,
-        root_is_profile: false,
-        sidebar: ImportSidebar::Zen,
-    },
-    linux(
-        chromium(
-            "edge",
-            "Microsoft Edge",
-            &["com.microsoft.edgemac"],
-            "Microsoft Edge",
-            ("Microsoft Edge Safe Storage", "Microsoft Edge"),
-        ),
-        ".config/microsoft-edge",
-    ),
-    chromium(
-        "edgeBeta",
-        "Microsoft Edge Beta",
-        &["com.microsoft.edgemac.Beta"],
-        "Microsoft Edge Beta",
-        ("Microsoft Edge Safe Storage", "Microsoft Edge"),
-    ),
-    chromium(
-        "edgeDev",
-        "Microsoft Edge Dev",
-        &["com.microsoft.edgemac.Dev"],
-        "Microsoft Edge Dev",
-        ("Microsoft Edge Safe Storage", "Microsoft Edge"),
-    ),
-    chromium(
-        "edgeCanary",
-        "Microsoft Edge Canary",
-        &["com.microsoft.edgemac.Canary"],
-        "Microsoft Edge Canary",
-        ("Microsoft Edge Safe Storage", "Microsoft Edge"),
-    ),
-    linux(
-        chromium(
-            "brave",
-            "Brave",
-            &["com.brave.Browser"],
-            "BraveSoftware/Brave-Browser",
-            ("Brave Safe Storage", "Brave"),
-        ),
-        ".config/BraveSoftware/Brave-Browser",
-    ),
-    chromium(
-        "braveBeta",
-        "Brave Beta",
-        &["com.brave.Browser.beta"],
-        "BraveSoftware/Brave-Browser-Beta",
-        ("Brave Safe Storage", "Brave"),
-    ),
-    chromium(
-        "braveNightly",
-        "Brave Nightly",
-        &["com.brave.Browser.nightly"],
-        "BraveSoftware/Brave-Browser-Nightly",
-        ("Brave Safe Storage", "Brave"),
-    ),
-    chromium(
-        "braveDev",
-        "Brave Dev",
-        &["com.brave.Browser.dev"],
-        "BraveSoftware/Brave-Browser-Dev",
-        ("Brave Safe Storage", "Brave"),
-    ),
-    chromium(
-        "braveOrigin",
-        "Brave Origin",
-        &["com.brave.Browser.origin"],
-        "BraveSoftware/Brave-Origin",
-        ("Brave Safe Storage", "Brave"),
-    ),
-    chromium(
-        "braveOriginBeta",
-        "Brave Origin Beta",
-        &["com.brave.Browser.origin.beta"],
-        "BraveSoftware/Brave-Origin-Beta",
-        ("Brave Safe Storage", "Brave"),
-    ),
-    chromium(
-        "braveOriginNightly",
-        "Brave Origin Nightly",
-        &["com.brave.Browser.origin.nightly"],
-        "BraveSoftware/Brave-Origin-Nightly",
-        ("Brave Safe Storage", "Brave"),
-    ),
-    chromium(
-        "helium",
-        "Helium",
-        &["net.imput.helium"],
-        "net.imput.helium",
-        ("Helium Storage Key", "Helium"),
-    ),
-    root_profile(chromium(
-        "opera",
-        "Opera",
-        &["com.operasoftware.Opera"],
-        "com.operasoftware.Opera",
-        ("Opera Safe Storage", "Opera"),
-    )),
-    root_profile(chromium(
-        "operaGX",
-        "Opera GX",
-        &["com.operasoftware.OperaGX"],
-        "com.operasoftware.OperaGX",
-        ("Opera Safe Storage", "Opera"),
-    )),
-    linux(
-        chromium(
-            "vivaldi",
-            "Vivaldi",
-            &["com.vivaldi.Vivaldi"],
-            "Vivaldi",
-            ("Vivaldi Safe Storage", "Vivaldi"),
-        ),
-        ".config/vivaldi",
-    ),
-    chromium(
-        "vivaldiSnapshot",
-        "Vivaldi Snapshot",
-        &["com.vivaldi.Vivaldi.snapshot"],
-        "Vivaldi Snapshot",
-        ("Vivaldi Safe Storage", "Vivaldi"),
-    ),
-    chromium(
-        "island",
-        "Island",
-        &["io.island.Island", "com.island.Island"],
-        "Island",
-        ("Island Safe Storage", "Island"),
-    ),
-    chromium(
-        "chromeBeta",
-        "Google Chrome Beta",
-        &["com.google.Chrome.beta"],
-        "Google/Chrome Beta",
-        ("Chrome Safe Storage", "Chrome"),
-    ),
-    chromium(
-        "chromeDev",
-        "Google Chrome Dev",
-        &["com.google.Chrome.dev"],
-        "Google/Chrome Dev",
-        ("Chrome Safe Storage", "Chrome"),
-    ),
-    chromium(
-        "chromeCanary",
-        "Google Chrome Canary",
-        &["com.google.Chrome.canary"],
-        "Google/Chrome Canary",
-        ("Chrome Safe Storage", "Chrome"),
-    ),
-    linux(
-        chromium(
-            "chromium",
-            "Chromium",
-            &["org.chromium.Chromium"],
-            "Chromium",
-            ("Chromium Safe Storage", "Chromium"),
-        ),
-        ".config/chromium",
-    ),
-];
+pub const BROWSERS: [BrowserDefinition; 27] = browser_defs! {
+    "chrome" => "Google Chrome", Chromium, &["com.google.Chrome"], "Google/Chrome", ".config/google-chrome", K_CR, false, None;
+    "arc" => "Arc", Arc, &["company.thebrowser.Browser"], "Arc/User Data", ".config/arc", ("Arc Safe Storage", "Arc"), false, Arc;
+    "dia" => "Dia", Chromium, &["company.thebrowser.dia"], "Dia/User Data", ".config/dia", ("Dia Safe Storage", "Dia"), false, None;
+    "safari" => "Safari", Safari, &["com.apple.Safari"], _, _, _, false, None;
+    "firefox" => "Firefox", Firefox, &["org.mozilla.firefox"], "Firefox", ".mozilla/firefox", _, false, None;
+    "zen" => "Zen", Firefox, &["app.zen-browser.zen"], "zen", ".zen", _, false, Zen;
+    "edge" => "Microsoft Edge", Chromium, &["com.microsoft.edgemac"], "Microsoft Edge", ".config/microsoft-edge", K_ED, false, None;
+    "edgeBeta" => "Microsoft Edge Beta", Chromium, &["com.microsoft.edgemac.Beta"], "Microsoft Edge Beta", _, K_ED, false, None;
+    "edgeDev" => "Microsoft Edge Dev", Chromium, &["com.microsoft.edgemac.Dev"], "Microsoft Edge Dev", _, K_ED, false, None;
+    "edgeCanary" => "Microsoft Edge Canary", Chromium, &["com.microsoft.edgemac.Canary"], "Microsoft Edge Canary", _, K_ED, false, None;
+    "brave" => "Brave", Chromium, &["com.brave.Browser"], "BraveSoftware/Brave-Browser", ".config/BraveSoftware/Brave-Browser", K_BR, false, None;
+    "braveBeta" => "Brave Beta", Chromium, &["com.brave.Browser.beta"], "BraveSoftware/Brave-Browser-Beta", _, K_BR, false, None;
+    "braveNightly" => "Brave Nightly", Chromium, &["com.brave.Browser.nightly"], "BraveSoftware/Brave-Browser-Nightly", _, K_BR, false, None;
+    "braveDev" => "Brave Dev", Chromium, &["com.brave.Browser.dev"], "BraveSoftware/Brave-Browser-Dev", _, K_BR, false, None;
+    "braveOrigin" => "Brave Origin", Chromium, &["com.brave.Browser.origin"], "BraveSoftware/Brave-Origin", _, K_BR, false, None;
+    "braveOriginBeta" => "Brave Origin Beta", Chromium, &["com.brave.Browser.origin.beta"], "BraveSoftware/Brave-Origin-Beta", _, K_BR, false, None;
+    "braveOriginNightly" => "Brave Origin Nightly", Chromium, &["com.brave.Browser.origin.nightly"], "BraveSoftware/Brave-Origin-Nightly", _, K_BR, false, None;
+    "helium" => "Helium", Chromium, &["net.imput.helium"], "net.imput.helium", _, ("Helium Storage Key", "Helium"), false, None;
+    "opera" => "Opera", Chromium, &["com.operasoftware.Opera"], "com.operasoftware.Opera", _, K_OP, true, None;
+    "operaGX" => "Opera GX", Chromium, &["com.operasoftware.OperaGX"], "com.operasoftware.OperaGX", _, K_OP, true, None;
+    "vivaldi" => "Vivaldi", Chromium, &["com.vivaldi.Vivaldi"], "Vivaldi", ".config/vivaldi", K_VV, false, None;
+    "vivaldiSnapshot" => "Vivaldi Snapshot", Chromium, &["com.vivaldi.Vivaldi.snapshot"], "Vivaldi Snapshot", _, K_VV, false, None;
+    "island" => "Island", Chromium, &["io.island.Island", "com.island.Island"], "Island", _, ("Island Safe Storage", "Island"), false, None;
+    "chromeBeta" => "Google Chrome Beta", Chromium, &["com.google.Chrome.beta"], "Google/Chrome Beta", _, K_CR, false, None;
+    "chromeDev" => "Google Chrome Dev", Chromium, &["com.google.Chrome.dev"], "Google/Chrome Dev", _, K_CR, false, None;
+    "chromeCanary" => "Google Chrome Canary", Chromium, &["com.google.Chrome.canary"], "Google/Chrome Canary", _, K_CR, false, None;
+    "chromium" => "Chromium", Chromium, &["org.chromium.Chromium"], "Chromium", ".config/chromium", ("Chromium Safe Storage", "Chromium"), false, None;
+};
 
 pub fn windows_data_path(id: &str) -> Option<&'static str> {
     Some(match id {
@@ -1192,7 +998,7 @@ impl AppCoordinator {
     }
 }
 
-static FOLDER_SAVES: std::sync::Mutex<Option<std::collections::HashMap<PathBuf, u64>>> =
+static FOLDER_SAVES: std::sync::Mutex<Option<FxHashMap<PathBuf, u64>>> =
     std::sync::Mutex::new(None);
 
 static FOLDER_WRITES: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -404,6 +404,31 @@ impl std::fmt::Debug for MockBrowserEngine {
     }
 }
 
+macro_rules! mock_state_flags {
+    ($(pub fn $name:ident(&self, $arg:ident : bool) => $field:ident;)*) => {
+        $(
+            pub fn $name(&self, $arg: bool) {
+                self.state.lock().$field = $arg;
+            }
+        )*
+    };
+}
+
+macro_rules! mock_set_toggles {
+    ($(pub fn $name:ident(&self, $key:ident : $ty:ty, $on:ident : bool) => $field:ident;)*) => {
+        $(
+            pub fn $name(&self, $key: $ty, $on: bool) {
+                let mut state = self.state.lock();
+                if $on {
+                    state.$field.insert($key);
+                } else {
+                    state.$field.remove(&$key);
+                }
+            }
+        )*
+    };
+}
+
 impl MockBrowserEngine {
     pub fn new() -> Self {
         Self::with_bus(EventBus::new())
@@ -602,22 +627,18 @@ impl MockBrowserEngine {
         };
     }
 
-    pub fn hold_closes(&self, tab: EngineTabId, held: bool) {
-        let mut state = self.state.lock();
-        if held {
-            state.held_closes.insert(tab);
-        } else {
-            state.held_closes.remove(&tab);
-        }
+    mock_set_toggles! {
+        pub fn hold_closes(&self, tab: EngineTabId, held: bool) => held_closes;
+        pub fn fail_tab_listing(&self, window: EngineWindowId, failing: bool) => unlistable_windows;
+        pub fn hold_window_closes(&self, window: EngineWindowId, held: bool) => held_window_closes;
     }
 
-    pub fn fail_tab_listing(&self, window: EngineWindowId, failing: bool) {
-        let mut state = self.state.lock();
-        if failing {
-            state.unlistable_windows.insert(window);
-        } else {
-            state.unlistable_windows.remove(&window);
-        }
+    mock_state_flags! {
+        pub fn defer_tab_opens(&self, deferred: bool) => defer_tab_opens;
+        pub fn refuse_popup_windows(&self, refuse: bool) => refuses_popup_windows;
+        pub fn refuse_terminate_answers(&self, refuse: bool) => refuses_terminate_answers;
+        pub fn refuse_prompt_answers(&self, refuse: bool) => refuses_prompt_answers;
+        pub fn refuse_download_answers(&self, refuse: bool) => refuses_download_answers;
     }
 
     pub fn fail_profile_info(&self, profile: EngineProfileId, error: Option<EngineError>) {
@@ -630,10 +651,6 @@ impl MockBrowserEngine {
                 state.profile_info_errors.remove(&profile);
             }
         }
-    }
-
-    pub fn defer_tab_opens(&self, deferred: bool) {
-        self.state.lock().defer_tab_opens = deferred;
     }
 
     pub fn finish_tab_open(&self, tab: EngineTabId) {
@@ -654,15 +671,6 @@ impl MockBrowserEngine {
     pub fn remove_tab_losing_its_events(&self, tab: EngineTabId) {
         let mut lost = Vec::new();
         self.state.lock().remove_tab(tab, &mut lost);
-    }
-
-    pub fn hold_window_closes(&self, window: EngineWindowId, held: bool) {
-        let mut state = self.state.lock();
-        if held {
-            state.held_window_closes.insert(window);
-        } else {
-            state.held_window_closes.remove(&window);
-        }
     }
 
     pub fn leave_prompts(&self) -> Vec<EngineTabId> {
@@ -738,22 +746,6 @@ impl MockBrowserEngine {
         let mut state = self.state.lock();
         state.tab(tab)?.info.committed_url = url.to_owned();
         Ok(())
-    }
-
-    pub fn refuse_popup_windows(&self, refuse: bool) {
-        self.state.lock().refuses_popup_windows = refuse;
-    }
-
-    pub fn refuse_terminate_answers(&self, refuse: bool) {
-        self.state.lock().refuses_terminate_answers = refuse;
-    }
-
-    pub fn refuse_prompt_answers(&self, refuse: bool) {
-        self.state.lock().refuses_prompt_answers = refuse;
-    }
-
-    pub fn refuse_download_answers(&self, refuse: bool) {
-        self.state.lock().refuses_download_answers = refuse;
     }
 
     pub fn set_chosen_files(&self, paths: impl IntoIterator<Item = PathBuf>) {

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -887,7 +887,7 @@ impl AppCoordinator {
                 let keep_private =
                     |profile: &ProfileId| !stale.contains(&profile.incognito_original());
                 bridge.profiles.retain_private(keep_private);
-                let closed_loads: HashSet<_> = bridge
+                let closed_loads: FxHashSet<_> = bridge
                     .extension_loads
                     .keys()
                     .chain(bridge.extension_watched.iter())
@@ -994,7 +994,7 @@ impl AppCoordinator {
                 bridge.page_holes.get(window).cloned().unwrap_or_default(),
             )
         };
-        let wanted: HashMap<_, _> = frames
+        let wanted: FxHashMap<_, _> = frames
             .into_iter()
             .filter_map(|(tab, frame)| {
                 live.iter()
@@ -1664,7 +1664,7 @@ impl AppCoordinator {
         if !profile.is_incognito() {
             let keep_private = |other: &ProfileId| other.incognito_original() != *profile;
             bridge.profiles.retain_private(keep_private);
-            let closed_loads: HashSet<_> = bridge
+            let closed_loads: FxHashSet<_> = bridge
                 .extension_loads
                 .keys()
                 .chain(bridge.extension_watched.iter())
@@ -2907,7 +2907,7 @@ impl AppCoordinator {
                 })
                 .collect()
         };
-        let shown: HashSet<TabId> = self
+        let shown: FxHashSet<TabId> = self
             .bridge
             .lock()
             .shown
@@ -2916,7 +2916,7 @@ impl AppCoordinator {
             .cloned()
             .collect();
         let system_dark = self.system_dark();
-        let mut backgrounds = HashMap::new();
+        let mut backgrounds = FxHashMap::default();
         for (tab, engine_tab, applied) in mapped {
             let Some(listed) = state.tab(tab.as_str()) else {
                 continue;
@@ -3048,7 +3048,7 @@ pub(crate) fn canonical_profile_folder(state: &BrowserState, profile: &ProfileId
 fn changed_profile(
     state: &BrowserState,
     profiles: &crate::maps::ProfileMap,
-    profile_keys: &std::collections::HashMap<ProfileId, String>,
+    profile_keys: &FxHashMap<ProfileId, String>,
     tab: &TabId,
     bound: Option<EngineProfileId>,
 ) -> bool {

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::time::Duration;
 
 use ardia_state::actions::{Action, NewTab, Outcome};
@@ -361,8 +361,8 @@ struct Pending {
 
 #[derive(Default)]
 struct Desk {
-    responders: HashMap<u64, Responder>,
-    pending: HashMap<String, Pending>,
+    responders: FxHashMap<u64, Responder>,
+    pending: FxHashMap<String, Pending>,
     seq: u64,
     generations: u64,
 }
@@ -417,7 +417,7 @@ pub fn cancel(id: &str) {
 
 type DecisionCalls = (std::sync::Weak<crate::plugins::PluginService>, Vec<String>);
 
-static PLUGIN_CALLS: PerScope<HashMap<String, crate::counted::Counted<DecisionCalls>>> =
+static PLUGIN_CALLS: PerScope<FxHashMap<String, crate::counted::Counted<DecisionCalls>>> =
     PerScope::new();
 
 pub fn hold_plugin_calls(
@@ -1002,8 +1002,8 @@ pub fn download_data(ask: &DownloadAsk) -> Value {
     })
 }
 
-static OPENINGS: PerScope<HashMap<TabId, String>> = PerScope::new();
-static PERMISSIONS: PerScope<HashMap<String, String>> = PerScope::new();
+static OPENINGS: PerScope<FxHashMap<TabId, String>> = PerScope::new();
+static PERMISSIONS: PerScope<FxHashMap<String, String>> = PerScope::new();
 
 fn hold_opening(key: &TabId, id: Option<&str>) {
     let previous = OPENINGS.with(|held| match id {

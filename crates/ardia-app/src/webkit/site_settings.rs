@@ -1,6 +1,5 @@
-use std::collections::HashMap;
-
 use parking_lot::Mutex;
+use rustc_hash::FxHashMap;
 use serde_json::{Map, Value, json};
 
 pub const WEBKIT_SITE_SETTINGS: [&str; 10] = [
@@ -165,8 +164,8 @@ pub fn cookie_rule_identifier(origin: &str) -> String {
 
 #[derive(Default)]
 struct Book {
-    policies: HashMap<(String, String), SitePolicy>,
-    private_choices: HashMap<(String, String, String), bool>,
+    policies: FxHashMap<(String, String), SitePolicy>,
+    private_choices: FxHashMap<(String, String, String), bool>,
 }
 
 static BOOK: Mutex<Option<Book>> = Mutex::new(None);
@@ -289,7 +288,6 @@ pub fn origins_from(value: &Value) -> Vec<String> {
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::RefCell;
-    use std::collections::HashMap;
 
     use objc2::rc::Retained;
     use objc2::runtime::{AnyObject, Bool};
@@ -303,8 +301,8 @@ mod mac {
     use super::*;
 
     thread_local! {
-        static COOKIE_LISTS: RefCell<HashMap<String, Retained<WKContentRuleList>>> = RefCell::new(HashMap::new());
-        static ATTACHED: RefCell<HashMap<usize, CookieBlocks>> = RefCell::new(HashMap::new());
+        static COOKIE_LISTS: RefCell<FxHashMap<String, Retained<WKContentRuleList>>> = RefCell::new(FxHashMap::default());
+        static ATTACHED: RefCell<FxHashMap<usize, CookieBlocks>> = RefCell::new(FxHashMap::default());
         static RULE_STORE: RefCell<Option<Retained<WKContentRuleListStore>>> = const { RefCell::new(None) };
     }
 
@@ -470,7 +468,7 @@ mod mac {
     }
 
     thread_local! {
-        static WAITING: RefCell<HashMap<u64, Waiting>> = RefCell::new(HashMap::new());
+        static WAITING: RefCell<FxHashMap<u64, Waiting>> = RefCell::new(FxHashMap::default());
         static NEXT_WAITING: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     }
 

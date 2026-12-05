@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 
 use ardia_state::actions::Action;
 
@@ -7,7 +7,7 @@ thread_local! {
     static REORDER_ON: Cell<bool> = const { Cell::new(true) };
     static PERFORMER: Cell<Option<fn()>> = const { Cell::new(None) };
     static TICKS: Cell<usize> = const { Cell::new(0) };
-    static AIMS: RefCell<HashMap<String, Option<String>>> = RefCell::new(HashMap::new());
+    static AIMS: RefCell<FxHashMap<String, Option<String>>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn install_performer(perform: fn()) {

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -113,8 +113,8 @@ pub fn folder_data(live: &LiveState, f: &LiveFolder, paused_minutes: Option<i64>
         .flatten()
         .map(|it| item(it, f.kind))
         .collect();
-    let completing: HashSet<&String> = live.completing.get(&f.id).into_iter().flatten().collect();
-    let completed_by_id: HashMap<&str, CompletionState> = live
+    let completing: FxHashSet<&String> = live.completing.get(&f.id).into_iter().flatten().collect();
+    let completed_by_id: FxHashMap<&str, CompletionState> = live
         .completed
         .get(&f.id)
         .into_iter()
@@ -304,7 +304,6 @@ pub fn sink_for(window: &WindowId, emit: &crate::msg::Emit) -> LiveSink {
 mod tests {
     use super::*;
     use ardia_state::live::LiveFolderKind;
-    use std::collections::HashMap;
 
     #[test]
     fn state_maps_into_the_sidebar_feed() {
@@ -331,13 +330,20 @@ mod tests {
         live.apply_fetch(
             &id,
             vec![a],
-            &HashMap::new(),
+            &std::collections::HashMap::new(),
             1,
-            &HashSet::new(),
-            &HashSet::new(),
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
         );
-        let gone = HashMap::from([("a".to_owned(), CompletionState::Merged)]);
-        live.apply_fetch(&id, vec![], &gone, 2, &HashSet::new(), &HashSet::new());
+        let gone = std::collections::HashMap::from([("a".to_owned(), CompletionState::Merged)]);
+        live.apply_fetch(
+            &id,
+            vec![],
+            &gone,
+            2,
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
+        );
         let f = live.folders[&id].clone();
         let data = folder_data(&live, &f, None);
         assert_eq!(data.items[0].section, Some(Section::Review));

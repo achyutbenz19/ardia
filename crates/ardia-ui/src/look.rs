@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -25,14 +26,14 @@ pub fn mono_font() -> gpui::SharedString {
 }
 
 thread_local! {
-    static PROFILE_LOOKS: std::cell::RefCell<std::collections::HashMap<ProfileId, Rc<Look>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static PROFILE_LOOKS: std::cell::RefCell<FxHashMap<ProfileId, Rc<Look>>> =
+        std::cell::RefCell::new(FxHashMap::default());
     static LIQUID_GLASS_AVAILABLE: std::cell::Cell<bool> = const { std::cell::Cell::new(true) };
 }
 
 thread_local! {
-    static PAGE_CSS: std::cell::RefCell<std::collections::HashMap<u64, Rc<str>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static PAGE_CSS: std::cell::RefCell<FxHashMap<u64, Rc<str>>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 const KEPT_PAGE_CSS: usize = 32;

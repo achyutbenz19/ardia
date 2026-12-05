@@ -650,7 +650,7 @@ pub mod socket {
     const MAX_SOCKET_PATH: usize = 100;
     const ACCEPT_BACKOFF: Duration = Duration::from_millis(50);
 
-    type Open = Arc<parking_lot::Mutex<std::collections::HashMap<u64, UnixStream>>>;
+    type Open = Arc<parking_lot::Mutex<rustc_hash::FxHashMap<u64, UnixStream>>>;
 
     pub struct ControlServer {
         path: PathBuf,

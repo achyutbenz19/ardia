@@ -28,14 +28,13 @@ pub mod swipe_overlay;
 pub mod swipe_tracker;
 pub mod switch_hold;
 
-use std::collections::HashMap;
-
 use ardia_state::WindowId;
 use ardia_state::model::Frame;
 use gpui::{
     App, Bounds, ExternalWindowHandle, Global, Pixels, Point, Size, TitlebarOptions,
     WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowOptions, point, px, size,
 };
+use rustc_hash::FxHashMap;
 
 use crate::window::browser_window::BrowserWindowView;
 
@@ -44,7 +43,7 @@ pub const MIN_HEIGHT: f32 = 400.0;
 
 #[derive(Default)]
 pub struct WindowRegistry {
-    browsers: HashMap<WindowId, WindowHandle<BrowserWindowView>>,
+    browsers: FxHashMap<WindowId, WindowHandle<BrowserWindowView>>,
 }
 
 impl Global for WindowRegistry {}

@@ -1,4 +1,5 @@
-use std::collections::HashMap;
+use super::table::socket_methods;
+use rustc_hash::FxHashMap;
 
 use ardia_engine::Services;
 use ardia_state::ProfileId;
@@ -7,8 +8,7 @@ use ardia_ui::host::ClearBrowsingData;
 use serde_json::{Value, json};
 
 use super::kit::{bad, didnt, failed, now, page, profile_arg};
-use super::old;
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use crate::control_scope::PerScope;
 use crate::coordinator::AppCoordinator;
 
@@ -26,12 +26,12 @@ struct HistoryPage {
 
 #[derive(Default)]
 struct Handles {
-    by_id: HashMap<String, (u64, HistoryPage)>,
-    by_page: HashMap<HistoryPage, String>,
+    by_id: FxHashMap<String, (u64, HistoryPage)>,
+    by_page: FxHashMap<HistoryPage, String>,
     next: u64,
 }
 
-static TABLES: PerScope<HashMap<u64, Handles>> = PerScope::new();
+static TABLES: PerScope<FxHashMap<u64, Handles>> = PerScope::new();
 
 fn random_hex() -> String {
     use std::io::Read;
@@ -427,32 +427,8 @@ fn clear(c: &AppCoordinator, _: u64, p: Value, done: Done) {
         }
     });
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "history.search",
-        mutates: false,
-        description: "Visited pages whose title or URL contains the query, newest first; ids are handles for this connection",
-        params: || old::params("history.search"),
-        result: "{items: [{id, url, title, visits, lastVisit, clipped?}], total, nextOffset, truncated, reason?: window | scanLimit}",
-        run: Run::Later(search),
-        wait: None,
-    },
-    SocketMethod {
-        name: "history.remove",
-        mutates: true,
-        description: "Remove pages from history: every visit to each exact URL, as the browser's own Remove from History does",
-        params: || old::params("history.remove"),
-        result: "{ok}",
-        run: Run::Later(remove),
-        wait: None,
-    },
-    SocketMethod {
-        name: "history.clear",
-        mutates: true,
-        description: "Clear a profile's history, all of it or since a time, as Clear Browsing Data does",
-        params: || old::params("history.clear"),
-        result: "{ok}",
-        run: Run::Later(clear),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_later( "history.search", false, "Visited pages whose title or URL contains the query, newest first; ids are handles for this connection", "{items: [{id, url, title, visits, lastVisit, clipped?}], total, nextOffset, truncated, reason?: window | scanLimit}", search, None ),
+    old_later( "history.remove", true, "Remove pages from history: every visit to each exact URL, as the browser's own Remove from History does", "{ok}", remove, None ),
+    old_later( "history.clear", true, "Clear a profile's history, all of it or since a time, as Clear Browsing Data does", "{ok}", clear, None ),
+}

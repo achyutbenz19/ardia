@@ -1,9 +1,8 @@
-use std::collections::HashSet;
-
 use ardia_state::actions::Action;
 use ardia_state::commands::{Command, InLittleArdia, Scope};
 use ardia_state::windows::WindowKind;
 use ardia_state::{BrowserState, EntryId, TabId, WindowId};
+use rustc_hash::FxHashSet;
 use serde_json::{Map, Value, json};
 
 use crate::coordinator::AppCoordinator;
@@ -568,7 +567,7 @@ impl AppCoordinator {
             }
             None => None,
         };
-        let had: HashSet<&TabId> = before.tabs.keys().collect();
+        let had: FxHashSet<&TabId> = before.tabs.keys().collect();
         let restored = self.dispatch_action(Action::RestoreClosed {
             id: entry.clone(),
             window: window.or_else(|| control_window(&before)),

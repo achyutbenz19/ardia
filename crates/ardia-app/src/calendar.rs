@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
@@ -214,7 +215,7 @@ pub struct CalendarHub {
     notify: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
     app_active: Mutex<Option<bool>>,
     notifier: Arc<dyn crate::notifications::Notifier>,
-    notified: Arc<Mutex<std::collections::HashSet<String>>>,
+    notified: Arc<Mutex<FxHashSet<String>>>,
     alert_delivery: Mutex<()>,
     refreshes: Mutex<RefreshOrder>,
     wake: Arc<CalendarWake>,
@@ -1611,10 +1612,7 @@ mod tests {
         dir: &std::path::Path,
         notifier: Arc<dyn crate::notifications::Notifier>,
     ) -> Arc<CalendarHub> {
-        let fixture = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../apps/browser/src/state/live/fixtures/calendar-fixture.json"
-        );
+        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures_calendar.json");
         let _ = std::fs::copy(fixture, dir.join(FIXTURE_DOC));
         let live = LiveHub::new(
             Some(dir.to_path_buf()),

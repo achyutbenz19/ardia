@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -168,8 +168,8 @@ struct ShownMemo {
 }
 
 thread_local! {
-    static SHOWN: RefCell<HashMap<WindowId, ShownMemo>> = RefCell::new(HashMap::new());
-    static EXISTS: RefCell<HashMap<String, Option<FileIdentity>>> = RefCell::new(HashMap::new());
+    static SHOWN: RefCell<FxHashMap<WindowId, ShownMemo>> = RefCell::new(FxHashMap::default());
+    static EXISTS: RefCell<FxHashMap<String, Option<FileIdentity>>> = RefCell::new(FxHashMap::default());
     static FINISHED: RefCell<Vec<(DownloadId, String)>> = const { RefCell::new(Vec::new()) };
 }
 

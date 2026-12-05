@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -21,7 +21,7 @@ pub const MAX_DATA_URI: usize = 256 * 1024;
 pub const DATA_URI_SIDE: u32 = 256;
 
 thread_local! {
-    static DECODED: RefCell<HashMap<u64, Option<Arc<Image>>>> = RefCell::new(HashMap::new());
+    static DECODED: RefCell<FxHashMap<u64, Option<Arc<Image>>>> = RefCell::new(FxHashMap::default());
 }
 
 pub type InkFn = dyn Fn([u8; 4]) -> Option<Arc<Image>> + Send + Sync;
@@ -382,8 +382,8 @@ struct TabFaviconMemo {
 const MAX_TAB_FAVICONS: usize = 4096;
 
 thread_local! {
-    static TAB_FAVICONS: RefCell<HashMap<ardia_state::TabId, TabFaviconMemo>> =
-        RefCell::new(HashMap::new());
+    static TAB_FAVICONS: RefCell<FxHashMap<ardia_state::TabId, TabFaviconMemo>> =
+        RefCell::new(FxHashMap::default());
 }
 
 pub fn tab_favicon_of(tab: &ardia_state::tabs::Tab) -> Favicon {
@@ -447,10 +447,9 @@ pub fn white_glyph_pixels(source: &image::RgbaImage) -> image::RgbaImage {
     })
 }
 
-fn white_glyphs()
--> &'static parking_lot::Mutex<std::collections::HashMap<u64, Option<Arc<gpui::RenderImage>>>> {
+fn white_glyphs() -> &'static parking_lot::Mutex<FxHashMap<u64, Option<Arc<gpui::RenderImage>>>> {
     static GLYPHS: std::sync::OnceLock<
-        parking_lot::Mutex<std::collections::HashMap<u64, Option<Arc<gpui::RenderImage>>>>,
+        parking_lot::Mutex<FxHashMap<u64, Option<Arc<gpui::RenderImage>>>>,
     > = std::sync::OnceLock::new();
     GLYPHS.get_or_init(Default::default)
 }

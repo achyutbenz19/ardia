@@ -326,7 +326,6 @@ pub fn count_script(query: &str) -> String {
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::{Cell, RefCell};
-    use std::collections::HashMap;
     use std::ffi::c_void;
     use std::ptr::NonNull;
 
@@ -1373,15 +1372,15 @@ mod mac {
     }
 
     thread_local! {
-        static DECIDING: RefCell<HashMap<u64, PopupDecision>> = RefCell::new(HashMap::new());
-        static PAGES: RefCell<HashMap<TabId, Page>> = RefCell::new(HashMap::new());
-        static HELD: RefCell<HashMap<String, Page>> = RefCell::new(HashMap::new());
-        static RETIRING: RefCell<HashMap<TabId, Page>> = RefCell::new(HashMap::new());
+        static DECIDING: RefCell<FxHashMap<u64, PopupDecision>> = RefCell::new(FxHashMap::default());
+        static PAGES: RefCell<FxHashMap<TabId, Page>> = RefCell::new(FxHashMap::default());
+        static HELD: RefCell<FxHashMap<String, Page>> = RefCell::new(FxHashMap::default());
+        static RETIRING: RefCell<FxHashMap<TabId, Page>> = RefCell::new(FxHashMap::default());
         static NEXT_HELD: Cell<u64> = const { Cell::new(0) };
         static CLOSED_HELD: RefCell<std::collections::VecDeque<String>> = const { RefCell::new(std::collections::VecDeque::new()) };
-        static STORES: RefCell<HashMap<String, Retained<WKWebsiteDataStore>>> = RefCell::new(HashMap::new());
-        static PRIVATE: RefCell<HashMap<String, Retained<WKWebsiteDataStore>>> = RefCell::new(HashMap::new());
-        static ZOOMS: RefCell<HashMap<(String, String), f64>> = RefCell::new(HashMap::new());
+        static STORES: RefCell<FxHashMap<String, Retained<WKWebsiteDataStore>>> = RefCell::new(FxHashMap::default());
+        static PRIVATE: RefCell<FxHashMap<String, Retained<WKWebsiteDataStore>>> = RefCell::new(FxHashMap::default());
+        static ZOOMS: RefCell<FxHashMap<(String, String), f64>> = RefCell::new(FxHashMap::default());
         static BRIDGE: RefCell<Option<Retained<Bridge>>> = const { RefCell::new(None) };
         static SAFARI: RefCell<Option<String>> = const { RefCell::new(None) };
     }
@@ -1766,8 +1765,8 @@ mod mac {
     }
 
     thread_local! {
-        static COUNTED_OVERLAYS: RefCell<HashSet<usize>> = RefCell::new(HashSet::new());
-        static PLAIN_ESCAPE_PENDING: RefCell<HashSet<usize>> = RefCell::new(HashSet::new());
+        static COUNTED_OVERLAYS: RefCell<FxHashSet<usize>> = RefCell::new(FxHashSet::default());
+        static PLAIN_ESCAPE_PENDING: RefCell<FxHashSet<usize>> = RefCell::new(FxHashSet::default());
     }
 
     fn event_is_plain_escape(event: &NSEvent) -> bool {

@@ -1,4 +1,5 @@
 use ardia_engine::NativeWindowHandle;
+use rustc_hash::FxHashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -54,10 +55,10 @@ pub fn plausible_object(handle: NativeWindowHandle) -> bool {
 }
 
 pub struct WindowBook<Frame, Token> {
-    restore: std::collections::HashMap<usize, Frame>,
-    transitions: std::collections::HashMap<usize, std::rc::Rc<std::cell::Cell<u64>>>,
-    watchers: std::collections::HashMap<usize, Vec<Token>>,
-    opened: std::collections::HashMap<usize, u64>,
+    restore: FxHashMap<usize, Frame>,
+    transitions: FxHashMap<usize, std::rc::Rc<std::cell::Cell<u64>>>,
+    watchers: FxHashMap<usize, Vec<Token>>,
+    opened: FxHashMap<usize, u64>,
     next_ticket: u64,
 }
 

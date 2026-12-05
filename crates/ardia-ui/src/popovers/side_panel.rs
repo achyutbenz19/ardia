@@ -5,9 +5,9 @@ use gpui::{
     AnyElement, FontWeight, IntoElement, ObjectFit, ParentElement, SharedString, Styled, div, img,
     prelude::*,
 };
+use rustc_hash::FxHashMap;
 
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::Instant;
 
 use ardia_state::TabId;
@@ -58,7 +58,7 @@ struct Appear {
 }
 
 thread_local! {
-    static APPEARS: RefCell<HashMap<String, Appear>> = RefCell::new(HashMap::new());
+    static APPEARS: RefCell<FxHashMap<String, Appear>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

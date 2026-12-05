@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
+use rustc_hash::FxHashSet;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
@@ -244,8 +245,8 @@ pub enum Ring {
 #[derive(Debug, Default)]
 pub struct Doorbell {
     asks: BTreeMap<u64, Ask>,
-    waiting: HashMap<u64, u64>,
-    quiet: HashMap<String, f64>,
+    waiting: rustc_hash::FxHashMap<u64, u64>,
+    quiet: rustc_hash::FxHashMap<String, f64>,
     next: u64,
 }
 
@@ -484,7 +485,7 @@ fn ends_by_itself(outcome: Outcome) -> bool {
 pub struct PromptQueue {
     queued: VecDeque<Question>,
     showing: Option<Question>,
-    ended: HashSet<u64>,
+    ended: FxHashSet<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -575,13 +576,13 @@ type Stream = std::os::unix::net::UnixStream;
 #[derive(Default)]
 struct GateState {
     doorbell: Doorbell,
-    senders: HashMap<u64, std::sync::mpsc::SyncSender<Admission>>,
+    senders: rustc_hash::FxHashMap<u64, std::sync::mpsc::SyncSender<Admission>>,
     #[cfg(unix)]
-    waiting_streams: HashMap<u64, Stream>,
+    waiting_streams: rustc_hash::FxHashMap<u64, Stream>,
     #[cfg(unix)]
-    live: HashMap<u64, LiveConnection>,
+    live: rustc_hash::FxHashMap<u64, LiveConnection>,
     #[cfg(windows)]
-    live_same_user: HashMap<u64, WindowsPeer>,
+    live_same_user: rustc_hash::FxHashMap<u64, WindowsPeer>,
     prompts: PromptQueue,
 }
 
@@ -1608,8 +1609,8 @@ struct OpenPrompt {
 
 #[cfg(not(target_os = "macos"))]
 thread_local! {
-    static OPEN_PROMPTS: std::cell::RefCell<HashMap<u64, OpenPrompt>> =
-        std::cell::RefCell::new(HashMap::new());
+    static OPEN_PROMPTS: std::cell::RefCell<rustc_hash::FxHashMap<u64, OpenPrompt>> =
+        std::cell::RefCell::new(rustc_hash::FxHashMap::default());
 }
 
 #[cfg(not(target_os = "macos"))]
@@ -1710,7 +1711,6 @@ pub fn dismiss(ask: u64, cx: &mut gpui::App) {
 #[cfg(target_os = "macos")]
 mod present {
     use std::cell::RefCell;
-    use std::collections::HashMap;
     use std::sync::Arc;
 
     use ardia_state::WindowId;
@@ -1732,7 +1732,7 @@ mod present {
     }
 
     thread_local! {
-        static SHOWN: RefCell<HashMap<u64, ShownSheet>> = RefCell::new(HashMap::new());
+        static SHOWN: RefCell<rustc_hash::FxHashMap<u64, ShownSheet>> = RefCell::new(rustc_hash::FxHashMap::default());
     }
 
     fn ns_window_of(window: &mut gpui::Window) -> Option<Retained<AnyObject>> {

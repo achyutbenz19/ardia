@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
@@ -137,7 +138,7 @@ fn mouse_chord(stored: &[String]) -> Option<(i64, u64)> {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct MouseShortcutTable {
-    commands: std::collections::HashMap<(i64, u64), String>,
+    commands: FxHashMap<(i64, u64), String>,
 }
 
 impl MouseShortcutTable {
@@ -145,7 +146,7 @@ impl MouseShortcutTable {
         bindings: impl IntoIterator<Item = (&'a String, &'a Vec<String>)>,
         bindable: impl Fn(&str) -> bool,
     ) -> Self {
-        let mut commands = std::collections::HashMap::new();
+        let mut commands = FxHashMap::default();
         for (id, stored) in bindings {
             if !bindable(id) {
                 continue;

@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::time::Duration;
 
 use ardia_state::TabId;
@@ -18,7 +19,7 @@ pub const FRAMES_PER_TAB: usize = 64;
 
 #[derive(Default)]
 pub struct FrameOrder {
-    order: std::collections::HashMap<TabId, std::collections::VecDeque<String>>,
+    order: FxHashMap<TabId, std::collections::VecDeque<String>>,
 }
 
 impl FrameOrder {
@@ -113,7 +114,6 @@ pub fn later(
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::RefCell;
-    use std::collections::HashMap;
 
     use block2::RcBlock;
     use objc2::rc::Retained;
@@ -128,7 +128,7 @@ mod mac {
     use super::*;
 
     thread_local! {
-        static FRAMES: RefCell<HashMap<(TabId, String), Retained<WKFrameInfo>>> = RefCell::new(HashMap::new());
+        static FRAMES: RefCell<FxHashMap<(TabId, String), Retained<WKFrameInfo>>> = RefCell::new(FxHashMap::default());
         static FRAME_ORDER: RefCell<FrameOrder> = RefCell::new(FrameOrder::default());
         static HANDLER: RefCell<Option<Retained<AutofillHandler>>> = const { RefCell::new(None) };
     }

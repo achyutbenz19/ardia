@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -53,7 +53,7 @@ struct Hover {
 }
 
 thread_local! {
-    static HOVER: RefCell<HashMap<String, Hover>> = RefCell::new(HashMap::new());
+    static HOVER: RefCell<FxHashMap<String, Hover>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {

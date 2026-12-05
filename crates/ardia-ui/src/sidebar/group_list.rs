@@ -5,6 +5,8 @@ pub(crate) mod panel;
 
 use std::sync::Arc;
 
+use rustc_hash::{FxHashMap, FxHashSet};
+
 use crate::primitives::a11y::Accessible;
 use crate::scale::{px, snap_to_device};
 use ardia_state::group_names::{Member, group_label};
@@ -363,7 +365,7 @@ pub fn wiggle_value(elapsed_ms: f32) -> Option<f32> {
 }
 
 thread_local! {
-    static WIGGLES: std::cell::RefCell<(crate::live::WiggleMarks, std::collections::HashMap<String, std::time::Instant>)> =
+    static WIGGLES: std::cell::RefCell<(crate::live::WiggleMarks, FxHashMap<String, std::time::Instant>)> =
         std::cell::RefCell::new(Default::default());
 }
 
@@ -503,7 +505,7 @@ fn header(c: &Chrome, group: &TabGroup, children: &[Entry], label: SharedString)
             ghost.favicon =
                 c.resolve_favicon(favicon_of("", None, Some(icon), ""), &c.window.profile_id);
         }
-        let members: std::collections::HashSet<TabId> = group.tab_ids.iter().cloned().collect();
+        let members: FxHashSet<TabId> = group.tab_ids.iter().cloned().collect();
         let height = crate::sidebar::model::entry_height(
             c.state,
             c.window.id.as_str(),
@@ -1004,12 +1006,12 @@ pub fn group_block(c: &Chrome, group: &Arc<TabGroup>, children: &[Entry]) -> Any
 }
 
 thread_local! {
-    static SHOWN_BLOCKS: std::cell::RefCell<std::collections::HashMap<(String, GroupId), gpui::Bounds<gpui::Pixels>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-    static FIRST_PAINTS: std::cell::RefCell<std::collections::HashMap<(String, GroupId), std::time::Instant>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-    static CLIPPED_BLOCKS: std::cell::RefCell<std::collections::HashSet<(String, GroupId)>> =
-        std::cell::RefCell::new(std::collections::HashSet::new());
+    static SHOWN_BLOCKS: std::cell::RefCell<FxHashMap<(String, GroupId), gpui::Bounds<gpui::Pixels>>> =
+        std::cell::RefCell::new(FxHashMap::default());
+    static FIRST_PAINTS: std::cell::RefCell<FxHashMap<(String, GroupId), std::time::Instant>> =
+        std::cell::RefCell::new(FxHashMap::default());
+    static CLIPPED_BLOCKS: std::cell::RefCell<FxHashSet<(String, GroupId)>> =
+        std::cell::RefCell::new(FxHashSet::default());
 }
 
 pub(crate) fn forget_window(window: &str) {
@@ -1206,8 +1208,8 @@ struct FoldDeficit {
 }
 
 thread_local! {
-    static FOLD_DEFICITS: std::cell::RefCell<std::collections::HashMap<GroupId, FoldDeficit>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static FOLD_DEFICITS: std::cell::RefCell<FxHashMap<GroupId, FoldDeficit>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub const FOLD_DEFICIT_FRESH: std::time::Duration = std::time::Duration::from_millis(100);
@@ -1295,8 +1297,8 @@ struct Chevron {
 
 #[cfg(test)]
 thread_local! {
-    pub(crate) static CHEVRON_DRAWN: std::cell::RefCell<std::collections::HashMap<GroupId, f32>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    pub(crate) static CHEVRON_DRAWN: std::cell::RefCell<FxHashMap<GroupId, f32>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 impl RenderOnce for Chevron {

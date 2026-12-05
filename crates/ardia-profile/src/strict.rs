@@ -416,63 +416,44 @@ mod checks {
     }
 }
 
-#[cfg(debug_assertions)]
-#[inline]
-pub fn enabled() -> bool {
-    checks::enabled()
+macro_rules! debug_fwd {
+    ($($(#[$m:meta])* $vis:vis fn $name:ident $(<$($g:ident),*>)? ($($a:ident : $t:ty),*) $(-> $r:ty)? { $on:expr ; $off:expr })+) => {
+        $(
+            $(#[$m])*
+            $vis fn $name $(<$($g),*>)? ($($a: $t),*) $(-> $r)? {
+                #[cfg(debug_assertions)]
+                {
+                    $on
+                }
+                #[cfg(not(debug_assertions))]
+                {
+                    $(let _ = $a;)*
+                    $off
+                }
+            }
+        )+
+    };
 }
 
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub const fn enabled() -> bool {
-    false
-}
-
-#[cfg(debug_assertions)]
-#[track_caller]
-#[inline]
-pub fn blocking(kind: Blocking) {
-    checks::blocking(kind);
-}
-
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub fn blocking(_kind: Blocking) {}
-
-#[cfg(debug_assertions)]
-#[track_caller]
-#[inline]
-pub fn waited(kind: Blocking, started: Instant) {
-    checks::waited(kind, started);
-}
-
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub fn waited(_kind: Blocking, _started: Instant) {}
-
-#[cfg(debug_assertions)]
-#[track_caller]
-#[inline]
-pub fn lock<T>(acquire: impl FnOnce() -> T) -> T {
-    checks::lock(acquire)
-}
-
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub fn lock<T>(acquire: impl FnOnce() -> T) -> T {
-    acquire()
-}
-
-#[cfg(debug_assertions)]
-#[inline]
-pub fn alloc_mark() -> u64 {
-    checks::alloc_mark()
-}
-
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub const fn alloc_mark() -> u64 {
-    0
+debug_fwd! {
+    #[inline]
+    pub fn enabled() -> bool { checks::enabled(); false }
+    #[cfg_attr(debug_assertions, track_caller)]
+    #[inline]
+    pub fn blocking(kind: Blocking) { checks::blocking(kind); () }
+    #[cfg_attr(debug_assertions, track_caller)]
+    #[inline]
+    pub fn waited(kind: Blocking, started: Instant) { checks::waited(kind, started); () }
+    #[cfg_attr(debug_assertions, track_caller)]
+    #[inline]
+    pub fn lock<T>(acquire: impl FnOnce() -> T) -> T { checks::lock(acquire); acquire() }
+    #[inline]
+    pub fn alloc_mark() -> u64 { checks::alloc_mark(); 0 }
+    #[inline]
+    pub fn frame_began() { checks::frame_began(); () }
+    #[inline]
+    pub fn frame(slot: FrameSlot, frame: &PresentedFrame) { checks::frame(slot, frame); () }
+    pub fn snapshot_json() -> Value { checks::snapshot_json(); serde_json::json!({ "compiled": false, "enabled": false }) }
 }
 
 #[cfg(debug_assertions)]
@@ -481,85 +462,50 @@ pub(crate) fn note_span(name: &'static str, start_ns: u64, elapsed: Duration) {
     checks::note_span(name, start_ns, elapsed);
 }
 
-#[cfg(debug_assertions)]
-#[inline]
-pub fn frame_began() {
-    checks::frame_began();
+macro_rules! wrap_lock {
+    ($name:ident, $inner:path, $ctor:path) => {
+        pub struct $name<T: ?Sized>($inner);
+
+        impl<T> $name<T> {
+            pub const fn new(value: T) -> Self {
+                Self($ctor(value))
+            }
+
+            pub fn into_inner(self) -> T {
+                self.0.into_inner()
+            }
+        }
+
+        impl<T: ?Sized> std::ops::Deref for $name<T> {
+            type Target = $inner;
+
+            fn deref(&self) -> &Self::Target {
+                &self.0
+            }
+        }
+
+        impl<T: Default> Default for $name<T> {
+            fn default() -> Self {
+                Self::new(T::default())
+            }
+        }
+
+        impl<T: ?Sized + std::fmt::Debug> std::fmt::Debug for $name<T> {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.fmt(f)
+            }
+        }
+    };
 }
 
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub fn frame_began() {}
-
-#[cfg(debug_assertions)]
-#[inline]
-pub fn frame(slot: FrameSlot, frame: &PresentedFrame) {
-    checks::frame(slot, frame);
-}
-
-#[cfg(not(debug_assertions))]
-#[inline(always)]
-pub fn frame(_slot: FrameSlot, _frame: &PresentedFrame) {}
-
-#[cfg(debug_assertions)]
-pub fn snapshot_json() -> Value {
-    checks::snapshot_json()
-}
-
-#[cfg(not(debug_assertions))]
-pub fn snapshot_json() -> Value {
-    serde_json::json!({ "compiled": false, "enabled": false })
-}
-
-pub struct Mutex<T: ?Sized>(parking_lot::Mutex<T>);
-
-impl<T> Mutex<T> {
-    pub const fn new(value: T) -> Self {
-        Mutex(parking_lot::const_mutex(value))
-    }
-
-    pub fn into_inner(self) -> T {
-        self.0.into_inner()
-    }
-}
+wrap_lock!(Mutex, parking_lot::Mutex<T>, parking_lot::const_mutex);
+wrap_lock!(RwLock, parking_lot::RwLock<T>, parking_lot::const_rwlock);
 
 impl<T: ?Sized> Mutex<T> {
     #[cfg_attr(debug_assertions, track_caller)]
     #[inline]
     pub fn lock(&self) -> parking_lot::MutexGuard<'_, T> {
         lock(|| self.0.lock())
-    }
-}
-
-impl<T: ?Sized> std::ops::Deref for Mutex<T> {
-    type Target = parking_lot::Mutex<T>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl<T: Default> Default for Mutex<T> {
-    fn default() -> Self {
-        Mutex::new(T::default())
-    }
-}
-
-impl<T: ?Sized + std::fmt::Debug> std::fmt::Debug for Mutex<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
-pub struct RwLock<T: ?Sized>(parking_lot::RwLock<T>);
-
-impl<T> RwLock<T> {
-    pub const fn new(value: T) -> Self {
-        RwLock(parking_lot::const_rwlock(value))
-    }
-
-    pub fn into_inner(self) -> T {
-        self.0.into_inner()
     }
 }
 
@@ -574,26 +520,6 @@ impl<T: ?Sized> RwLock<T> {
     #[inline]
     pub fn write(&self) -> parking_lot::RwLockWriteGuard<'_, T> {
         lock(|| self.0.write())
-    }
-}
-
-impl<T: ?Sized> std::ops::Deref for RwLock<T> {
-    type Target = parking_lot::RwLock<T>;
-
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl<T: Default> Default for RwLock<T> {
-    fn default() -> Self {
-        RwLock::new(T::default())
-    }
-}
-
-impl<T: ?Sized + std::fmt::Debug> std::fmt::Debug for RwLock<T> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.0.fmt(f)
     }
 }
 

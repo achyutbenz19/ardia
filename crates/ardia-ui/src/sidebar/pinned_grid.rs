@@ -1,3 +1,4 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Arc;
 
 use ardia_state::model::TileFolder;
@@ -860,8 +861,8 @@ pub const FOLDER_RING_WIDTH: f32 = 2.0;
 pub const FOLDER_RING_FROM_SCALE: f32 = 0.92;
 
 thread_local! {
-    static RINGS: std::cell::RefCell<std::collections::HashMap<(String, TabId), drag_motion::Slide>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static RINGS: std::cell::RefCell<FxHashMap<(String, TabId), drag_motion::Slide>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub fn folder_rings(
@@ -926,11 +927,11 @@ pub fn cell_head(cell: &TileCell) -> Option<&TabId> {
 type FolderableKey = (usize, usize, String);
 
 thread_local! {
-    static FOLDERABLE: std::cell::RefCell<Option<(FolderableKey, std::rc::Rc<std::collections::HashSet<TabId>>)>> =
+    static FOLDERABLE: std::cell::RefCell<Option<(FolderableKey, std::rc::Rc<FxHashSet<TabId>>)>> =
         const { std::cell::RefCell::new(None) };
 }
 
-fn folderable(c: &Chrome) -> std::rc::Rc<std::collections::HashSet<TabId>> {
+fn folderable(c: &Chrome) -> std::rc::Rc<FxHashSet<TabId>> {
     let key: FolderableKey = (
         Arc::as_ptr(&c.state.tabs) as usize,
         Arc::as_ptr(&c.state.windows) as usize,
@@ -944,7 +945,7 @@ fn folderable(c: &Chrome) -> std::rc::Rc<std::collections::HashSet<TabId>> {
     }) {
         return hit;
     }
-    let ids: std::rc::Rc<std::collections::HashSet<TabId>> = std::rc::Rc::new(
+    let ids: std::rc::Rc<FxHashSet<TabId>> = std::rc::Rc::new(
         c.window
             .tab_ids
             .iter()

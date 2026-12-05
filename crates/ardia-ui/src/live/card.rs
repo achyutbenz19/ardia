@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use std::time::Duration;
 
 use ardia_state::live::github::{CheckTone, summarize_checks};
@@ -61,7 +62,7 @@ pub fn live_colors(p: &Palette) -> LiveColors {
 }
 
 thread_local! {
-    static ALL_FAILURES: std::cell::RefCell<std::collections::HashSet<String>> = std::cell::RefCell::new(std::collections::HashSet::new());
+    static ALL_FAILURES: std::cell::RefCell<FxHashSet<String>> = std::cell::RefCell::new(FxHashSet::default());
 }
 
 pub fn show_all_failures(item: &str) {

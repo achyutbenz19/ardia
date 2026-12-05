@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::Mutex;
 
 use ardia_state::TabId;
@@ -92,7 +92,7 @@ pub fn tab_in_sight(
 
 #[derive(Debug, Default)]
 pub struct WindowSights {
-    seen: HashMap<usize, bool>,
+    seen: FxHashMap<usize, bool>,
 }
 
 impl WindowSights {
@@ -123,7 +123,7 @@ pub fn pick_pip_frame(
     selected: Option<&str>,
     awaiting_frame: Option<&str>,
     last_playing_video: Option<&str>,
-    playing_videos: &HashSet<String>,
+    playing_videos: &FxHashSet<String>,
 ) -> Option<String> {
     if !automatic {
         return selected.map(str::to_owned);
@@ -184,7 +184,7 @@ pub struct AutoPip {
     held_while_away: bool,
     cancelled_request: Option<u64>,
     following_tab: Option<TabId>,
-    picture_in_picture_frames: HashSet<String>,
+    picture_in_picture_frames: FxHashSet<String>,
 }
 
 impl Default for AutoPip {
@@ -206,7 +206,7 @@ impl Default for AutoPip {
             held_while_away: false,
             cancelled_request: None,
             following_tab: None,
-            picture_in_picture_frames: HashSet::new(),
+            picture_in_picture_frames: FxHashSet::default(),
         }
     }
 }
@@ -574,8 +574,8 @@ impl AutoPip {
 
 #[derive(Default)]
 struct TabMedia {
-    playing: HashSet<String>,
-    playing_videos: HashSet<String>,
+    playing: FxHashSet<String>,
+    playing_videos: FxHashSet<String>,
     last_playing_video_frame: Option<String>,
     rule: AutoPip,
     held_in_sight: bool,
@@ -589,7 +589,7 @@ struct TabMedia {
 
 #[derive(Default)]
 struct Book {
-    tabs: HashMap<TabId, TabMedia>,
+    tabs: FxHashMap<TabId, TabMedia>,
 }
 
 static BOOK: Mutex<Option<Book>> = Mutex::new(None);
@@ -1115,7 +1115,7 @@ impl AppCoordinator {
             book.tabs
                 .get(tab)
                 .map(|media| {
-                    let mut targets: HashSet<String> = media.playing.iter().cloned().collect();
+                    let mut targets: FxHashSet<String> = media.playing.iter().cloned().collect();
                     for frame in media.rule.picture_in_picture_frames() {
                         targets.insert(frame.to_owned());
                     }
@@ -2536,7 +2536,7 @@ process.stdout.write(JSON.stringify(out));
 
     #[test]
     fn pick_pip_frame_preserves_manual_selection_and_restricts_auto_to_playing_video_frames() {
-        let mut playing_videos = HashSet::new();
+        let mut playing_videos = FxHashSet::default();
         playing_videos.insert("video-frame".to_owned());
         assert_eq!(
             pick_pip_frame(
@@ -2893,7 +2893,7 @@ process.stdout.write(JSON.stringify(out));
             ),
             Some((false, Reported::default()))
         );
-        let mut playing_videos = HashSet::new();
+        let mut playing_videos = FxHashSet::default();
         playing_videos.insert("ad-iframe".to_owned());
         let expected = rule.awaiting_next_play_frame().map(str::to_owned);
         assert_eq!(expected.as_deref(), Some("embed-1"));

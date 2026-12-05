@@ -1,6 +1,5 @@
-use std::collections::HashMap;
-
 use ardia_state::{BrowserState, GroupId, TabId};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub const STRIP_HEIGHT: f32 = 42.0;
 pub const MID: f32 = 21.0;
@@ -145,9 +144,9 @@ pub enum Entry {
 pub fn strip_entries(state: &BrowserState, window: &str) -> Vec<Entry> {
     let mut out: Vec<Entry> = Vec::new();
     let mut dock: Vec<TabId> = Vec::new();
-    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
-    let mut group_at: HashMap<GroupId, usize> = HashMap::new();
-    let mut innermost_by_tab: HashMap<&str, (usize, &GroupId)> = HashMap::new();
+    let mut seen: FxHashSet<String> = FxHashSet::default();
+    let mut group_at: FxHashMap<GroupId, usize> = FxHashMap::default();
+    let mut innermost_by_tab: FxHashMap<&str, (usize, &GroupId)> = FxHashMap::default();
     for group in state.groups.values() {
         let depth = ardia_state::groups::ancestors(&state.groups, group.id.as_str()).len();
         for tab in &group.tab_ids {
@@ -159,7 +158,7 @@ pub fn strip_entries(state: &BrowserState, window: &str) -> Vec<Entry> {
             }
         }
     }
-    let mut split_by_tab: HashMap<&str, &ardia_state::splits::SplitView> = HashMap::new();
+    let mut split_by_tab: FxHashMap<&str, &ardia_state::splits::SplitView> = FxHashMap::default();
     for split in state.splits.values() {
         for slot in &split.slots {
             for tab in slot.tab_ids() {
@@ -252,7 +251,7 @@ pub fn strip_entries(state: &BrowserState, window: &str) -> Vec<Entry> {
 }
 
 pub fn needing_titles(icons: &[(TabId, String)]) -> Vec<TabId> {
-    let mut seen: HashMap<&str, usize> = HashMap::new();
+    let mut seen: FxHashMap<&str, usize> = FxHashMap::default();
     for (_, icon) in icons {
         if !icon.is_empty() {
             *seen.entry(icon.as_str()).or_default() += 1;

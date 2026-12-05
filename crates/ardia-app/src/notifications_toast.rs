@@ -1,4 +1,5 @@
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
@@ -283,7 +284,7 @@ fn dismissal_action(
     }
 }
 
-type PostCancellations = Arc<Mutex<HashMap<(String, u64), Arc<PostCancellation>>>>;
+type PostCancellations = Arc<Mutex<FxHashMap<(String, u64), Arc<PostCancellation>>>>;
 
 enum Job {
     Post(

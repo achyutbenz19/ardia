@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::Path;
 
 use base64::Engine;
@@ -98,7 +98,7 @@ fn look_up(page: &str, db: &Snapshot) -> Option<ImportedFavicon> {
 
 pub fn chromium(profiles: &[&Path], pages: &[String]) -> Vec<ImportedFavicon> {
     let mut wanted: Vec<&str> = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     for page in pages {
         if is_web_url(page) && seen.insert(page.as_str()) {
             wanted.push(page);
@@ -110,7 +110,7 @@ pub fn chromium(profiles: &[&Path], pages: &[String]) -> Vec<ImportedFavicon> {
     if wanted.is_empty() {
         return Vec::new();
     }
-    let mut found: HashMap<&str, ImportedFavicon> = HashMap::new();
+    let mut found: FxHashMap<&str, ImportedFavicon> = FxHashMap::default();
     let mut total = 0;
     for profile in profiles {
         let missing: Vec<&str> = wanted
@@ -145,7 +145,7 @@ pub fn preferring(
     cached: Vec<ImportedFavicon>,
     known: Vec<ImportedFavicon>,
 ) -> Vec<ImportedFavicon> {
-    let taken: HashSet<String> = cached.iter().map(|f| f.page.clone()).collect();
+    let taken: FxHashSet<String> = cached.iter().map(|f| f.page.clone()).collect();
     let mut total: usize = cached.iter().map(|f| f.png.len()).sum();
     let mut out = cached;
     for icon in known {
@@ -159,8 +159,8 @@ pub fn preferring(
 }
 
 pub fn session_icons(icons: &[ImportedFavicon], pages: &[String]) -> Vec<ImportedFavicon> {
-    let wanted: HashSet<&str> = pages.iter().map(|p| without_fragment(p)).collect();
-    let mut seen = HashSet::new();
+    let wanted: FxHashSet<&str> = pages.iter().map(|p| without_fragment(p)).collect();
+    let mut seen = FxHashSet::default();
     let mut total = 0;
     let mut out = Vec::new();
     for icon in icons {
@@ -406,8 +406,8 @@ pub mod firefox {
         picked.map(|(icon, _, _)| icon)
     }
 
-    fn page_ids(db: &Snapshot, urls: &[String]) -> HashMap<String, i64> {
-        let mut ids = HashMap::new();
+    fn page_ids(db: &Snapshot, urls: &[String]) -> FxHashMap<String, i64> {
+        let mut ids = FxHashMap::default();
         for chunk in urls.chunks(BOUND_PER_QUERY) {
             let list = chunk
                 .iter()
@@ -427,8 +427,8 @@ pub mod firefox {
         ids
     }
 
-    fn root_icons(db: &Snapshot, keys: &HashSet<String>) -> HashMap<String, Vec<i64>> {
-        let mut roots: HashMap<String, Vec<i64>> = HashMap::new();
+    fn root_icons(db: &Snapshot, keys: &FxHashSet<String>) -> FxHashMap<String, Vec<i64>> {
+        let mut roots: FxHashMap<String, Vec<i64>> = FxHashMap::default();
         if keys.is_empty() {
             return roots;
         }
@@ -479,7 +479,7 @@ pub mod firefox {
         known: Vec<ImportedFavicon>,
     ) -> Vec<ImportedFavicon> {
         let mut out = Vec::new();
-        let mut keys = HashSet::new();
+        let mut keys = FxHashSet::default();
         let mut total = 0;
         for icon in known {
             if keys.len() >= MAXIMUM_PAGES || keys.contains(&key(&icon.page)) {
@@ -493,7 +493,7 @@ pub mod firefox {
             out.push(icon);
         }
         let mut wanted: Vec<Group> = Vec::new();
-        let mut group_at: HashMap<String, usize> = HashMap::new();
+        let mut group_at: FxHashMap<String, usize> = FxHashMap::default();
         for page in pages
             .iter()
             .filter(|p| is_web_url(p) && !keys.contains(&key(p)))
@@ -528,14 +528,14 @@ pub mod firefox {
         {
             return out;
         }
-        let mut chosen: HashMap<Source, Option<Icon>> = HashMap::new();
+        let mut chosen: FxHashMap<Source, Option<Icon>> = FxHashMap::default();
         let mut choose = |source: Source| -> Option<Icon> {
             chosen
                 .entry(source.clone())
                 .or_insert_with(|| best(&db, &source))
                 .clone()
         };
-        let mut urls: HashSet<String> = HashSet::new();
+        let mut urls: FxHashSet<String> = FxHashSet::default();
         for g in &wanted {
             urls.extend(g.pages.iter().cloned());
             urls.insert(g.key.clone());
@@ -545,12 +545,12 @@ pub mod firefox {
         }
         let urls: Vec<String> = urls.into_iter().collect();
         let ids = page_ids(&db, &urls);
-        let root_keys: HashSet<String> = wanted
+        let root_keys: FxHashSet<String> = wanted
             .iter()
             .filter_map(|g| g.origin.as_ref().map(Origin::root_key))
             .collect();
         let roots = root_icons(&db, &root_keys);
-        let mut found: HashMap<String, Icon> = HashMap::new();
+        let mut found: FxHashMap<String, Icon> = FxHashMap::default();
         for group in &wanted {
             let mut page_list: Vec<i64> = Vec::new();
             for url in group.pages.iter().chain(std::iter::once(&group.key)) {
@@ -589,7 +589,7 @@ pub mod firefox {
             && let Ok(places) = Snapshot::copying(&profile.join("places.sqlite"))
             && places.table_exists("moz_places")
         {
-            let mut recent: HashMap<Origin, Vec<String>> = HashMap::new();
+            let mut recent: FxHashMap<Origin, Vec<String>> = FxHashMap::default();
             for (_, o) in &missing {
                 if !recent.contains_key(o) {
                     recent.insert(o.clone(), recent_pages(&places, o));
@@ -599,7 +599,7 @@ pub mod firefox {
                 .values()
                 .flatten()
                 .cloned()
-                .collect::<HashSet<_>>()
+                .collect::<FxHashSet<_>>()
                 .into_iter()
                 .collect();
             let recent_ids = page_ids(&db, &all);

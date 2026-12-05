@@ -1,4 +1,5 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -131,8 +132,8 @@ impl Signal {
 #[derive(Default)]
 pub struct Tracked {
     shown: VecDeque<Shown>,
-    withdrawals: HashMap<u32, String>,
-    closing_requests: HashMap<u32, u64>,
+    withdrawals: FxHashMap<u32, String>,
+    closing_requests: FxHashMap<u32, u64>,
     early: VecDeque<(u32, Signal)>,
     posting: Option<(Option<u32>, String)>,
 }
@@ -229,7 +230,7 @@ impl Tracked {
         }
     }
 
-    fn closing_servers(&self, ids: Option<&HashSet<String>>) -> Vec<u32> {
+    fn closing_servers(&self, ids: Option<&FxHashSet<String>>) -> Vec<u32> {
         self.shown
             .iter()
             .filter(|shown| shown.closing && ids.is_none_or(|ids| ids.contains(&shown.id)))
@@ -427,7 +428,7 @@ impl Shared {
 
 enum Job {
     Show(RichNotification, Option<PostDone>, Arc<PostCancellation>),
-    Remove(HashSet<String>),
+    Remove(FxHashSet<String>),
 }
 
 impl Job {
@@ -611,7 +612,7 @@ impl JobQueue {
         {
             cancelled.remove();
         }
-        let mut relevant: HashSet<_> = ids
+        let mut relevant: FxHashSet<_> = ids
             .iter()
             .filter(|id| posting.is_some_and(|(posting, _, _)| posting == *id))
             .cloned()
@@ -662,7 +663,7 @@ impl JobQueue {
             if let Some(removals) = pending.removals.take() {
                 return Some(removals);
             }
-            let mut blocked = HashSet::new();
+            let mut blocked = FxHashSet::default();
             let index = pending.posts.iter().position(|post| {
                 if !pending.closed
                     && post
@@ -1488,7 +1489,8 @@ fn post_to(
                 escaped(&body)
             };
             let desktop = desktop_entry();
-            let mut hints = HashMap::from([("desktop-entry", Value::from(desktop.as_str()))]);
+            let mut hints =
+                FxHashMap::from_iter([("desktop-entry", Value::from(desktop.as_str()))]);
             if note.silent {
                 hints.insert("suppress-sound", Value::from(true));
             }
@@ -1536,7 +1538,7 @@ fn post_to(
             let server =
                 portal_server.expect("the portal reserves its notification ID before posting");
             let id = portal_id(server);
-            let mut hints = HashMap::from([
+            let mut hints = FxHashMap::from_iter([
                 ("title", Value::from(summary.as_str())),
                 ("body", Value::from(body.as_str())),
             ]);
@@ -1960,7 +1962,7 @@ mod tests {
         String,
         String,
         Vec<String>,
-        HashMap<String, OwnedValue>,
+        FxHashMap<String, OwnedValue>,
         i32,
     );
 
@@ -2356,7 +2358,7 @@ mod tests {
                             connection.reply(&header, &()).await?;
                         }
                         Some("AddNotification") => {
-                            let (id, hints): (String, HashMap<String, OwnedValue>) =
+                            let (id, hints): (String, FxHashMap<String, OwnedValue>) =
                                 message.body().deserialize()?;
                             let action = hints.get("default-action").map(<&str>::try_from).transpose()?.unwrap_or_default();
                             let _ = heard.send(Heard::Portal(id.clone()));
@@ -2381,7 +2383,7 @@ mod tests {
                                         path,
                                         interface,
                                         "ActionInvoked",
-                                        &(id, action, vec![Value::from(HashMap::from([
+                                        &(id, action, vec![Value::from(FxHashMap::from_iter([
                                             ("activation-token", Value::from("portal-wayland-token"))
                                         ]))]),
                                     )
@@ -2629,7 +2631,7 @@ mod tests {
 
         assert!(matches!(
             queue.next(&notifier.shared).unwrap().into_inner().job,
-            Job::Remove(ids) if ids == HashSet::from(["shown".into(), "posting".into()])
+            Job::Remove(ids) if ids == FxHashSet::from_iter(["shown".into(), "posting".into()])
         ));
         assert!(matches!(
             queue.next(&notifier.shared).unwrap().into_inner().job,
@@ -3906,7 +3908,7 @@ mod tests {
                 .collect();
             call_fake_service(&bus.address, "HoldAllCloses");
             notifier.remove(&ids);
-            let withdrawn: HashSet<_> = (0..closing)
+            let withdrawn: FxHashSet<_> = (0..closing)
                 .map(|_| match hearing.recv_timeout(CALL_WAIT).unwrap() {
                     Heard::Close(server) => server,
                     event => panic!("expected a withdrawal, got {event:?}"),

@@ -93,69 +93,43 @@ impl FrameSlot {
     }
 
     pub const fn trace_name(self, metric: FrameMetric) -> &'static str {
+        macro_rules! row {
+            ($s:literal) => {
+                [
+                    concat!("frame.", $s, ".layout"),
+                    concat!("frame.", $s, ".prepaint"),
+                    concat!("frame.", $s, ".paint"),
+                    concat!("frame.", $s),
+                    concat!("frame.", $s, ".input"),
+                    concat!("frame.", $s, ".draw"),
+                    concat!("frame.", $s, ".handoff"),
+                ]
+            };
+        }
         const NAMES: [[&str; FrameMetric::COUNT]; FrameSlot::COUNT] = [
-            [
-                "frame.main.layout",
-                "frame.main.prepaint",
-                "frame.main.paint",
-                "frame.main",
-                "frame.main.input",
-                "frame.main.draw",
-                "frame.main.handoff",
-            ],
-            [
-                "frame.settings.layout",
-                "frame.settings.prepaint",
-                "frame.settings.paint",
-                "frame.settings",
-                "frame.settings.input",
-                "frame.settings.draw",
-                "frame.settings.handoff",
-            ],
-            [
-                "frame.onboarding.layout",
-                "frame.onboarding.prepaint",
-                "frame.onboarding.paint",
-                "frame.onboarding",
-                "frame.onboarding.input",
-                "frame.onboarding.draw",
-                "frame.onboarding.handoff",
-            ],
-            [
-                "frame.little.layout",
-                "frame.little.prepaint",
-                "frame.little.paint",
-                "frame.little",
-                "frame.little.input",
-                "frame.little.draw",
-                "frame.little.handoff",
-            ],
+            row!("main"),
+            row!("settings"),
+            row!("onboarding"),
+            row!("little"),
         ];
         NAMES[self as usize][metric as usize]
     }
 
     pub const fn input_trace_name(self, kind: InputKind) -> &'static str {
+        macro_rules! row {
+            ($s:literal) => {
+                [
+                    concat!("input.", $s, ".scroll"),
+                    concat!("input.", $s, ".momentum"),
+                    concat!("input.", $s, ".magnify"),
+                ]
+            };
+        }
         const NAMES: [[&str; InputKind::COUNT]; FrameSlot::COUNT] = [
-            [
-                "input.main.scroll",
-                "input.main.momentum",
-                "input.main.magnify",
-            ],
-            [
-                "input.settings.scroll",
-                "input.settings.momentum",
-                "input.settings.magnify",
-            ],
-            [
-                "input.onboarding.scroll",
-                "input.onboarding.momentum",
-                "input.onboarding.magnify",
-            ],
-            [
-                "input.little.scroll",
-                "input.little.momentum",
-                "input.little.magnify",
-            ],
+            row!("main"),
+            row!("settings"),
+            row!("onboarding"),
+            row!("little"),
         ];
         NAMES[self as usize][kind as usize]
     }

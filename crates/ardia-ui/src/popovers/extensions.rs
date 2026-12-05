@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use ardia_state::WindowId;
 use ardia_theme::layout::panel;
@@ -21,7 +21,7 @@ pub const MANAGE_URL: &str = "chrome://extensions";
 pub const WEB_STORE_URL: &str = "https://chromewebstore.google.com/category/extensions";
 
 thread_local! {
-    static ANCHORS: RefCell<HashMap<(WindowId, String), Bounds<Pixels>>> = RefCell::new(HashMap::new());
+    static ANCHORS: RefCell<FxHashMap<(WindowId, String), Bounds<Pixels>>> = RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &WindowId) {

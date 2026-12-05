@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use std::time::Duration;
 
 use ardia_ui::host_data::SyncStatus;
@@ -5,9 +6,8 @@ use ardia_ui::sync_api::{DeviceKind, RemoteProfile, SyncAction, SyncAnswer, Sync
 use serde_json::{Map, Value, json};
 
 use super::kit::{didnt, failed, later, now, profile_arg, refused, tab_of};
-use super::old;
 use super::schema;
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 use crate::sync_engine::ui_bridge;
@@ -593,89 +593,17 @@ fn sync_id_params() -> Value {
     )
 }
 
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "sync.status",
-        mutates: false,
-        description: "Sync: on or off, its folder, what syncs, devices and their tabs",
-        params: || old::params("sync.status"),
-        result: "{status, enabled, folder, types, profiles, devices, remoteTabs, …}",
-        run: Run::Now(status),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sync.now",
-        mutates: true,
-        description: "Sync now, as Settings › General › Advanced › Sync Now does; answers when the cycle ends",
-        params: || old::params("sync.now"),
-        result: "{status, lastSyncedAt, pending, error, types, profiles}",
-        run: Run::Later(now_),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sync.setType",
-        mutates: true,
-        description: "Choose whether a kind of data syncs, as the checklist in Settings › General does",
-        params: || old::params("sync.setType"),
-        result: "{status, types, profiles, …}",
-        run: Run::Later(set_type),
-        wait: Some(ACKNOWLEDGED_ANSWER),
-    },
-    SocketMethod {
-        name: "sync.setProfile",
-        mutates: true,
-        description: "Choose whether a profile syncs, as Settings › Profiles › Sync This Profile does",
-        params: || old::params("sync.setProfile"),
-        result: "{status, types, profiles, …}",
-        run: Run::Later(set_profile),
-        wait: Some(ACKNOWLEDGED_ANSWER),
-    },
-    SocketMethod {
-        name: "sync.setOpenTabs",
-        mutates: true,
-        description: "Sync every open tab of a profile, not just pinned ones",
-        params: || old::params("sync.setOpenTabs"),
-        result: "{status, types, profiles, …}",
-        run: Run::Later(set_open_tabs),
-        wait: Some(ACKNOWLEDGED_ANSWER),
-    },
-    SocketMethod {
-        name: "sync.addRemoteProfile",
-        mutates: true,
-        description: "Add a profile from your other devices to this one, as Add beside it under Settings › General › Profiles on your other devices does",
-        params: sync_id_params,
-        result: "{profile, status, types, profiles, …}",
-        run: Run::Later(add_remote),
-        wait: Some(ACKNOWLEDGED_ANSWER),
-    },
-    SocketMethod {
-        name: "sync.removeRemoteProfile",
-        mutates: true,
-        description: "Remove a profile that's only on your other devices from sync, as Remove… beside it under Settings › General › Profiles on your other devices does; Ardia asks the user to confirm first",
-        params: sync_id_params,
-        result: "{removed, remoteProfiles}",
-        run: Run::Later(remove_remote),
-        wait: Some(super::table::A_PERSON_ANSWERS),
-    },
-    SocketMethod {
-        name: "sync.devices",
-        mutates: false,
-        description: "The devices a profile's tabs can be sent to",
-        params: || old::params("sync.devices"),
-        result: "[{id, name, kind}]",
-        run: Run::Now(devices),
-        wait: None,
-    },
-    SocketMethod {
-        name: "sync.sendTab",
-        mutates: true,
-        description: "Send a tab to another device, as the tab menu's Send to Device does",
-        params: || old::params("sync.sendTab"),
-        result: "{ok, device}",
-        run: Run::Later(send_tab),
-        wait: Some(ACKNOWLEDGED_ANSWER),
-    },
-];
+socket_methods! {
+    old_now( "sync.status", false, "Sync: on or off, its folder, what syncs, devices and their tabs", "{status, enabled, folder, types, profiles, devices, remoteTabs, …}", status ),
+    old_later( "sync.now", true, "Sync now, as Settings › General › Advanced › Sync Now does; answers when the cycle ends", "{status, lastSyncedAt, pending, error, types, profiles}", now_, None ),
+    old_later( "sync.setType", true, "Choose whether a kind of data syncs, as the checklist in Settings › General does", "{status, types, profiles, …}", set_type, Some(ACKNOWLEDGED_ANSWER) ),
+    old_later( "sync.setProfile", true, "Choose whether a profile syncs, as Settings › Profiles › Sync This Profile does", "{status, types, profiles, …}", set_profile, Some(ACKNOWLEDGED_ANSWER) ),
+    old_later( "sync.setOpenTabs", true, "Sync every open tab of a profile, not just pinned ones", "{status, types, profiles, …}", set_open_tabs, Some(ACKNOWLEDGED_ANSWER) ),
+    custom_later( "sync.addRemoteProfile", true, "Add a profile from your other devices to this one, as Add beside it under Settings › General › Profiles on your other devices does", sync_id_params, "{profile, status, types, profiles, …}", add_remote, Some(ACKNOWLEDGED_ANSWER) ),
+    custom_later( "sync.removeRemoteProfile", true, "Remove a profile that's only on your other devices from sync, as Remove… beside it under Settings › General › Profiles on your other devices does; Ardia asks the user to confirm first", sync_id_params, "{removed, remoteProfiles}", remove_remote, Some(super::table::A_PERSON_ANSWERS) ),
+    old_now( "sync.devices", false, "The devices a profile's tabs can be sent to", "[{id, name, kind}]", devices ),
+    old_later( "sync.sendTab", true, "Send a tab to another device, as the tab menu's Send to Device does", "{ok, device}", send_tab, Some(ACKNOWLEDGED_ANSWER) ),
+}
 
 #[cfg(test)]
 mod tests {

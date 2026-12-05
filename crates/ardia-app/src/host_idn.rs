@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::OnceLock;
 
 use icu_normalizer::{ComposingNormalizerBorrowed, DecomposingNormalizerBorrowed};
@@ -762,8 +762,8 @@ fn skeleton(text: &str) -> String {
     out
 }
 
-fn top_skeletons() -> &'static HashMap<String, &'static str> {
-    static SKELETONS: OnceLock<HashMap<String, &'static str>> = OnceLock::new();
+fn top_skeletons() -> &'static FxHashMap<String, &'static str> {
+    static SKELETONS: OnceLock<FxHashMap<String, &'static str>> = OnceLock::new();
     SKELETONS.get_or_init(|| {
         TOP_DOMAINS
             .split(' ')

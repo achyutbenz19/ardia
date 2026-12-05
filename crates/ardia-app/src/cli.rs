@@ -763,10 +763,9 @@ mod tests {
         assert!(!enabled.disabled);
         assert_eq!(enabled.caches, None);
     }
-    use std::collections::HashMap;
 
     fn run(args: &[&str], vars: &[(&str, &str)]) -> CliOutcome {
-        let vars: HashMap<String, String> = vars
+        let vars: rustc_hash::FxHashMap<String, String> = vars
             .iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect();

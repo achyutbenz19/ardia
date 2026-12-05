@@ -1,6 +1,6 @@
 pub mod rows;
 
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -263,7 +263,7 @@ pub fn live_folder_icon(c: &Chrome, folder: &Folder, open: bool) -> AnyElement {
 
 #[derive(Default)]
 struct LiveClock {
-    first_seen: HashMap<(String, String), Instant>,
+    first_seen: FxHashMap<(String, String), Instant>,
 }
 
 impl Global for LiveClock {}
@@ -382,7 +382,10 @@ struct Ctx<'a> {
     sink: &'a LiveSink,
     colors: LiveColors,
     view: Vec<&'a Tab>,
-    hidden_and_items: (HashSet<String>, HashSet<String>),
+    hidden_and_items: (
+        std::collections::HashSet<String>,
+        std::collections::HashSet<String>,
+    ),
 }
 
 fn send(
@@ -1199,7 +1202,8 @@ pub fn live_folder_block(
         .into_iter()
         .map(|t| t.as_ref())
         .collect();
-    let item_ids: HashSet<String> = data.items.iter().map(|i| i.id.clone()).collect();
+    let item_ids: std::collections::HashSet<String> =
+        data.items.iter().map(|i| i.id.clone()).collect();
     let x = Ctx {
         c,
         folder,
@@ -1360,7 +1364,7 @@ pub fn pinned_list(
         }),
     };
     let (placed, tail_from) = place_live(entries, &shown);
-    let trailing: HashSet<usize> = placed[tail_from..].iter().copied().collect();
+    let trailing: FxHashSet<usize> = placed[tail_from..].iter().copied().collect();
     let slots: Vec<usize> = placed
         .into_iter()
         .filter(|slot| *slot < pinned.len() || feed.folders.get(usize::MAX - slot).is_some())
@@ -1508,7 +1512,6 @@ mod ui_tests {
         cx: &mut TestAppContext,
     ) {
         use ardia_state::live::{LiveFolderKind, LiveItem, LiveSourceId, LiveState};
-        use std::collections::{HashMap, HashSet};
         let first = Browser::open(cx);
         let profile = first
             .state()
@@ -1538,10 +1541,10 @@ mod ui_tests {
                 pr: None,
                 doc: None,
             }],
-            &HashMap::new(),
+            &std::collections::HashMap::new(),
             1,
-            &HashSet::new(),
-            &HashSet::new(),
+            &std::collections::HashSet::new(),
+            &std::collections::HashSet::new(),
         );
         first.host.set_live(live);
         let second_id = first

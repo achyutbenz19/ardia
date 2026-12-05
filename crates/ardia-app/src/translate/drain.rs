@@ -1,5 +1,6 @@
+use rustc_hash::FxHashSet;
 use std::cell::RefCell;
-use std::collections::{HashSet, VecDeque};
+use std::collections::VecDeque;
 use std::rc::Rc;
 
 use futures::StreamExt as _;
@@ -130,7 +131,7 @@ fn untranslated(passage: &Passage) -> Vec<Translated> {
 }
 
 fn translated_in(pack: &[Passage], results: &[Translated]) -> usize {
-    let answered: HashSet<i64> = results
+    let answered: FxHashSet<i64> = results
         .iter()
         .filter(|(_, text)| text.is_some())
         .map(|(id, _)| *id)
@@ -191,7 +192,7 @@ async fn run_pack<P: DrainPort>(port: Rc<P>, shared: Rc<RefCell<Shared>>, pack: 
                 return;
             }
             let translated = translated_in(&pack, &results);
-            let answered: HashSet<i64> = results
+            let answered: FxHashSet<i64> = results
                 .iter()
                 .filter(|(_, text)| text.is_some())
                 .map(|(id, _)| *id)

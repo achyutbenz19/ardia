@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
@@ -63,10 +63,10 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
     if !db.table_exists("nodes") {
         return Err("Dia's sidebar file has no tabs".into());
     }
-    let mut children: HashMap<i64, Vec<Node>> = HashMap::new();
+    let mut children: FxHashMap<i64, Vec<Node>> = FxHashMap::default();
     let mut roots: Vec<Node> = Vec::new();
-    let mut node_of_entity: HashMap<String, i64> = HashMap::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut node_of_entity: FxHashMap<String, i64> = FxHashMap::default();
+    let mut seen = FxHashSet::default();
     db.query(
         "SELECT id, kind, entity_id, parent_id, space_id FROM nodes WHERE deleted_at IS NULL ORDER BY \"order\", id",
         |row| {
@@ -91,7 +91,7 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
             true
         },
     )?;
-    let mut groups: HashMap<i64, Group> = HashMap::new();
+    let mut groups: FxHashMap<i64, Group> = FxHashMap::default();
     if db.table_exists("tab_groups") {
         db.query("SELECT * FROM tab_groups", |row| {
             let node = row.int("node_id").or_else(|| {
@@ -111,7 +111,7 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
             true
         })?;
     }
-    let mut panes: HashMap<i64, Pane> = HashMap::new();
+    let mut panes: FxHashMap<i64, Pane> = FxHashMap::default();
     if db.table_exists("content_panes") && db.table_exists("web_contents") {
         db.query(
             "SELECT p.*, w.url AS page_url, w.title AS page_title FROM content_panes p \
@@ -140,7 +140,7 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
         )?;
     }
     let mut space_order: Vec<String> = Vec::new();
-    let mut space_rows: HashMap<String, (String, Option<String>)> = HashMap::new();
+    let mut space_rows: FxHashMap<String, (String, Option<String>)> = FxHashMap::default();
     if db.table_exists("spaces") {
         db.query("SELECT * FROM spaces ORDER BY creation_date, id", |row| {
             if let Some(id) = row.text("id") {
@@ -163,9 +163,9 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
         groups: &groups,
         panes: &panes,
     };
-    let mut loose_of: HashMap<String, Vec<ImportedTab>> = HashMap::new();
-    let mut open_groups_of: HashMap<String, Vec<PinNode>> = HashMap::new();
-    let mut windows_of: HashMap<String, usize> = HashMap::new();
+    let mut loose_of: FxHashMap<String, Vec<ImportedTab>> = FxHashMap::default();
+    let mut open_groups_of: FxHashMap<String, Vec<PinNode>> = FxHashMap::default();
+    let mut windows_of: FxHashMap<String, usize> = FxHashMap::default();
     for window in roots.iter().filter(|n| n.kind == "window") {
         let index = *windows_of.get(&window.space).unwrap_or(&0);
         windows_of.insert(window.space.clone(), index + 1);
@@ -194,7 +194,7 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
                     }
                 }
                 "group" => {
-                    let mut seen_nodes = std::collections::HashSet::new();
+                    let mut seen_nodes = FxHashSet::default();
                     if let Some(folder) = tree.folder(child.id, 0, &mut seen_nodes) {
                         open_groups_of
                             .entry(space.clone())
@@ -227,7 +227,7 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
             .iter()
             .filter(|n| n.kind == "favorites")
             .flat_map(|n| {
-                let mut seen_nodes = std::collections::HashSet::new();
+                let mut seen_nodes = FxHashSet::default();
                 tree.flat_tabs(n.id, true, 0, &mut seen_nodes)
             })
             .collect();
@@ -235,7 +235,7 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
             .iter()
             .filter(|n| n.kind == "pinned_container")
             .flat_map(|n| {
-                let mut seen_nodes = std::collections::HashSet::new();
+                let mut seen_nodes = FxHashSet::default();
                 tree.bookmarks(n.id, 0, &mut seen_nodes)
             })
             .collect();
@@ -268,9 +268,9 @@ pub(crate) fn read(db: &Snapshot, profile_id: &str) -> Result<DiaSidebar, String
 }
 
 struct Tree<'a> {
-    children: &'a HashMap<i64, Vec<Node>>,
-    groups: &'a HashMap<i64, Group>,
-    panes: &'a HashMap<i64, Pane>,
+    children: &'a FxHashMap<i64, Vec<Node>>,
+    groups: &'a FxHashMap<i64, Group>,
+    panes: &'a FxHashMap<i64, Pane>,
 }
 
 impl Tree<'_> {
@@ -301,12 +301,7 @@ impl Tree<'_> {
         }
     }
 
-    fn bookmarks(
-        &self,
-        parent: i64,
-        depth: usize,
-        seen: &mut std::collections::HashSet<i64>,
-    ) -> Vec<PinNode> {
+    fn bookmarks(&self, parent: i64, depth: usize, seen: &mut FxHashSet<i64>) -> Vec<PinNode> {
         if depth >= 64 || !seen.insert(parent) {
             return Vec::new();
         }
@@ -333,12 +328,7 @@ impl Tree<'_> {
             .collect()
     }
 
-    fn folder(
-        &self,
-        id: i64,
-        depth: usize,
-        seen: &mut std::collections::HashSet<i64>,
-    ) -> Option<PinNode> {
+    fn folder(&self, id: i64, depth: usize, seen: &mut FxHashSet<i64>) -> Option<PinNode> {
         if depth >= 64 {
             return None;
         }
@@ -364,7 +354,7 @@ impl Tree<'_> {
         parent: i64,
         pinned: bool,
         depth: usize,
-        seen: &mut std::collections::HashSet<i64>,
+        seen: &mut FxHashSet<i64>,
     ) -> Vec<ImportedTab> {
         if depth >= 64 || !seen.insert(parent) {
             return Vec::new();
@@ -573,7 +563,7 @@ pub(crate) mod database {
         if main.len() < PAGE_SIZE || !main.len().is_multiple_of(PAGE_SIZE) {
             return Err(format!("{name} isn't a database"));
         }
-        let mut pages: HashMap<usize, &[u8]> = HashMap::new();
+        let mut pages: FxHashMap<usize, &[u8]> = FxHashMap::default();
         let mut count = main.len() / PAGE_SIZE;
         for n in 1..=count {
             pages.insert(n, &main[(n - 1) * PAGE_SIZE..n * PAGE_SIZE]);
@@ -659,7 +649,7 @@ pub(crate) mod database {
         (s0, s1)
     }
 
-    fn fold<'a>(wal: &'a [u8], pages: &mut HashMap<usize, &'a [u8]>, count: usize) -> usize {
+    fn fold<'a>(wal: &'a [u8], pages: &mut FxHashMap<usize, &'a [u8]>, count: usize) -> usize {
         const HEADER: usize = 32;
         const FRAME: usize = 24;
         if wal.len() < HEADER {
@@ -677,7 +667,7 @@ pub(crate) mod database {
             return count;
         }
         let salt = &wal[16..24];
-        let mut pending: HashMap<usize, &[u8]> = HashMap::new();
+        let mut pending: FxHashMap<usize, &[u8]> = FxHashMap::default();
         let mut count = count;
         let mut at = HEADER;
         while at + FRAME + PAGE_SIZE <= wal.len() && &wal[at + 8..at + 16] == salt {

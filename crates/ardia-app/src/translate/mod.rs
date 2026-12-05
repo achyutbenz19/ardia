@@ -2,8 +2,8 @@ pub mod drain;
 pub mod native;
 pub mod page;
 
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
@@ -114,17 +114,17 @@ pub enum TranslateOrigin {
 
 pub struct TranslateBook {
     translator: Arc<dyn Translator>,
-    tabs: HashMap<TabId, TranslateState>,
-    stages: HashMap<TabId, TranslateStage>,
-    watching: HashMap<TabId, u64>,
-    detections: HashMap<TabId, u64>,
+    tabs: FxHashMap<TabId, TranslateState>,
+    stages: FxHashMap<TabId, TranslateStage>,
+    watching: FxHashMap<TabId, u64>,
+    detections: FxHashMap<TabId, u64>,
     generations: u64,
     tokens: u64,
     user_languages: Option<Vec<String>>,
     supported: Option<Vec<String>>,
     loading_supported: bool,
-    worlds: HashMap<TabId, i64>,
-    progress_owners: HashMap<WindowId, TabId>,
+    worlds: FxHashMap<TabId, i64>,
+    progress_owners: FxHashMap<WindowId, TabId>,
 }
 
 impl Default for TranslateBook {
@@ -137,17 +137,17 @@ impl TranslateBook {
     pub fn with(translator: Arc<dyn Translator>) -> Self {
         TranslateBook {
             translator,
-            tabs: HashMap::new(),
-            stages: HashMap::new(),
-            watching: HashMap::new(),
-            detections: HashMap::new(),
+            tabs: FxHashMap::default(),
+            stages: FxHashMap::default(),
+            watching: FxHashMap::default(),
+            detections: FxHashMap::default(),
             generations: 0,
             tokens: 0,
             user_languages: None,
             supported: None,
             loading_supported: false,
-            worlds: HashMap::new(),
-            progress_owners: HashMap::new(),
+            worlds: FxHashMap::default(),
+            progress_owners: FxHashMap::default(),
         }
     }
 
@@ -227,7 +227,7 @@ impl TranslateBook {
     }
 
     pub fn forget_missing(&mut self, exists: impl Fn(&TabId) -> bool) -> Vec<String> {
-        let gone: HashSet<TabId> = self
+        let gone: FxHashSet<TabId> = self
             .tabs
             .keys()
             .chain(self.detections.keys())
@@ -548,7 +548,7 @@ pub async fn translate_pack(
             )
         }));
     }
-    let answered: HashSet<i64> = out
+    let answered: FxHashSet<i64> = out
         .iter()
         .filter(|(_, text)| text.is_some())
         .map(|(id, _)| *id)
@@ -1020,7 +1020,7 @@ impl AppCoordinator {
             self.set_translate_source(tab, None);
             return;
         }
-        let mine: HashSet<String> = self
+        let mine: FxHashSet<String> = self
             .bridge
             .lock()
             .translate

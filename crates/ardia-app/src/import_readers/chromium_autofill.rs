@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -81,7 +81,7 @@ fn token_addresses(
     stop: &dyn Fn() -> bool,
 ) -> Result<Vec<(String, ImportedAddress)>, String> {
     let mut order = Vec::new();
-    let mut wanted = HashSet::new();
+    let mut wanted = FxHashSet::default();
     stoppable(
         db,
         &format!("SELECT guid FROM {table} ORDER BY rowid"),
@@ -95,7 +95,7 @@ fn token_addresses(
             order.len() < MAX_ADDRESSES
         },
     )?;
-    let mut values: HashMap<String, HashMap<i64, String>> = HashMap::new();
+    let mut values: FxHashMap<String, FxHashMap<i64, String>> = FxHashMap::default();
     let mut seen = 0usize;
     stoppable(
         db,
@@ -142,11 +142,11 @@ fn token_addresses(
 fn first_values(
     db: &Snapshot,
     table: &str,
-    wanted: &HashSet<String>,
+    wanted: &FxHashSet<String>,
     stop: &dyn Fn() -> bool,
     build: impl Fn(&super::sqlite::Row<'_>) -> Option<String>,
-) -> Result<HashMap<String, String>, String> {
-    let mut out = HashMap::new();
+) -> Result<FxHashMap<String, String>, String> {
+    let mut out = FxHashMap::default();
     if !db.table_exists(table) {
         return Ok(out);
     }
@@ -174,7 +174,7 @@ fn legacy_addresses(
     db: &Snapshot,
     stop: &dyn Fn() -> bool,
 ) -> Result<Vec<(String, ImportedAddress)>, String> {
-    let mut wanted = HashSet::new();
+    let mut wanted = FxHashSet::default();
     stoppable(
         db,
         "SELECT guid FROM autofill_profiles ORDER BY rowid",
@@ -249,7 +249,7 @@ pub fn load_database(
     let db = Snapshot::copying(file)?;
     let stopped = || cancel.load(Ordering::Acquire);
     let mut addresses = Vec::new();
-    let mut guids = HashSet::new();
+    let mut guids = FxHashSet::default();
     for (table, tokens) in TOKEN_TABLES {
         if !(db.table_exists(table) && db.table_exists(tokens)) {
             continue;
@@ -273,7 +273,7 @@ pub fn load_database(
             }
         }
     }
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let unique: Vec<ImportedAddress> = addresses
         .into_iter()
         .filter(|address| !address.is_empty() && seen.insert(address.clone()))

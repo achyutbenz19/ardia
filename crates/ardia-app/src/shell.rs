@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::ffi::c_void;
 use std::ptr::NonNull;
 use std::sync::Arc;
@@ -112,7 +112,7 @@ pub fn open_placeholder(
 pub struct Shell {
     coordinator: Arc<AppCoordinator>,
     mode: ShellMode,
-    utility: HashMap<UtilityWindowKind, AnyWindowHandle>,
+    utility: FxHashMap<UtilityWindowKind, AnyWindowHandle>,
     menu_signature: Option<(u64, Option<u64>)>,
     presented_browser: bool,
     opened_browser: bool,
@@ -135,7 +135,7 @@ impl Shell {
         Self {
             coordinator,
             mode,
-            utility: HashMap::new(),
+            utility: FxHashMap::default(),
             menu_signature: None,
             presented_browser: false,
             opened_browser: false,

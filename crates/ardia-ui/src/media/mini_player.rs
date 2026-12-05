@@ -1,5 +1,5 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -71,9 +71,9 @@ pub fn now_ms() -> f64 {
 }
 
 thread_local! {
-    static TICKS: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
-    static SEEKS: RefCell<HashMap<String, SeekState>> = RefCell::new(HashMap::new());
-    static ART_SEEN: RefCell<HashMap<String, Instant>> = RefCell::new(HashMap::new());
+    static TICKS: RefCell<FxHashSet<String>> = RefCell::new(FxHashSet::default());
+    static SEEKS: RefCell<FxHashMap<String, SeekState>> = RefCell::new(FxHashMap::default());
+    static ART_SEEN: RefCell<FxHashMap<String, Instant>> = RefCell::new(FxHashMap::default());
 }
 
 fn player_of(key: &str, window: &str) -> bool {

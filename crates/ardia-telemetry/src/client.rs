@@ -212,7 +212,7 @@ enum Msg {
     },
     SaveChoice,
     PeriodChanged,
-    Flush,
+    Flush(Option<SyncSender<()>>),
     Schedule(Duration),
     Posted {
         generation: u64,
@@ -958,7 +958,12 @@ impl Client {
     }
 
     pub fn flush(&self) {
-        self.deliver(Msg::Flush);
+        self.deliver(Msg::Flush(None));
+    }
+
+    pub fn flush_now(&self, deadline: Duration) -> bool {
+        let (ack, done) = mpsc::sync_channel(1);
+        self.tx.send(Msg::Flush(Some(ack))).is_ok() && done.recv_timeout(deadline).is_ok()
     }
 
     pub fn every(
@@ -1372,6 +1377,7 @@ struct Worker {
     retry_at: Option<Instant>,
     failures: u32,
     drain: Option<Drain>,
+    flush_waiters: Vec<SyncSender<()>>,
     persist_due: Option<Instant>,
     local: LocalStore,
     timers: Vec<Timer>,
@@ -1395,6 +1401,7 @@ impl Worker {
             retry_at: None,
             failures: 0,
             drain: None,
+            flush_waiters: Vec::new(),
             persist_due: None,
             local,
             timers: Vec::new(),
@@ -1409,6 +1416,12 @@ impl Worker {
         self.queue_epoch.is_some()
     }
 
+    fn notify_flush_waiters(&mut self) {
+        for waiter in self.flush_waiters.drain(..) {
+            let _ = waiter.send(());
+        }
+    }
+
     fn sync_period(&mut self) {
         let current = consent::consent_now().map(|consent| consent.epoch().to_owned());
         if current == self.queue_epoch {
@@ -1417,6 +1430,7 @@ impl Worker {
         self.queue_epoch = current;
         self.generation += 1;
         self.drain = None;
+        self.notify_flush_waiters();
         self.failures = 0;
         self.retry_at = None;
         self.flush_due = None;
@@ -1598,9 +1612,16 @@ impl Worker {
                 self.client.write_saved();
             }
             Msg::PeriodChanged => {}
-            Msg::Flush => {
+            Msg::Flush(ack) => {
                 self.flush_due = None;
                 self.start_flush();
+                if let Some(ack) = ack {
+                    if self.drain.is_some() {
+                        self.flush_waiters.push(ack);
+                    } else {
+                        let _ = ack.send(());
+                    }
+                }
             }
             Msg::Schedule(delay) => self.schedule_flush(delay),
             Msg::Posted { generation, status } => self.posted(generation, status),
@@ -1632,6 +1653,7 @@ impl Worker {
                 let _ = ack.send(());
             }
             Msg::Shutdown(ack) => {
+                self.notify_flush_waiters();
                 let persisted = self.persist();
                 let saved = self.client.write_saved();
                 let logged = self.local.flush();
@@ -1811,6 +1833,7 @@ impl Worker {
                 self.retry_at = None;
             }
         }
+        self.notify_flush_waiters();
     }
 }
 
@@ -1947,7 +1970,7 @@ mod tests {
             record: log_record(Level::Warn, "x", &Map::new(), now_ms()),
             epoch: consent::consent_epoch(),
         });
-        h.worker.handle(Msg::Flush);
+        h.worker.handle(Msg::Flush(None));
         let first = h.jobs.try_recv().expect("first batch");
         h.client.set_sharing(false, SharingSource::Settings, None);
         h.worker.handle(Msg::Posted {
@@ -2089,7 +2112,7 @@ mod tests {
         let now = now_ms();
         let mut h = watch_harness(now - 1_000, now + 60_000);
         queue_event(&mut h, "translate_used");
-        h.worker.handle(Msg::Flush);
+        h.worker.handle(Msg::Flush(None));
         let job = h.jobs.try_recv().expect("batch");
         h.client.saved.lock().apply(Map::from_iter([
             ("watchUntil".to_owned(), json!(now - 1)),
@@ -2106,7 +2129,7 @@ mod tests {
         let now = now_ms();
         let mut h = watch_harness(now - 1_000, now + 60_000);
         queue_event(&mut h, "translate_used");
-        h.worker.handle(Msg::Flush);
+        h.worker.handle(Msg::Flush(None));
         let job = h.jobs.try_recv().expect("batch");
         h.client.saved.lock().apply(Map::from_iter([(
             "watchCheckedAt".to_owned(),
@@ -2213,7 +2236,7 @@ mod tests {
         for timer in &mut h.worker.timers {
             timer.due = Instant::now();
         }
-        while h.client.tx.try_send(Msg::Flush).is_ok() {}
+        while h.client.tx.try_send(Msg::Flush(None)).is_ok() {}
         let messages = std::mem::replace(&mut h._messages, mpsc::sync_channel(1).1);
         let (done, finished) = mpsc::channel();
         let worker = std::thread::spawn(move || {
@@ -2277,7 +2300,7 @@ mod tests {
         let _serial = consent::TEST_PERIOD.lock();
         let mut h = harness(false);
         set_current(Some(h.client.clone()));
-        while h.client.tx.try_send(Msg::Flush).is_ok() {}
+        while h.client.tx.try_send(Msg::Flush(None)).is_ok() {}
         let messages = std::mem::replace(&mut h._messages, mpsc::sync_channel(1).1);
         let wait = Duration::from_millis(20);
         let scope = crate::scope::Carried::here();

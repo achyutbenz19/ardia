@@ -1,3 +1,4 @@
+use super::table::socket_methods;
 use ardia_state::BrowserState;
 use ardia_state::actions::Action;
 use ardia_state::air_traffic::{
@@ -7,8 +8,6 @@ use ardia_state::link_routing::{route_group_name, route_groups};
 use serde_json::{Map, Value, json};
 
 use super::kit::{bad, didnt, now, refused, shown};
-use super::old;
-use super::table::{Run, SocketMethod};
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 
@@ -496,68 +495,12 @@ fn test(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
         "open": open,
     }))
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "airTraffic.rules",
-        mutates: false,
-        description: "Air Traffic Control: the rules routing links from other apps, the Everything Else choice, and the profiles and groups a rule can send to",
-        params: || old::params("airTraffic.rules"),
-        result: "{rules, fallback, fallbackChosen, profiles: [{id, name, groups: [{key, name}]}]}",
-        run: Run::Now(rules),
-        wait: None,
-    },
-    SocketMethod {
-        name: "airTraffic.addRule",
-        mutates: true,
-        description: "Add a rule at the end; any app, any link, a tab in the last used profile unless given",
-        params: || old::params("airTraffic.addRule"),
-        result: "{id, enabled, from, when, profileId, open, groupKey?}",
-        run: Run::Now(add_rule),
-        wait: None,
-    },
-    SocketMethod {
-        name: "airTraffic.updateRule",
-        mutates: true,
-        description: "Change a rule",
-        params: || old::params("airTraffic.updateRule"),
-        result: "{id, enabled, from, when, profileId, open, groupKey?}",
-        run: Run::Now(update_rule),
-        wait: None,
-    },
-    SocketMethod {
-        name: "airTraffic.removeRule",
-        mutates: true,
-        description: "Delete a rule",
-        params: || old::params("airTraffic.removeRule"),
-        result: "{ok}",
-        run: Run::Now(remove_rule),
-        wait: None,
-    },
-    SocketMethod {
-        name: "airTraffic.moveRule",
-        mutates: true,
-        description: "Move a rule; the first rule that matches a link wins",
-        params: || old::params("airTraffic.moveRule"),
-        result: "[rule id]",
-        run: Run::Now(move_rule),
-        wait: None,
-    },
-    SocketMethod {
-        name: "airTraffic.setFallback",
-        mutates: true,
-        description: "Where links no rule matches go (Everything Else); open: null puts them back to Ardia's usual choice",
-        params: || old::params("airTraffic.setFallback"),
-        result: "{fallback}",
-        run: Run::Now(set_fallback),
-        wait: None,
-    },
-    SocketMethod {
-        name: "airTraffic.test",
-        mutates: false,
-        description: "Where a link from an app would open now, as the Settings pane's tester shows it",
-        params: || old::params("airTraffic.test"),
-        result: "{ok, url, dropped, profileName, groupName, usedLast, open}",
-        run: Run::Now(test),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "airTraffic.rules", false, "Air Traffic Control: the rules routing links from other apps, the Everything Else choice, and the profiles and groups a rule can send to", "{rules, fallback, fallbackChosen, profiles: [{id, name, groups: [{key, name}]}]}", rules ),
+    old_now( "airTraffic.addRule", true, "Add a rule at the end; any app, any link, a tab in the last used profile unless given", "{id, enabled, from, when, profileId, open, groupKey?}", add_rule ),
+    old_now( "airTraffic.updateRule", true, "Change a rule", "{id, enabled, from, when, profileId, open, groupKey?}", update_rule ),
+    old_now( "airTraffic.removeRule", true, "Delete a rule", "{ok}", remove_rule ),
+    old_now( "airTraffic.moveRule", true, "Move a rule; the first rule that matches a link wins", "[rule id]", move_rule ),
+    old_now( "airTraffic.setFallback", true, "Where links no rule matches go (Everything Else); open: null puts them back to Ardia's usual choice", "{fallback}", set_fallback ),
+    old_now( "airTraffic.test", false, "Where a link from an app would open now, as the Settings pane's tester shows it", "{ok, url, dropped, profileName, groupName, usedLast, open}", test ),
+}

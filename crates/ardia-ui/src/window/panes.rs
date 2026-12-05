@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -296,7 +297,7 @@ impl<S: PaneSpec> PaneSlot<S> {
 }
 
 thread_local! {
-    static STIRRED: RefCell<std::collections::HashSet<EntityId>> = RefCell::new(std::collections::HashSet::new());
+    static STIRRED: RefCell<FxHashSet<EntityId>> = RefCell::new(FxHashSet::default());
 }
 
 pub fn note_stirred(pane: EntityId) {

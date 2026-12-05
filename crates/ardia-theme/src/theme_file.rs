@@ -36,137 +36,140 @@ enum Slot<'a> {
     Number(&'a mut f32, f32, f32),
 }
 
-fn slot<'a>(roles: &'a mut ColorRoles, name: &str) -> Option<Slot<'a>> {
-    Some(match name {
-        "grain" => Slot::Number(&mut roles.grain, 0.0, 1.0),
-        "panelShadowOpacity" => Slot::Number(&mut roles.panel_shadow_opacity, 0.0, 1.0),
-        "tabSelectedShadowRadius" => {
-            Slot::Number(&mut roles.tab_selected_shadow_radius, 0.0, 100.0)
+macro_rules! role_slots {
+    (@arm $r:ident, color $f:ident) => { Slot::Color(&mut $r.$f) };
+    (@arm $r:ident, pair $f:ident) => { Slot::Pair(&mut $r.$f) };
+    (@arm $r:ident, num $f:ident $min:expr, $max:expr) => { Slot::Number(&mut $r.$f, $min, $max) };
+    ($($name:literal => $kind:ident $field:ident $($min:expr, $max:expr)?);+ $(;)?) => {
+        pub const ROLE_NAMES: &[&str] = &[$($name),+];
+        fn slot<'a>(roles: &'a mut ColorRoles, name: &str) -> Option<Slot<'a>> {
+            Some(match name {
+                $($name => role_slots!(@arm roles, $kind $field $($min, $max)?),)+
+                _ => return None,
+            })
         }
-        "tabSelectedBorder" => Slot::Pair(&mut roles.tab_selected_border),
-        "card" => Slot::Color(&mut roles.card),
-        "cardEdge" => Slot::Color(&mut roles.card_edge),
-        "divider" => Slot::Color(&mut roles.divider),
-        "textPrimary" => Slot::Color(&mut roles.text_primary),
-        "textTab" => Slot::Color(&mut roles.text_tab),
-        "textSecondary" => Slot::Color(&mut roles.text_secondary),
-        "textTertiary" => Slot::Color(&mut roles.text_tertiary),
-        "icon" => Slot::Color(&mut roles.icon),
-        "iconDisabled" => Slot::Color(&mut roles.icon_disabled),
-        "mark" => Slot::Color(&mut roles.mark),
-        "tabHover" => Slot::Color(&mut roles.tab_hover),
-        "tabPressed" => Slot::Color(&mut roles.tab_pressed),
-        "tabSelected" => Slot::Color(&mut roles.tab_selected),
-        "tabSelectedText" => Slot::Color(&mut roles.tab_selected_text),
-        "tabSelectedShadow" => Slot::Color(&mut roles.tab_selected_shadow),
-        "pinnedResting" => Slot::Color(&mut roles.pinned_resting),
-        "pinnedRestingStroke" => Slot::Color(&mut roles.pinned_resting_stroke),
-        "pinnedSelectedFill" => Slot::Color(&mut roles.pinned_selected_fill),
-        "pinnedSelectedRim" => Slot::Color(&mut roles.pinned_selected_rim),
-        "pinnedSelectedOutline" => Slot::Color(&mut roles.pinned_selected_outline),
-        "toolbarHover" => Slot::Color(&mut roles.toolbar_hover),
-        "toolbarPressed" => Slot::Color(&mut roles.toolbar_pressed),
-        "urlPill" => Slot::Color(&mut roles.url_pill),
-        "panel" => Slot::Color(&mut roles.panel),
-        "panelBorder" => Slot::Color(&mut roles.panel_border),
-        "scrim" => Slot::Color(&mut roles.scrim),
-        "rowSelected" => Slot::Color(&mut roles.row_selected),
-        "rowHover" => Slot::Color(&mut roles.row_hover),
-        "commandBarSelected" => Slot::Color(&mut roles.command_bar_selected),
-        "commandBarHover" => Slot::Color(&mut roles.command_bar_hover),
-        "selection" => Slot::Color(&mut roles.selection),
-        "placeholder" => Slot::Color(&mut roles.placeholder),
-        "chipBorder" => Slot::Color(&mut roles.chip_border),
-        "chipText" => Slot::Color(&mut roles.chip_text),
-        "goButton" => Slot::Color(&mut roles.go_button),
-        "goButtonHover" => Slot::Color(&mut roles.go_button_hover),
-        "goButtonPressed" => Slot::Color(&mut roles.go_button_pressed),
-        "goButtonIdle" => Slot::Color(&mut roles.go_button_idle),
-        "ntpBarSolid" => Slot::Color(&mut roles.ntp_bar_solid),
-        "ntpBarBorder" => Slot::Color(&mut roles.ntp_bar_border),
-        "accent" => Slot::Color(&mut roles.accent),
-        "faviconTile" => Slot::Color(&mut roles.favicon_tile),
-        "dropZoneFill" => Slot::Color(&mut roles.drop_zone_fill),
-        "popoverFill" => Slot::Color(&mut roles.popover_fill),
-        "popoverTint" => Slot::Color(&mut roles.popover_tint),
-        "popoverBorder" => Slot::Color(&mut roles.popover_border),
-        "popoverRowPressed" => Slot::Color(&mut roles.popover_row_pressed),
-        "promptFill" => Slot::Color(&mut roles.prompt_fill),
-        "promptFillHover" => Slot::Color(&mut roles.prompt_fill_hover),
-        "promptFillPressed" => Slot::Color(&mut roles.prompt_fill_pressed),
-        "toggleOff" => Slot::Color(&mut roles.toggle_off),
-        "tooltipFill" => Slot::Color(&mut roles.tooltip_fill),
-        "tooltipRing" => Slot::Color(&mut roles.tooltip_ring),
-        "tooltipText" => Slot::Color(&mut roles.tooltip_text),
-        "onPrimary" => Slot::Color(&mut roles.on_primary),
-        "ringRadioFill" => Slot::Color(&mut roles.ring_radio_fill),
-        "ringRadioBorder" => Slot::Color(&mut roles.ring_radio_border),
-        "ringRadioOn" => Slot::Color(&mut roles.ring_radio_on),
-        "hudCloseFill" => Slot::Color(&mut roles.hud_close_fill),
-        "hudCloseHover" => Slot::Color(&mut roles.hud_close_hover),
-        "hudCloseBorder" => Slot::Color(&mut roles.hud_close_border),
-        "hudCloseGlyph" => Slot::Color(&mut roles.hud_close_glyph),
-        "groupFill" => Slot::Color(&mut roles.group_fill),
-        "groupBorder" => Slot::Color(&mut roles.group_border),
-        "control" => Slot::Color(&mut roles.control),
-        "controlHover" => Slot::Color(&mut roles.control_hover),
-        "controlPressed" => Slot::Color(&mut roles.control_pressed),
-        "controlBorder" => Slot::Color(&mut roles.control_border),
-        "field" => Slot::Color(&mut roles.field),
-        "fieldBorder" => Slot::Color(&mut roles.field_border),
-        "switchOff" => Slot::Color(&mut roles.switch_off),
-        "knobBorder" => Slot::Color(&mut roles.knob_border),
-        "formAccent" => Slot::Color(&mut roles.form_accent),
-        "formAccentPressed" => Slot::Color(&mut roles.form_accent_pressed),
-        "onAccent" => Slot::Color(&mut roles.on_accent),
-        "destructive" => Slot::Color(&mut roles.destructive),
-        "warning" => Slot::Color(&mut roles.warning),
-        "success" => Slot::Color(&mut roles.success),
-        "searchFlash" => Slot::Color(&mut roles.search_flash),
-        "badgeFill" => Slot::Color(&mut roles.badge_fill),
-        "chipFill" => Slot::Color(&mut roles.chip_fill),
-        "progressTrack" => Slot::Color(&mut roles.progress_track),
-        "toastFill" => Slot::Color(&mut roles.toast_fill),
-        _ => return None,
-    })
+    };
+}
+
+role_slots! {
+    "grain" => num grain 0.0, 1.0;
+    "card" => color card;
+    "cardEdge" => color card_edge;
+    "divider" => color divider;
+    "textPrimary" => color text_primary;
+    "textTab" => color text_tab;
+    "textSecondary" => color text_secondary;
+    "textTertiary" => color text_tertiary;
+    "icon" => color icon;
+    "iconDisabled" => color icon_disabled;
+    "mark" => color mark;
+    "tabHover" => color tab_hover;
+    "tabPressed" => color tab_pressed;
+    "tabSelected" => color tab_selected;
+    "tabSelectedText" => color tab_selected_text;
+    "tabSelectedBorder" => pair tab_selected_border;
+    "tabSelectedShadow" => color tab_selected_shadow;
+    "tabSelectedShadowRadius" => num tab_selected_shadow_radius 0.0, 100.0;
+    "pinnedResting" => color pinned_resting;
+    "pinnedRestingStroke" => color pinned_resting_stroke;
+    "pinnedSelectedFill" => color pinned_selected_fill;
+    "pinnedSelectedRim" => color pinned_selected_rim;
+    "pinnedSelectedOutline" => color pinned_selected_outline;
+    "toolbarHover" => color toolbar_hover;
+    "toolbarPressed" => color toolbar_pressed;
+    "urlPill" => color url_pill;
+    "panel" => color panel;
+    "panelBorder" => color panel_border;
+    "panelShadowOpacity" => num panel_shadow_opacity 0.0, 1.0;
+    "scrim" => color scrim;
+    "rowSelected" => color row_selected;
+    "rowHover" => color row_hover;
+    "commandBarSelected" => color command_bar_selected;
+    "commandBarHover" => color command_bar_hover;
+    "selection" => color selection;
+    "placeholder" => color placeholder;
+    "chipBorder" => color chip_border;
+    "chipText" => color chip_text;
+    "goButton" => color go_button;
+    "goButtonHover" => color go_button_hover;
+    "goButtonPressed" => color go_button_pressed;
+    "goButtonIdle" => color go_button_idle;
+    "ntpBarSolid" => color ntp_bar_solid;
+    "ntpBarBorder" => color ntp_bar_border;
+    "accent" => color accent;
+    "faviconTile" => color favicon_tile;
+    "dropZoneFill" => color drop_zone_fill;
+    "popoverFill" => color popover_fill;
+    "popoverTint" => color popover_tint;
+    "popoverBorder" => color popover_border;
+    "popoverRowPressed" => color popover_row_pressed;
+    "promptFill" => color prompt_fill;
+    "promptFillHover" => color prompt_fill_hover;
+    "promptFillPressed" => color prompt_fill_pressed;
+    "toggleOff" => color toggle_off;
+    "tooltipFill" => color tooltip_fill;
+    "tooltipRing" => color tooltip_ring;
+    "tooltipText" => color tooltip_text;
+    "onPrimary" => color on_primary;
+    "ringRadioFill" => color ring_radio_fill;
+    "ringRadioBorder" => color ring_radio_border;
+    "ringRadioOn" => color ring_radio_on;
+    "hudCloseFill" => color hud_close_fill;
+    "hudCloseHover" => color hud_close_hover;
+    "hudCloseBorder" => color hud_close_border;
+    "hudCloseGlyph" => color hud_close_glyph;
+    "groupFill" => color group_fill;
+    "groupBorder" => color group_border;
+    "control" => color control;
+    "controlHover" => color control_hover;
+    "controlPressed" => color control_pressed;
+    "controlBorder" => color control_border;
+    "field" => color field;
+    "fieldBorder" => color field_border;
+    "switchOff" => color switch_off;
+    "knobBorder" => color knob_border;
+    "formAccent" => color form_accent;
+    "formAccentPressed" => color form_accent_pressed;
+    "onAccent" => color on_accent;
+    "destructive" => color destructive;
+    "warning" => color warning;
+    "success" => color success;
+    "searchFlash" => color search_flash;
+    "badgeFill" => color badge_fill;
+    "chipFill" => color chip_fill;
+    "progressTrack" => color progress_track;
+    "toastFill" => color toast_fill;
 }
 
 fn channel(text: &str) -> Option<u8> {
-    let text = text.trim();
-    let canonical = text == "0" || (!text.starts_with('0') && text.len() <= 3);
-    if !canonical || !text.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
-    text.parse::<u16>()
-        .ok()
-        .filter(|v| *v <= 255)
-        .map(|v| v as u8)
+    let t = text.trim();
+    let ok = (t == "0" || (!t.starts_with('0') && t.len() <= 3))
+        && t.bytes().all(|b| b.is_ascii_digit());
+    ok.then(|| t.parse::<u16>().ok().filter(|&v| v <= 255).map(|v| v as u8))
+        .flatten()
 }
 
 fn alpha(text: &str) -> Option<f32> {
-    let text = text.trim();
+    let t = text.trim();
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let valid = match text {
+    let ok = match t {
         "0" | "1" => true,
-        _ => match text.split_once('.') {
-            Some(("" | "0", fraction)) => digits(fraction),
+        _ => match t.split_once('.') {
+            Some(("" | "0", frac)) => digits(frac),
             Some(("1", zeros)) => !zeros.is_empty() && zeros.bytes().all(|b| b == b'0'),
             _ => false,
         },
     };
-    valid.then(|| text.parse::<f32>().ok()).flatten()
-}
-
-fn hex_digits(text: &str) -> Option<Vec<u8>> {
-    text.chars()
-        .map(|c| c.to_digit(16).map(|d| d as u8))
-        .collect()
+    ok.then(|| t.parse::<f32>().ok()).flatten()
 }
 
 pub fn theme_color(value: &Value) -> Option<RgbaColor> {
     let text = value.as_str()?;
     if let Some(hex) = text.strip_prefix('#') {
-        let d = hex_digits(hex)?;
+        let d: Vec<u8> = hex
+            .chars()
+            .map(|c| c.to_digit(16).map(|d| d as u8))
+            .collect::<Option<_>>()?;
         let pair = |i: usize| d[i] * 16 + d[i + 1];
         return match d.len() {
             3 => Some(RgbaColor::rgba8(d[0] * 17, d[1] * 17, d[2] * 17, 1.0)),
@@ -180,21 +183,24 @@ pub fn theme_color(value: &Value) -> Option<RgbaColor> {
             _ => None,
         };
     }
-    let (open, parts) = if let Some(rest) = text.strip_prefix("rgba(") {
-        (4, rest.strip_suffix(')')?)
-    } else {
-        (3, text.strip_prefix("rgb(")?.strip_suffix(')')?)
-    };
-    let parts: Vec<&str> = parts.split(',').collect();
+    let (open, inner) = text
+        .strip_prefix("rgba(")
+        .map(|r| (4, r))
+        .or_else(|| text.strip_prefix("rgb(").map(|r| (3, r)))?;
+    let parts: Vec<&str> = inner.strip_suffix(')')?.split(',').collect();
     if parts.len() != open {
         return None;
     }
-    let [r, g, b] = [channel(parts[0])?, channel(parts[1])?, channel(parts[2])?];
     let a = match parts.get(3) {
         Some(a) => (alpha(a)? * 255.0).round() / 255.0,
         None => 1.0,
     };
-    Some(RgbaColor::rgba8(r, g, b, a))
+    Some(RgbaColor::rgba8(
+        channel(parts[0])?,
+        channel(parts[1])?,
+        channel(parts[2])?,
+        a,
+    ))
 }
 
 fn checked(roles: &mut ColorRoles, name: &str, value: &Value) -> Result<RoleValue, String> {
@@ -205,8 +211,8 @@ fn checked(roles: &mut ColorRoles, name: &str, value: &Value) -> Result<RoleValu
             .ok_or_else(|| format!("must be {COLOR_RULE}")),
         Some(Slot::Pair(_)) => value
             .as_array()
-            .filter(|pair| pair.len() == 2)
-            .and_then(|pair| Some([theme_color(&pair[0])?, theme_color(&pair[1])?]))
+            .filter(|p| p.len() == 2)
+            .and_then(|p| Some([theme_color(&p[0])?, theme_color(&p[1])?]))
             .map(RoleValue::Pair)
             .ok_or_else(|| format!("must be two colours, each {COLOR_RULE}")),
         Some(Slot::Number(_, min, max)) => value
@@ -223,17 +229,15 @@ pub fn parse_theme_file(file: &str, text: &str) -> ParsedTheme {
         Ok(doc) => doc,
         Err(error) => {
             return ParsedTheme {
-                roles: None,
-                look: None,
                 problems: vec![format!("{file}: isn't valid JSON ({error})")],
+                ..Default::default()
             };
         }
     };
     let Some(fields) = doc.as_object() else {
         return ParsedTheme {
-            roles: None,
-            look: None,
             problems: vec![format!("{file}: must be an object")],
+            ..Default::default()
         };
     };
     let mut problems = Vec::new();
@@ -257,14 +261,12 @@ pub fn parse_theme_file(file: &str, text: &str) -> ParsedTheme {
         let mut scratch = *tokens::roles(dark);
         for (role, value) in given {
             match checked(&mut scratch, role, value) {
-                Ok(value) => {
-                    let list = if dark {
-                        &mut roles.dark
-                    } else {
-                        &mut roles.light
-                    };
-                    list.push((role.clone(), value));
-                }
+                Ok(v) => (if dark {
+                    &mut roles.dark
+                } else {
+                    &mut roles.light
+                })
+                .push((role.clone(), v)),
                 Err(rule) => problems.push(format!("{file}: {mode}.{role} {rule}")),
             }
         }
@@ -280,11 +282,10 @@ pub fn parse_theme_file(file: &str, text: &str) -> ParsedTheme {
 
 pub fn themed_roles(dark: bool, theme: &ThemeRoles) -> ColorRoles {
     let mut roles = *tokens::roles(dark);
-    let given = if dark { &theme.dark } else { &theme.light };
-    for (name, value) in given {
+    for (name, value) in if dark { &theme.dark } else { &theme.light } {
         match (slot(&mut roles, name), value) {
-            (Some(Slot::Color(at)), RoleValue::Color(color)) => *at = *color,
-            (Some(Slot::Pair(at)), RoleValue::Pair(pair)) => *at = *pair,
+            (Some(Slot::Color(at)), RoleValue::Color(c)) => *at = *c,
+            (Some(Slot::Pair(at)), RoleValue::Pair(p)) => *at = *p,
             (Some(Slot::Number(at, _, _)), RoleValue::Number(n)) => *at = *n,
             _ => {}
         }
@@ -315,9 +316,7 @@ fn based_on(theme: ThemeRoles) -> Arc<Base> {
 
 pub fn set_base_theme(theme: Option<ThemeRoles>) -> bool {
     let theme = usable_theme(theme);
-    let mut base = BASE
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut base = BASE.write().unwrap_or_else(|p| p.into_inner());
     if base.as_ref().map(|b| &b.theme) == theme.as_ref() {
         return false;
     }
@@ -328,8 +327,7 @@ pub fn set_base_theme(theme: Option<ThemeRoles>) -> bool {
 
 #[cfg(any(test, feature = "test-hooks"))]
 thread_local! {
-    static BASE_HERE: std::cell::RefCell<Vec<Option<Arc<Base>>>> =
-        const { std::cell::RefCell::new(Vec::new()) };
+    static BASE_HERE: std::cell::RefCell<Vec<Option<Arc<Base>>>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 #[cfg(any(test, feature = "test-hooks"))]
@@ -350,9 +348,9 @@ impl Drop for BaseThemeHere {
 pub fn base_theme_here(theme: Option<ThemeRoles>) -> BaseThemeHere {
     let base = usable_theme(theme).map(based_on);
     let depth = BASE_HERE.with(|here| {
-        let mut here = here.borrow_mut();
-        here.push(base);
-        here.len() - 1
+        let mut h = here.borrow_mut();
+        h.push(base);
+        h.len() - 1
     });
     REVISION.fetch_add(1, Ordering::SeqCst);
     BaseThemeHere { depth }
@@ -361,130 +359,18 @@ pub fn base_theme_here(theme: Option<ThemeRoles>) -> BaseThemeHere {
 pub fn bump_revision() {
     REVISION.fetch_add(1, Ordering::SeqCst);
 }
-
 pub fn revision() -> u64 {
     REVISION.load(Ordering::SeqCst)
 }
 
 pub fn base_roles(dark: bool) -> ColorRoles {
+    let pick =
+        |b: Option<&Arc<Base>>| b.map_or(*tokens::roles(dark), |b| b.palettes[usize::from(dark)]);
     #[cfg(any(test, feature = "test-hooks"))]
-    if let Some(here) = BASE_HERE.with(|here| here.borrow().last().cloned()) {
-        return match here {
-            Some(base) => base.palettes[usize::from(dark)],
-            None => *tokens::roles(dark),
-        };
+    if let Some(here) = BASE_HERE.with(|h| h.borrow().last().cloned()) {
+        return pick(here.as_ref());
     }
-    let base = BASE.read().unwrap_or_else(|poisoned| poisoned.into_inner());
-    match base.as_ref() {
-        Some(base) => base.palettes[usize::from(dark)],
-        None => *tokens::roles(dark),
-    }
-}
-
-pub const ROLE_NAMES: &[&str] = &[
-    "grain",
-    "card",
-    "cardEdge",
-    "divider",
-    "textPrimary",
-    "textTab",
-    "textSecondary",
-    "textTertiary",
-    "icon",
-    "iconDisabled",
-    "mark",
-    "tabHover",
-    "tabPressed",
-    "tabSelected",
-    "tabSelectedText",
-    "tabSelectedBorder",
-    "tabSelectedShadow",
-    "tabSelectedShadowRadius",
-    "pinnedResting",
-    "pinnedRestingStroke",
-    "pinnedSelectedFill",
-    "pinnedSelectedRim",
-    "pinnedSelectedOutline",
-    "toolbarHover",
-    "toolbarPressed",
-    "urlPill",
-    "panel",
-    "panelBorder",
-    "panelShadowOpacity",
-    "scrim",
-    "rowSelected",
-    "rowHover",
-    "commandBarSelected",
-    "commandBarHover",
-    "selection",
-    "placeholder",
-    "chipBorder",
-    "chipText",
-    "goButton",
-    "goButtonHover",
-    "goButtonPressed",
-    "goButtonIdle",
-    "ntpBarSolid",
-    "ntpBarBorder",
-    "accent",
-    "faviconTile",
-    "dropZoneFill",
-    "popoverFill",
-    "popoverTint",
-    "popoverBorder",
-    "popoverRowPressed",
-    "promptFill",
-    "promptFillHover",
-    "promptFillPressed",
-    "toggleOff",
-    "tooltipFill",
-    "tooltipRing",
-    "tooltipText",
-    "onPrimary",
-    "ringRadioFill",
-    "ringRadioBorder",
-    "ringRadioOn",
-    "hudCloseFill",
-    "hudCloseHover",
-    "hudCloseBorder",
-    "hudCloseGlyph",
-    "groupFill",
-    "groupBorder",
-    "control",
-    "controlHover",
-    "controlPressed",
-    "controlBorder",
-    "field",
-    "fieldBorder",
-    "switchOff",
-    "knobBorder",
-    "formAccent",
-    "formAccentPressed",
-    "onAccent",
-    "destructive",
-    "warning",
-    "success",
-    "searchFlash",
-    "badgeFill",
-    "chipFill",
-    "progressTrack",
-    "toastFill",
-];
-
-fn css_color(color: RgbaColor) -> String {
-    let byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-    let alpha = byte(color.a);
-    let rgb = format!(
-        "#{:02X}{:02X}{:02X}",
-        byte(color.r),
-        byte(color.g),
-        byte(color.b)
-    );
-    if alpha == 255 {
-        rgb
-    } else {
-        format!("{rgb}{alpha:02X}")
-    }
+    pick(BASE.read().unwrap_or_else(|p| p.into_inner()).as_ref())
 }
 
 fn css_name(role: &str) -> String {
@@ -502,49 +388,40 @@ fn css_name(role: &str) -> String {
 
 pub fn css_roles(roles: &ColorRoles) -> Vec<(String, String)> {
     let mut scratch = *roles;
-    let mut out: Vec<(String, String)> = Vec::new();
-    for name in ROLE_NAMES {
-        let value = match slot(&mut scratch, name) {
-            Some(Slot::Color(color)) => css_color(*color),
-            Some(Slot::Number(number, _, _)) if number.is_finite() => number.to_string(),
-            _ => continue,
-        };
-        out.push((css_name(name), value));
-    }
-    out.push((css_name("background"), css_color(roles.card)));
-    out.push((css_name("text"), css_color(roles.text_primary)));
+    let mut out: Vec<(String, String)> = ROLE_NAMES
+        .iter()
+        .filter_map(|&name| {
+            let v = match slot(&mut scratch, name) {
+                Some(Slot::Color(c)) => c.to_hex(),
+                Some(Slot::Number(n, _, _)) if n.is_finite() => n.to_string(),
+                _ => return None,
+            };
+            Some((css_name(name), v))
+        })
+        .collect();
+    out.push((css_name("background"), roles.card.to_hex()));
+    out.push((css_name("text"), roles.text_primary.to_hex()));
     out
 }
 
 pub fn plugin_page_css(roles: &ColorRoles) -> String {
     let scheme = if roles.dark { "dark" } else { "light" };
-    let fallback = |role: &str, system: &str| format!("var({}, {system})", css_name(role));
-    let mut lines = vec![":root {".to_owned(), format!("  color-scheme: {scheme};")];
+    let var = |r: &str, sys: &str| format!("var({}, {sys})", css_name(r));
+    let mut lines = vec![":root {".into(), format!("  color-scheme: {scheme};")];
     lines.extend(
         css_roles(roles)
             .into_iter()
-            .map(|(name, value)| format!("  {name}: {value};")),
+            .map(|(n, v)| format!("  {n}: {v};")),
     );
-    lines.push("}".to_owned());
-    lines.push("*, *::before, *::after { box-sizing: border-box; }".to_owned());
-    lines.push(format!(
-        "html, body {{ margin: 0; padding: 0; background: {}; color: {}; }}",
-        fallback("background", "Canvas"),
-        fallback("text", "CanvasText")
-    ));
-    lines.push(
-        "body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }"
-            .to_owned(),
-    );
-    lines.push(format!(
-        "a {{ color: {}; }}",
-        fallback("accent", "LinkText")
-    ));
-    lines.push(format!(
-        "::selection {{ background: {}; }}",
-        fallback("selection", "Highlight")
-    ));
-    lines.push(String::new());
+    lines.extend([
+        "}".into(),
+        "*, *::before, *::after { box-sizing: border-box; }".into(),
+        format!("html, body {{ margin: 0; padding: 0; background: {}; color: {}; }}", var("background", "Canvas"), var("text", "CanvasText")),
+        "body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }".into(),
+        format!("a {{ color: {}; }}", var("accent", "LinkText")),
+        format!("::selection {{ background: {}; }}", var("selection", "Highlight")),
+        String::new(),
+    ]);
     lines.join("\n")
 }
 

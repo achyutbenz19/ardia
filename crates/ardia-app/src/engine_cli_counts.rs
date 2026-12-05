@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::{Arc, LazyLock, Once, Weak};
 use std::time::Duration;
 
@@ -86,7 +86,7 @@ const GROUPS: [(&str, Fields); 4] = [
 
 #[derive(Default)]
 struct Seen {
-    totals: HashMap<&'static str, u64>,
+    totals: FxHashMap<&'static str, u64>,
     stale: [bool; GROUPS.len()],
 }
 

@@ -1,4 +1,5 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use objc2::rc::Retained;
@@ -16,7 +17,7 @@ thread_local! {
     static USER_PART: std::cell::RefCell<CosmeticPart> = std::cell::RefCell::new(CosmeticPart::default());
 }
 
-pub fn set_user_part(hide: HashMap<String, Vec<String>>, unhide: HashMap<String, Vec<String>>) {
+pub fn set_user_part(hide: FxHashMap<String, Vec<String>>, unhide: FxHashMap<String, Vec<String>>) {
     USER_PART.with(|user| {
         *user.borrow_mut() = CosmeticPart {
             hide,
@@ -110,7 +111,7 @@ impl HostList {
     }
 }
 
-pub fn covered(host: &str, names: &HashSet<String>) -> bool {
+pub fn covered(host: &str, names: &FxHashSet<String>) -> bool {
     let mut rest = host;
     loop {
         if names.contains(rest) {
@@ -127,13 +128,13 @@ pub struct StrictRule {
     block: bool,
     priority: i64,
     pattern: Option<Regex>,
-    hosts: HashSet<String>,
-    excluded_hosts: HashSet<String>,
-    initiators: HashSet<String>,
-    excluded_initiators: HashSet<String>,
+    hosts: FxHashSet<String>,
+    excluded_hosts: FxHashSet<String>,
+    initiators: FxHashSet<String>,
+    excluded_initiators: FxHashSet<String>,
 }
 
-fn names(entry: &Value, key: &str) -> HashSet<String> {
+fn names(entry: &Value, key: &str) -> FxHashSet<String> {
     entry
         .get(key)
         .and_then(Value::as_array)
@@ -291,12 +292,12 @@ pub struct HostPattern {
 
 #[derive(Default)]
 pub struct CosmeticPart {
-    pub hide: HashMap<String, Vec<String>>,
-    pub unhide: HashMap<String, Vec<String>>,
+    pub hide: FxHashMap<String, Vec<String>>,
+    pub unhide: FxHashMap<String, Vec<String>>,
     pub patterns: Vec<HostPattern>,
 }
 
-fn selector_map(value: Option<&Value>) -> HashMap<String, Vec<String>> {
+fn selector_map(value: Option<&Value>) -> FxHashMap<String, Vec<String>> {
     value
         .and_then(Value::as_object)
         .map(|map| {
@@ -389,7 +390,7 @@ impl CosmeticIndex {
 
     pub fn lookup(&self, hostnames: &[String], entities: &[String]) -> Found {
         let mut chosen: BTreeSet<String> = BTreeSet::new();
-        let mut excepted: HashSet<String> = HashSet::new();
+        let mut excepted: FxHashSet<String> = FxHashSet::default();
         let hostname = hostnames.first().map(String::as_str).unwrap_or_default();
         let mut visit = |part: &CosmeticPart| {
             for needle in hostnames.iter().chain(entities) {
@@ -441,7 +442,7 @@ pub struct ScriptletSources {
 impl ScriptletSources {
     pub fn load(
         rulesets: &[String],
-        worlds: &HashMap<String, Vec<String>>,
+        worlds: &FxHashMap<String, Vec<String>>,
         secret: &str,
         directory: &Path,
     ) -> Option<ScriptletSources> {

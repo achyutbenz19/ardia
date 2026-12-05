@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::scale::px;
@@ -52,8 +52,8 @@ const KEEP_REVEALING: std::time::Duration = std::time::Duration::from_millis(400
 type ScrollMemo = (ScrollHandle, Option<Revealed>);
 
 thread_local! {
-    static MEASURED: RefCell<HashMap<(String, u32), f32>> = RefCell::new(HashMap::new());
-    static SCROLLS: RefCell<HashMap<WindowId, ScrollMemo>> = RefCell::new(HashMap::new());
+    static MEASURED: RefCell<FxHashMap<(String, u32), f32>> = RefCell::new(FxHashMap::default());
+    static SCROLLS: RefCell<FxHashMap<WindowId, ScrollMemo>> = RefCell::new(FxHashMap::default());
 }
 
 fn measured(text: &str, size: f32) -> Option<f32> {
@@ -1655,7 +1655,7 @@ fn strip_group(c: &Chrome, g: GroupView, ctx: &StripCtx, measures: &Measures) ->
         Member::Split { id, .. } => id.clone(),
         Member::Folder { id, .. } => id.to_string(),
     };
-    let placed: HashMap<String, (f32, f32)> =
+    let placed: FxHashMap<String, (f32, f32)> =
         crate::sidebar::strip_motion::with(&c.window.id, |m| {
             let key = format!("group:{id}");
             if expanded {
@@ -3072,12 +3072,12 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
                 m.slides.remove(dragged);
             }
             m.remember(layout.widths, end);
-            let offsets: HashMap<String, f32> = m
+            let offsets: FxHashMap<String, f32> = m
                 .slides
                 .keys()
                 .map(|k| (k.clone(), m.offset(k, now)))
                 .collect();
-            let shown: HashMap<String, f32> = m
+            let shown: FxHashMap<String, f32> = m
                 .appears
                 .keys()
                 .map(|k| (k.clone(), m.shown(k, now)))
@@ -3173,7 +3173,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
             &measures,
         )
     } else {
-        HashMap::new()
+        FxHashMap::default()
     };
     let member_span = |t: &TabId| members.get(t).copied();
     let playing = if genius {
@@ -3259,7 +3259,7 @@ fn strip_items(c: &Chrome, frame: &StripFrame) -> AnyElement {
         })
         .collect();
     let drawn = snapped_widths(&gliding);
-    let drawn_xs: HashMap<String, f32> = {
+    let drawn_xs: FxHashMap<String, f32> = {
         let mut shift = 0.0;
         entries
             .iter()
@@ -3792,7 +3792,7 @@ impl PeekState {
 }
 
 thread_local! {
-    static PEEKS: RefCell<HashMap<WindowId, PeekState>> = RefCell::new(HashMap::new());
+    static PEEKS: RefCell<FxHashMap<WindowId, PeekState>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn forget_window(window: &WindowId) {

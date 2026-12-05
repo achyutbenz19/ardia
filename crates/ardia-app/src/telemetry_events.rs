@@ -1,4 +1,5 @@
-use std::collections::{BTreeMap, HashMap};
+use rustc_hash::FxHashMap;
+use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -86,7 +87,7 @@ struct PageGone {
 }
 
 struct Hangs {
-    open: Option<HashMap<String, (i64, String)>>,
+    open: Option<FxHashMap<String, (i64, String)>>,
     taken: ardia_telemetry::PeriodTally<BTreeMap<&'static str, u64>>,
 }
 
@@ -785,18 +786,18 @@ fn send_launch(consent: Option<&Consent>) -> bool {
 
 const TOOLBAR_BOUNCE: Duration = Duration::from_millis(1000);
 
-static TOOLBAR_SHOWN: Mutex<Option<HashMap<String, std::time::Instant>>> = Mutex::new(None);
+static TOOLBAR_SHOWN: Mutex<Option<FxHashMap<String, std::time::Instant>>> = Mutex::new(None);
 
 pub fn note_toolbar_shown(tab: &str) {
     let now = std::time::Instant::now();
     let mut shown = TOOLBAR_SHOWN.lock();
-    let shown = shown.get_or_insert_with(HashMap::new);
+    let shown = shown.get_or_insert_with(FxHashMap::default);
     shown.retain(|_, at| now.saturating_duration_since(*at) < TOOLBAR_BOUNCE);
     shown.insert(tab.to_owned(), now);
 }
 
 pub fn toolbar_hide_bounced(
-    shown: &mut HashMap<String, std::time::Instant>,
+    shown: &mut FxHashMap<String, std::time::Instant>,
     tab: &str,
     now: std::time::Instant,
 ) -> bool {
@@ -808,7 +809,7 @@ pub fn note_toolbar_hidden(tab: &str) {
     let bounced = {
         let mut shown = TOOLBAR_SHOWN.lock();
         toolbar_hide_bounced(
-            shown.get_or_insert_with(HashMap::new),
+            shown.get_or_insert_with(FxHashMap::default),
             tab,
             std::time::Instant::now(),
         )
@@ -1362,7 +1363,7 @@ impl AppCoordinator {
                     HANGS
                         .lock()
                         .open
-                        .get_or_insert_with(HashMap::new)
+                        .get_or_insert_with(FxHashMap::default)
                         .entry(tab.to_string())
                         .or_insert((now_ms(), epoch));
                 }
@@ -1557,7 +1558,7 @@ mod tests {
         HANGS
             .lock()
             .open
-            .get_or_insert_with(HashMap::new)
+            .get_or_insert_with(FxHashMap::default)
             .insert("hang-test-tab".into(), (now_ms(), epoch));
         close_hang("hang-test-tab", false, first.as_ref());
         client.replace_install_id();
@@ -1751,7 +1752,7 @@ mod tests {
     #[test]
     fn a_hide_within_a_second_of_showing_is_a_bounce() {
         let start = std::time::Instant::now();
-        let mut shown = HashMap::from([("t1".to_owned(), start)]);
+        let mut shown = FxHashMap::from_iter([("t1".to_owned(), start)]);
         assert!(toolbar_hide_bounced(
             &mut shown,
             "t1",

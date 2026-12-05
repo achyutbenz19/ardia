@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::time::Instant;
 
 use ardia_state::TabId;
@@ -30,8 +30,8 @@ struct Landing {
 
 #[derive(Default)]
 struct Docks {
-    drags: HashMap<String, DockDrag>,
-    landings: HashMap<String, Landing>,
+    drags: FxHashMap<String, DockDrag>,
+    landings: FxHashMap<String, Landing>,
 }
 
 thread_local! {

@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use ardia_engine::{EngineEvent, EngineTabId};
 use ardia_state::model::Millis;
 use ardia_state::omnibox::typed_redirects::{
@@ -8,6 +6,7 @@ use ardia_state::omnibox::typed_redirects::{
 use ardia_state::store::now_ms;
 use ardia_state::{Action, ProfileId, TabId};
 use ardia_telemetry::consent::Consent;
+use rustc_hash::FxHashMap;
 
 use crate::coordinator::AppCoordinator;
 
@@ -28,8 +27,8 @@ struct Landing {
 
 #[derive(Default)]
 pub struct TypedRedirectWatch {
-    intents: HashMap<TabId, Intent>,
-    landings: HashMap<TabId, Landing>,
+    intents: FxHashMap<TabId, Intent>,
+    landings: FxHashMap<TabId, Landing>,
 }
 
 impl TypedRedirectWatch {

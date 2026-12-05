@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use serde_json::{Map, Value};
 
 pub const MANIFEST_VERSION: i64 = 2;
@@ -318,7 +319,7 @@ impl Check {
     }
 
     fn unique(&mut self, path: &str, names: &[String], what: &str) {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = FxHashSet::default();
         for name in names {
             if !seen.insert(name.as_str()) {
                 self.push(format!("{path} has two {what} named {name}"));

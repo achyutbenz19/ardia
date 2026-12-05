@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -60,9 +60,9 @@ pub struct PaneDrag {
 
 #[derive(Default)]
 pub struct PaneDrags {
-    drags: HashMap<WindowId, PaneDrag>,
-    pictures: HashMap<WindowId, std::sync::Arc<gpui::RenderImage>>,
-    clicks_ignored_until: HashMap<WindowId, Instant>,
+    drags: FxHashMap<WindowId, PaneDrag>,
+    pictures: FxHashMap<WindowId, std::sync::Arc<gpui::RenderImage>>,
+    clicks_ignored_until: FxHashMap<WindowId, Instant>,
 }
 
 impl Global for PaneDrags {}

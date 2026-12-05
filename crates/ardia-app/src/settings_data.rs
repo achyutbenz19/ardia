@@ -1,18 +1,17 @@
-use std::collections::{HashMap, HashSet};
-
 use ardia_state::ProfileId;
 use ardia_ui::DownloadSettings;
 use ardia_ui::host_data::HostTopics;
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::Value;
 
 use crate::coordinator::AppCoordinator;
 
 #[derive(Default)]
 pub struct SettingsData {
-    downloads: HashMap<ProfileId, DownloadSettings>,
-    asked: HashSet<ProfileId>,
-    waiting: HashSet<ProfileId>,
-    generations: HashMap<ProfileId, u64>,
+    downloads: FxHashMap<ProfileId, DownloadSettings>,
+    asked: FxHashSet<ProfileId>,
+    waiting: FxHashSet<ProfileId>,
+    generations: FxHashMap<ProfileId, u64>,
 }
 
 impl SettingsData {

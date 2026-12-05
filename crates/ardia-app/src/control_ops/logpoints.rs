@@ -1,5 +1,6 @@
+use super::table::socket_methods;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
@@ -10,7 +11,7 @@ use serde_json::{Value, json};
 
 use super::devtools_inspect::{Inspection, SESSION_ENDED};
 use super::source_maps::{Resolver, generated_position_for, is_data_url, safe_whole, utf16_slice};
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use super::targets::{STOPPED, Serving, tab_of, timer};
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
@@ -36,8 +37,8 @@ struct Script {
 #[derive(Default)]
 pub struct ScriptBook {
     scripts: Vec<(String, Script)>,
-    frames: HashSet<String>,
-    frame_contexts: HashMap<String, f64>,
+    frames: FxHashSet<String>,
+    frame_contexts: FxHashMap<String, f64>,
     map_bytes: usize,
 }
 
@@ -79,16 +80,16 @@ struct Held {
 type Key = (u64, String);
 
 thread_local! {
-    static HELD: RefCell<HashMap<Key, Rc<Held>>> = RefCell::new(HashMap::new());
-    static OPENING: RefCell<HashSet<Key>> = RefCell::new(HashSet::new());
-    static RESERVED: RefCell<HashMap<u64, usize>> = RefCell::new(HashMap::new());
+    static HELD: RefCell<FxHashMap<Key, Rc<Held>>> = RefCell::new(FxHashMap::default());
+    static OPENING: RefCell<FxHashSet<Key>> = RefCell::new(FxHashSet::default());
+    static RESERVED: RefCell<FxHashMap<u64, usize>> = RefCell::new(FxHashMap::default());
 }
 
-fn with_held<R>(run: impl FnOnce(&mut HashMap<Key, Rc<Held>>) -> R) -> R {
+fn with_held<R>(run: impl FnOnce(&mut FxHashMap<Key, Rc<Held>>) -> R) -> R {
     HELD.with(|held| run(&mut held.borrow_mut()))
 }
 
-fn with_reserved<R>(run: impl FnOnce(&mut HashMap<u64, usize>) -> R) -> R {
+fn with_reserved<R>(run: impl FnOnce(&mut FxHashMap<u64, usize>) -> R) -> R {
     RESERVED.with(|reserved| run(&mut reserved.borrow_mut()))
 }
 
@@ -676,52 +677,11 @@ pub fn drop_for(connection: u64) {
     }
 }
 
-fn line(description: &str) -> Value {
-    json!({ "type": "integer", "description": description, "minimum": 1, "maximum": 10_000_000 })
+socket_methods! {
+    old_later( "devtools.logpoint", true, "Log an expression each time a line runs, without pausing the page, on a tab the command opened. url is the script's address or an original source path its source map names; the line is mapped through the map. Its console line starts with the answer's label. expression and condition run as the page's own JavaScript where the line runs, with the page's privileges, so they can change page state; keep them to reads. Logpoints end when this connection closes or the tab's inspection session ends", "{id, tab, url, line, column, original, label, bound, pending, matchedScript}", logpoint, Some(Duration::from_secs(40)) ),
+    old_now( "devtools.logpoints", false, "The logpoints this connection holds", "[{id, tab, url, line, column, original, label}]", list ),
+    old_later( "devtools.clearLogpoint", true, "Remove one of this connection's logpoints, or all of them when id is left out", "{cleared}", clear, Some(Duration::from_secs(30)) ),
 }
-
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "devtools.logpoint",
-        mutates: true,
-        description: "Log an expression each time a line runs, without pausing the page, on a tab the command opened. url is the script's address or an original source path its source map names; the line is mapped through the map. Its console line starts with the answer's label. expression and condition run as the page's own JavaScript where the line runs, with the page's privileges, so they can change page state; keep them to reads. Logpoints end when this connection closes or the tab's inspection session ends",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "tab": { "type": "string", "description": "A tab id from windows or tabs.list" },
-                "url": { "type": "string", "description": "The script address, or an original source path like src/app.ts" },
-                "line": line("Line number, from 1"),
-                "column": line("Column number, from 1"),
-                "expression": { "type": "string", "description": format!("What to log, a JavaScript expression evaluated where the line runs (at most {MAX_EXPRESSION} characters)") },
-                "condition": { "type": "string", "description": "Log only when this JavaScript expression is truthy" }
-            }, "required": ["tab", "url", "line", "expression"], "additionalProperties": false })
-        },
-        result: "{id, tab, url, line, column, original, label, bound, pending, matchedScript}",
-        run: Run::Later(logpoint),
-        wait: Some(Duration::from_secs(40)),
-    },
-    SocketMethod {
-        name: "devtools.logpoints",
-        mutates: false,
-        description: "The logpoints this connection holds",
-        params: || json!({ "type": "object", "properties": {}, "required": [], "additionalProperties": false }),
-        result: "[{id, tab, url, line, column, original, label}]",
-        run: Run::Now(list),
-        wait: None,
-    },
-    SocketMethod {
-        name: "devtools.clearLogpoint",
-        mutates: true,
-        description: "Remove one of this connection's logpoints, or all of them when id is left out",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "id": { "type": "string", "description": "A logpoint id from devtools.logpoint" }
-            }, "required": [], "additionalProperties": false })
-        },
-        result: "{cleared}",
-        run: Run::Later(clear),
-        wait: Some(Duration::from_secs(30)),
-    },
-];
 
 #[cfg(test)]
 mod tests {

@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -175,7 +176,6 @@ pub fn quarantine_url(url: &str) -> Option<String> {
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::{Cell, RefCell};
-    use std::collections::HashMap;
     use std::ffi::{CString, c_void};
     use std::os::unix::ffi::OsStrExt as _;
     use std::path::{Path, PathBuf};
@@ -315,11 +315,11 @@ mod mac {
     }
 
     thread_local! {
-        static ITEMS: RefCell<HashMap<String, Item>> = RefCell::new(HashMap::new());
+        static ITEMS: RefCell<FxHashMap<String, Item>> = RefCell::new(FxHashMap::default());
         static DELEGATE: RefCell<Option<Retained<DownloadDelegate>>> = const { RefCell::new(None) };
         static TICK_QUEUED: Cell<bool> = const { Cell::new(false) };
-        static RESUME_HOSTS: RefCell<HashMap<(String, bool), Retained<WKWebView>>> = RefCell::new(HashMap::new());
-        static DESTINATIONS: RefCell<HashMap<u64, Destination>> = RefCell::new(HashMap::new());
+        static RESUME_HOSTS: RefCell<FxHashMap<(String, bool), Retained<WKWebView>>> = RefCell::new(FxHashMap::default());
+        static DESTINATIONS: RefCell<FxHashMap<u64, Destination>> = RefCell::new(FxHashMap::default());
         static NEXT_DESTINATION: Cell<u64> = const { Cell::new(0) };
         static DESTINATIONS_CLOSED: Cell<bool> = const { Cell::new(false) };
     }

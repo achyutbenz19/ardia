@@ -1,5 +1,3 @@
-use std::collections::{HashMap, HashSet};
-
 use crate::counted::Counted;
 
 use ardia_engine::{
@@ -8,6 +6,7 @@ use ardia_engine::{
 };
 use ardia_state::TabId;
 use ardia_state::tabs::{AutofillKind, PermissionKind, SitePrompt};
+use rustc_hash::{FxHashMap, FxHashSet};
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -108,12 +107,12 @@ pub fn autofill_kind(kind: &str) -> AutofillKind {
 
 #[derive(Clone, Debug, Default)]
 pub struct PromptBook {
-    by_tab: HashMap<TabId, Vec<PromptEntry>>,
-    requests: HashMap<String, (TabId, RequestKind)>,
-    popups: HashMap<TabId, Vec<BlockedPopup>>,
+    by_tab: FxHashMap<TabId, Vec<PromptEntry>>,
+    requests: FxHashMap<String, (TabId, RequestKind)>,
+    popups: FxHashMap<TabId, Vec<BlockedPopup>>,
     others: Vec<(PromptKey, Counted<EngineEvent>)>,
     answered_downloads: Vec<u64>,
-    quitting_downloads: HashSet<u64>,
+    quitting_downloads: FxHashSet<u64>,
 }
 
 pub const ANSWERED_DOWNLOADS_KEPT: usize = 64;
@@ -462,9 +461,9 @@ impl PromptBook {
         })
     }
 
-    pub fn clear_requests(
+    pub fn clear_requests<S: std::hash::BuildHasher>(
         &mut self,
-        open_asks: &HashSet<String>,
+        open_asks: &std::collections::HashSet<String, S>,
         still_open: impl Fn(&TabId, &str, RequestKind, Option<i32>) -> bool,
     ) -> Vec<(TabId, String, RequestKind)> {
         let closed: Vec<(TabId, String, RequestKind)> = self

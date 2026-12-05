@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, Weak};
 use std::time::{Duration, Instant};
@@ -38,7 +38,7 @@ pub struct WheelZoom {
     accumulated: f64,
     gesture_trackpad: bool,
     credits: Vec<Credit>,
-    last_replies: HashMap<TabId, Instant>,
+    last_replies: FxHashMap<TabId, Instant>,
     armed: Vec<Armed>,
 }
 
@@ -608,7 +608,7 @@ fn from_trackpad(event: &objc2_app_kit::NSEvent) -> bool {
         fn CFRelease(cf: *const c_void);
     }
 
-    static TRACKPADS: OnceLock<Mutex<HashMap<u64, bool>>> = OnceLock::new();
+    static TRACKPADS: OnceLock<Mutex<FxHashMap<u64, bool>>> = OnceLock::new();
     static SYMBOLS: OnceLock<Option<(CopyHidFn, SenderIdFn)>> = OnceLock::new();
 
     let Some(&(copy_hid, sender_of)) = SYMBOLS
@@ -643,7 +643,7 @@ fn from_trackpad(event: &objc2_app_kit::NSEvent) -> bool {
     if sender == 0 {
         return false;
     }
-    let cache = TRACKPADS.get_or_init(|| Mutex::new(HashMap::new()));
+    let cache = TRACKPADS.get_or_init(|| Mutex::new(FxHashMap::default()));
     if let Ok(known) = cache.lock()
         && let Some(&cached) = known.get(&sender)
     {

@@ -1,8 +1,8 @@
+use super::table::socket_methods;
 use ardia_engine::AutofillPromptAction;
 use ardia_state::{BrowserState, TabId};
 use serde_json::{Value, json};
 
-use super::table::{Run, SocketMethod};
 use super::targets::tab_of;
 use crate::control_events::{clipped_row, clipped_username, password_prompt_id, username_list};
 use crate::control_methods::eligible_tab;
@@ -237,84 +237,14 @@ fn respond_autofill(c: &AppCoordinator, _: u64, params: &Value) -> Result<Value,
     Ok(json!({ "ok": true }))
 }
 
-fn empty() -> Value {
-    json!({ "type": "object", "properties": {}, "required": [], "additionalProperties": false })
+socket_methods! {
+    old_now( "permissions.prompts", false, "Permission prompts on screen: one per tab, with how many more wait behind it", "[{id, window, tab, origin, permissions, queued}]", permission_prompts ),
+    old_now( "permissions.respond", true, "Refused for now: answering a permission prompt waits for engine support that reports what the answer did. permissions.prompts lists them", "{ok, id, decision}", respond_permission ),
+    old_now( "passwords.prompts", false, "Save and update password prompts on screen: the site and username, never the password. usernames lists at most 20 as {id, name}: id is a token for that prompt and username, name is cut to 256 characters; usernameCount says how many there are", "[{id, tab, window, origin, state, username, usernames, usernameCount, federation}]", password_prompts ),
+    old_now( "passwords.respond", true, "Refused for now: answering a password prompt waits for engine support that names the offer and reports the result. passwords.prompts lists them", "{ok}", respond_password ),
+    old_now( "autofill.prompts", false, "Save address, update address and save card prompts on screen: their kind and, for an update, which fields change; never the address, name or card", "[{id, tab, window, origin, kind, fields, description}]", autofill_prompts ),
+    old_now( "autofill.respond", true, "Answer a tab's save address or save card prompt with one of its buttons; refused when that tab now shows another prompt", "{ok}", respond_autofill ),
 }
-
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "permissions.prompts",
-        mutates: false,
-        description: "Permission prompts on screen: one per tab, with how many more wait behind it",
-        params: empty,
-        result: "[{id, window, tab, origin, permissions, queued}]",
-        run: Run::Now(permission_prompts),
-        wait: None,
-    },
-    SocketMethod {
-        name: "permissions.respond",
-        mutates: true,
-        description: "Refused for now: answering a permission prompt waits for engine support that reports what the answer did. permissions.prompts lists them",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "id": { "type": "string", "description": "A prompt id from permissions.prompts" },
-                "decision": { "type": "string", "enum": PERMISSION_DECISIONS, "description": "The answer" }
-            }, "required": ["id", "decision"], "additionalProperties": false })
-        },
-        result: "{ok, id, decision}",
-        run: Run::Now(respond_permission),
-        wait: None,
-    },
-    SocketMethod {
-        name: "passwords.prompts",
-        mutates: false,
-        description: "Save and update password prompts on screen: the site and username, never the password. usernames lists at most 20 as {id, name}: id is a token for that prompt and username, name is cut to 256 characters; usernameCount says how many there are",
-        params: empty,
-        result: "[{id, tab, window, origin, state, username, usernames, usernameCount, federation}]",
-        run: Run::Now(password_prompts),
-        wait: None,
-    },
-    SocketMethod {
-        name: "passwords.respond",
-        mutates: true,
-        description: "Refused for now: answering a password prompt waits for engine support that names the offer and reports the result. passwords.prompts lists them",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "tab": { "type": "string", "description": "A tab id from windows or tabs.list" },
-                "id": { "type": "string", "description": "The prompt's id from passwords.prompts" },
-                "decision": { "type": "string", "enum": PASSWORD_DECISIONS, "description": "save or never for a save prompt, update for an update prompt; notNow and dismiss for both" },
-                "usernameId": { "type": "string", "description": "For an update prompt that offers several usernames, the id of the one to update, from usernames" }
-            }, "required": ["tab", "id", "decision"], "additionalProperties": false })
-        },
-        result: "{ok}",
-        run: Run::Now(respond_password),
-        wait: None,
-    },
-    SocketMethod {
-        name: "autofill.prompts",
-        mutates: false,
-        description: "Save address, update address and save card prompts on screen: their kind and, for an update, which fields change; never the address, name or card",
-        params: empty,
-        result: "[{id, tab, window, origin, kind, fields, description}]",
-        run: Run::Now(autofill_prompts),
-        wait: None,
-    },
-    SocketMethod {
-        name: "autofill.respond",
-        mutates: true,
-        description: "Answer a tab's save address or save card prompt with one of its buttons; refused when that tab now shows another prompt",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "tab": { "type": "string", "description": "A tab id from windows or tabs.list" },
-                "id": { "type": "integer", "description": "The prompt's id from autofill.prompts", "minimum": 1 },
-                "decision": { "type": "string", "enum": AUTOFILL_DECISIONS, "description": "accept, decline or dismiss" }
-            }, "required": ["tab", "id", "decision"], "additionalProperties": false })
-        },
-        result: "{ok}",
-        run: Run::Now(respond_autofill),
-        wait: None,
-    },
-];
 
 #[cfg(test)]
 mod tests {

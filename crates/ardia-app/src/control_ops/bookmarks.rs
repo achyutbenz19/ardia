@@ -1,4 +1,5 @@
-use std::collections::HashSet;
+use super::table::socket_methods;
+use rustc_hash::FxHashSet;
 use std::sync::Arc;
 
 use ardia_state::actions::Action;
@@ -7,8 +8,6 @@ use ardia_state::{BookmarkId, BrowserState, ProfileId};
 use serde_json::{Value, json};
 
 use super::kit::{bad, didnt, expect, now, page, profile_arg, refused, shown};
-use super::old;
-use super::table::{Run, SocketMethod};
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
 
@@ -191,7 +190,7 @@ fn tree(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
 
 fn folder_path(tree: &BookmarkTree, node: &BookmarkNode) -> Vec<String> {
     let mut path = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let mut at = node.parent().cloned();
     while let Some(id) = at {
         if !seen.insert(id.clone()) || path.len() >= MAX_BOOKMARK_DEPTH {
@@ -208,7 +207,7 @@ fn folder_path(tree: &BookmarkTree, node: &BookmarkNode) -> Vec<String> {
 
 fn matches_in<'a>(tree: &'a BookmarkTree, roots: &[BookmarkId], q: &str) -> Vec<&'a BookmarkNode> {
     let mut hits = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let children = |id: &str| -> Vec<&'a BookmarkNode> {
         tree.children(id)
             .iter()
@@ -307,7 +306,7 @@ fn link_url(value: Option<&Value>) -> Result<String, ControlError> {
     }
 }
 
-fn ids_in(s: &BrowserState) -> HashSet<BookmarkId> {
+fn ids_in(s: &BrowserState) -> FxHashSet<BookmarkId> {
     s.bookmarks
         .values()
         .flat_map(|t| t.nodes().map(|n| n.id().clone()))
@@ -316,7 +315,7 @@ fn ids_in(s: &BrowserState) -> HashSet<BookmarkId> {
 
 fn added_row(
     c: &AppCoordinator,
-    before: &HashSet<BookmarkId>,
+    before: &FxHashSet<BookmarkId>,
     what: &str,
 ) -> Result<Value, ControlError> {
     let after = now(c);
@@ -440,7 +439,7 @@ fn move_(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> {
         }
     }
     let picked: Vec<BookmarkId> = nodes.iter().map(|(_, n)| n.id().clone()).collect();
-    let carried: HashSet<BookmarkId> = nodes
+    let carried: FxHashSet<BookmarkId> = nodes
         .iter()
         .filter(|(_, n)| {
             let at = n.parent().map(BookmarkId::as_str).unwrap_or_default();
@@ -514,77 +513,13 @@ fn remove(c: &AppCoordinator, _: u64, p: &Value) -> Result<Value, ControlError> 
     )?;
     Ok(json!({ "removed": nodes.len() }))
 }
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "bookmarks.tree",
-        mutates: false,
-        description: "A profile's Bookmarks Bar and Other Bookmarks, or one folder, as a tree",
-        params: || old::params("bookmarks.tree"),
-        result: "{bar, other, truncated} | {…folder, truncated}",
-        run: Run::Now(tree),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.search",
-        mutates: false,
-        description: "Bookmarks and folders whose title or URL contains the query, newest first, each with the titles of the folders it sits in",
-        params: || old::params("bookmarks.search"),
-        result: "{items: [{id, kind, parent, title, url?, addedAt, folderPath}], total, nextOffset}",
-        run: Run::Now(search),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.get",
-        mutates: false,
-        description: "One bookmark or folder",
-        params: || old::params("bookmarks.get"),
-        result: "bookmark",
-        run: Run::Now(get),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.add",
-        mutates: true,
-        description: "Bookmark a page",
-        params: || old::params("bookmarks.add"),
-        result: "bookmark",
-        run: Run::Now(add),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.addFolder",
-        mutates: true,
-        description: "Make a bookmarks folder",
-        params: || old::params("bookmarks.addFolder"),
-        result: "folder",
-        run: Run::Now(add_folder),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.update",
-        mutates: true,
-        description: "Rename a bookmark or folder, or change a bookmark's URL",
-        params: || old::params("bookmarks.update"),
-        result: "bookmark",
-        run: Run::Now(update),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.move",
-        mutates: true,
-        description: "Move bookmarks and folders into a folder",
-        params: || old::params("bookmarks.move"),
-        result: "folder",
-        run: Run::Now(move_),
-        wait: None,
-    },
-    SocketMethod {
-        name: "bookmarks.remove",
-        mutates: true,
-        description: "Delete bookmarks and folders (with what's in them)",
-        params: || old::params("bookmarks.remove"),
-        result: "{removed}",
-        run: Run::Now(remove),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_now( "bookmarks.tree", false, "A profile's Bookmarks Bar and Other Bookmarks, or one folder, as a tree", "{bar, other, truncated} | {…folder, truncated}", tree ),
+    old_now( "bookmarks.search", false, "Bookmarks and folders whose title or URL contains the query, newest first, each with the titles of the folders it sits in", "{items: [{id, kind, parent, title, url?, addedAt, folderPath}], total, nextOffset}", search ),
+    old_now( "bookmarks.get", false, "One bookmark or folder", "bookmark", get ),
+    old_now("bookmarks.add", true, "Bookmark a page", "bookmark", add),
+    old_now( "bookmarks.addFolder", true, "Make a bookmarks folder", "folder", add_folder ),
+    old_now( "bookmarks.update", true, "Rename a bookmark or folder, or change a bookmark's URL", "bookmark", update ),
+    old_now( "bookmarks.move", true, "Move bookmarks and folders into a folder", "folder", move_ ),
+    old_now( "bookmarks.remove", true, "Delete bookmarks and folders (with what's in them)", "{removed}", remove ),
+}

@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -35,14 +35,14 @@ thread_local! {
     static DRAWING_PART: Cell<Option<EntityId>> = const { Cell::new(None) };
     static INLINE_PART: Cell<bool> = const { Cell::new(false) };
     static UNDER_MOVING_CLIP: Cell<bool> = const { Cell::new(false) };
-    static SLOTS: RefCell<HashMap<(EntityId, SharedString), Slot>> = RefCell::new(HashMap::new());
+    static SLOTS: RefCell<FxHashMap<(EntityId, SharedString), Slot>> = RefCell::new(FxHashMap::default());
     static HOOKS: RefCell<Vec<ReuseHook>> = const { RefCell::new(Vec::new()) };
     static COLLECTING: Cell<usize> = const { Cell::new(0) };
-    static ACTIVE: RefCell<HashMap<EntityId, Instant>> = RefCell::new(HashMap::new());
-    static LIVE_PANES: RefCell<HashMap<EntityId, bool>> = RefCell::new(HashMap::new());
+    static ACTIVE: RefCell<FxHashMap<EntityId, Instant>> = RefCell::new(FxHashMap::default());
+    static LIVE_PANES: RefCell<FxHashMap<EntityId, bool>> = RefCell::new(FxHashMap::default());
     static PART_STACK: RefCell<Vec<EntityId>> = const { RefCell::new(Vec::new()) };
-    static HOLED_PARTS: RefCell<std::collections::HashSet<EntityId>> =
-        RefCell::new(std::collections::HashSet::new());
+    static HOLED_PARTS: RefCell<rustc_hash::FxHashSet<EntityId>> =
+        RefCell::new(rustc_hash::FxHashSet::default());
 }
 
 pub fn note_live(pane: EntityId, live: bool) {

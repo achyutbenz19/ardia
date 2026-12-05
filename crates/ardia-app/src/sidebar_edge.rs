@@ -1,4 +1,5 @@
 use ardia_ui::sidebar::edge_peek::{ScreenEdge, SidebarEdgeWatch};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub const REACH: f64 = 24.0;
 pub const CROSSING_REACH: f64 = 96.0;
@@ -301,7 +302,6 @@ pub fn watch_hold(watch: &SidebarEdgeWatch) -> f64 {
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::{Cell, RefCell};
-    use std::collections::{HashMap, HashSet};
     use std::ptr::NonNull;
 
     use ardia_state::WindowId;
@@ -337,11 +337,11 @@ mod mac {
 
     #[derive(Default)]
     struct Watcher {
-        watched: HashMap<WindowId, Watched>,
-        over: HashSet<WindowId>,
-        pressed_inside: HashSet<WindowId>,
-        unreported: HashSet<WindowId>,
-        crossings: HashMap<WindowId, ScreenEdgeCrossing>,
+        watched: FxHashMap<WindowId, Watched>,
+        over: FxHashSet<WindowId>,
+        pressed_inside: FxHashSet<WindowId>,
+        unreported: FxHashSet<WindowId>,
+        crossings: FxHashMap<WindowId, ScreenEdgeCrossing>,
         returned_to: Option<WindowId>,
         button_held: bool,
         was_pressed: bool,
@@ -352,16 +352,16 @@ mod mac {
         dock_pid: Option<i32>,
         last_hit: (isize, bool),
         last_menu_probe: (isize, bool),
-        held_by_menu: HashSet<WindowId>,
-        overlaid: HashSet<WindowId>,
+        held_by_menu: FxHashSet<WindowId>,
+        overlaid: FxHashSet<WindowId>,
         returned_through_overlay: bool,
     }
 
     thread_local! {
         static WATCHER: RefCell<Watcher> = RefCell::new(Watcher::default());
         static PASSED_OVERLAY: Cell<bool> = const { Cell::new(false) };
-        static FOREIGN: RefCell<HashMap<isize, (Option<ScreenOverlay>, f64)>> =
-            RefCell::new(HashMap::new());
+        static FOREIGN: RefCell<FxHashMap<isize, (Option<ScreenOverlay>, f64)>> =
+            RefCell::new(FxHashMap::default());
     }
 
     fn app() -> *mut AnyObject {
@@ -740,7 +740,7 @@ mod mac {
             x: f64,
             y: f64,
             live: bool,
-        ) -> HashMap<WindowId, ScreenEdge> {
+        ) -> FxHashMap<WindowId, ScreenEdge> {
             let tracking = !self.pressed(live) && (!live || (app_active() && !self.background));
             if let Some(id) = self.returned_to.clone()
                 && (!tracking || !self.near_screen_edge(x, y, &id, live))
@@ -754,7 +754,7 @@ mod mac {
             let watched: Vec<WindowId> = self.watched.keys().cloned().collect();
             self.crossings
                 .retain(|id, crossing| watched.contains(id) || crossing.awaiting_return(time));
-            let mut notes = HashMap::new();
+            let mut notes = FxHashMap::default();
             for id in watched {
                 let Some(entry) = self.watched.get(&id) else {
                     continue;

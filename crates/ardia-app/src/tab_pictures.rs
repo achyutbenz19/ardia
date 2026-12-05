@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -47,10 +47,10 @@ struct Kept {
 
 #[derive(Default)]
 pub struct TabPictures {
-    pictures: HashMap<TabId, Kept>,
+    pictures: FxHashMap<TabId, Kept>,
     taken: u64,
     uses: u64,
-    asked: HashMap<TabId, u64>,
+    asked: FxHashMap<TabId, u64>,
     asks: u64,
     retired: Vec<Arc<RenderImage>>,
 }

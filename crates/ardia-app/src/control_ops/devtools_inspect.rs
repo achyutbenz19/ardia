@@ -1,13 +1,14 @@
+use super::table::socket_methods;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
 use super::devtools::{forget_inspection, inspect_owner, inspection_events, watch_inspection};
 use super::issues::{MAX_ISSUES, describe_issues};
-use super::source_maps::{MAX_MAPS_PER_CALL, Resolver};
+use super::source_maps::Resolver;
 use super::stacks::{CAUSE_CHAIN_FUNCTION, chain_of, resolve_chain};
 use super::tab_engine::{engine_failure, engine_tab};
-use super::table::{Done, Run, SocketMethod};
+use super::table::Done;
 use super::targets::{Serving, tab_of, timer};
 use crate::coordinator::AppCoordinator;
 use crate::ipc::ControlError;
@@ -388,62 +389,12 @@ fn cause_chain(_: &AppCoordinator, _: u64, _: &Value) -> Result<Value, ControlEr
     Ok(json!({ "functionDeclaration": CAUSE_CHAIN_FUNCTION }))
 }
 
-pub const METHODS: &[SocketMethod] = &[
-    SocketMethod {
-        name: "devtools.issues",
-        mutates: false,
-        description: "DevTools Issues for a tab (CORS, cookies and SameSite, Content Security Policy, mixed content, deprecations, …), each explained with a fix and the affected request, element, source line or cookie (never its value). Or explain Audits.issueAdded payloads you pass as issues",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "tab": { "type": "string", "description": "A tab id from windows or tabs.list" },
-                "waitMs": { "type": "integer", "description": "How long to listen for new issues after the existing ones arrive, in milliseconds (default 500)", "minimum": 0, "maximum": 10000 },
-                "issues": { "type": "array", "maxItems": MAX_ISSUES * 4, "description": "Audits.issueAdded payloads (or their issue objects) to explain instead of reading a tab" }
-            }, "required": [], "additionalProperties": false })
-        },
-        result: "{tab, issues:[{code, kind, severity, title, explanation, fix, reasons, affected:{request, nodeId, frameId, source, cookie}}], dropped, byKind}",
-        run: Run::Later(issues),
-        wait: Some(Duration::from_secs(30)),
-    },
-    SocketMethod {
-        name: "devtools.styles",
-        mutates: false,
-        description: "Which CSS rule wins for each property of the first element matching a selector: the winning declaration with its selector, specificity, origin and stylesheet line, every overridden one with why it lost, and the computed value. Without properties, the ones the page's own rules set",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "tab": { "type": "string", "description": "A tab id from windows or tabs.list" },
-                "selector": { "type": "string", "description": "A CSS selector; the first match is inspected" },
-                "properties": { "type": "array", "items": { "type": "string", "pattern": "^(?:--[A-Za-z0-9_-]{1,200}|-?[a-zA-Z][a-zA-Z0-9-]{0,80})$" }, "maxItems": super::cascade::MAX_PROPERTIES, "description": "CSS property names to explain" }
-            }, "required": ["tab", "selector"], "additionalProperties": false })
-        },
-        result: "{tab, selector, properties:[{property, computed, winner:{value, important, origin, selector, specificity, source, inheritedFrom}, overridden:[{…, reason}]}]}",
-        run: Run::Later(styles),
-        wait: Some(Duration::from_secs(60)),
-    },
-    SocketMethod {
-        name: "devtools.stackTrace",
-        mutates: false,
-        description: "Resolve an error's stack through source maps, keeping its whole Error.cause chain. error is {name, message, stack, cause}, a list of those (what Runtime.callFunctionOn on the error with devtools.causeChainFunction returns), or {exceptionDetails}. Maps come only from what you pass: sourceMaps (a map, its JSON, or a data: URL) or scripts (a script's text, whose inline data: map is read). Ardia fetches nothing",
-        params: || {
-            json!({ "type": "object", "properties": {
-                "error": { "type": ["object", "array"], "description": "The error, its cause chain, or {exceptionDetails, causes}" },
-                "sourceMaps": { "type": "object", "description": format!("Source maps by script address (a map, its JSON or a data: URL), at most {MAX_MAPS_PER_CALL}") },
-                "scripts": { "type": "object", "description": format!("Script text by script address, for scripts with an inline data: source map, at most {MAX_MAPS_PER_CALL}") }
-            }, "required": ["error"], "additionalProperties": false })
-        },
-        result: "{chain:[{name, message, frames:[{functionName, url, line, column, async, original:{source, line, column, name}}]}], sourceMaps:{resolved, failed:[{url, reason}]}}",
-        run: Run::Now(stack_trace_method),
-        wait: None,
-    },
-    SocketMethod {
-        name: "devtools.causeChainFunction",
-        mutates: false,
-        description: "A function declaration to pass to Runtime.callFunctionOn with an error as this: it answers the error and its Error.cause chain as [{name, message, stack}] for devtools.stackTrace",
-        params: || json!({ "type": "object", "properties": {}, "required": [], "additionalProperties": false }),
-        result: "{functionDeclaration}",
-        run: Run::Now(cause_chain),
-        wait: None,
-    },
-];
+socket_methods! {
+    old_later( "devtools.issues", false, "DevTools Issues for a tab (CORS, cookies and SameSite, Content Security Policy, mixed content, deprecations, …), each explained with a fix and the affected request, element, source line or cookie (never its value). Or explain Audits.issueAdded payloads you pass as issues", "{tab, issues:[{code, kind, severity, title, explanation, fix, reasons, affected:{request, nodeId, frameId, source, cookie}}], dropped, byKind}", issues, Some(Duration::from_secs(30)) ),
+    old_later( "devtools.styles", false, "Which CSS rule wins for each property of the first element matching a selector: the winning declaration with its selector, specificity, origin and stylesheet line, every overridden one with why it lost, and the computed value. Without properties, the ones the page's own rules set", "{tab, selector, properties:[{property, computed, winner:{value, important, origin, selector, specificity, source, inheritedFrom}, overridden:[{…, reason}]}]}", styles, Some(Duration::from_secs(60)) ),
+    old_now( "devtools.stackTrace", false, "Resolve an error's stack through source maps, keeping its whole Error.cause chain. error is {name, message, stack, cause}, a list of those (what Runtime.callFunctionOn on the error with devtools.causeChainFunction returns), or {exceptionDetails}. Maps come only from what you pass: sourceMaps (a map, its JSON, or a data: URL) or scripts (a script's text, whose inline data: map is read). Ardia fetches nothing", "{chain:[{name, message, frames:[{functionName, url, line, column, async, original:{source, line, column, name}}]}], sourceMaps:{resolved, failed:[{url, reason}]}}", stack_trace_method ),
+    old_now( "devtools.causeChainFunction", false, "A function declaration to pass to Runtime.callFunctionOn with an error as this: it answers the error and its Error.cause chain as [{name, message, stack}] for devtools.stackTrace", "{functionDeclaration}", cause_chain ),
+}
 
 #[cfg(test)]
 mod tests {

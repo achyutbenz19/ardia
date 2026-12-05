@@ -2,6 +2,7 @@ use ardia_state::BrowserState;
 use ardia_state::tabs::Tab;
 use ardia_theme::layout::sidebar;
 use gpui::{BoxShadow, Hsla, Rgba};
+use rustc_hash::FxHashMap;
 
 use crate::primitives::a11y::Accessible;
 use crate::primitives::controls::shadow;
@@ -345,8 +346,8 @@ pub fn plain_tooltip(tab: &Tab) -> String {
 
 thread_local! {
     static HOVERED: std::cell::RefCell<
-        std::collections::HashMap<String, (String, crate::window::panes::Redraw)>,
-    > = std::cell::RefCell::new(std::collections::HashMap::new());
+        FxHashMap<String, (String, crate::window::panes::Redraw)>,
+    > = std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub fn set_hovered(
@@ -381,8 +382,8 @@ pub fn set_hovered(
 }
 
 thread_local! {
-    static FADES: std::cell::RefCell<std::collections::HashMap<(String, String), crate::primitives::tokens::Tween>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static FADES: std::cell::RefCell<FxHashMap<(String, String), crate::primitives::tokens::Tween>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub(crate) fn forget_window(window: &str) {
@@ -483,12 +484,11 @@ type EngineSources = (
     std::sync::Arc<ardia_state::state::TabMap>,
 );
 
-type EngineMarks =
-    std::collections::HashMap<ardia_state::TabId, Option<ardia_state::model::PageEngine>>;
+type EngineMarks = FxHashMap<ardia_state::TabId, Option<ardia_state::model::PageEngine>>;
 
 thread_local! {
     static ENGINE_MARKS: std::cell::RefCell<(Option<EngineSources>, EngineMarks)> =
-        std::cell::RefCell::new((None, EngineMarks::new()));
+        std::cell::RefCell::new((None, EngineMarks::default()));
 }
 
 pub fn marked_engine(c: &Chrome, tab: &Tab, size: f32) -> Option<ardia_state::model::PageEngine> {

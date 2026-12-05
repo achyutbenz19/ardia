@@ -1,5 +1,6 @@
 use std::sync::LazyLock;
 
+use rustc_hash::FxHashMap;
 use serde_json::{Value, json};
 
 static OLD_CATALOG: LazyLock<Box<[Value]>> = LazyLock::new(|| {
@@ -8,10 +9,24 @@ static OLD_CATALOG: LazyLock<Box<[Value]>> = LazyLock::new(|| {
         .into_boxed_slice()
 });
 
+static OLD_BY_NAME: LazyLock<FxHashMap<&'static str, &'static Value>> = LazyLock::new(|| {
+    OLD_CATALOG
+        .iter()
+        .filter_map(|m| Some((m["name"].as_str()?, m)))
+        .collect()
+});
+
 static SETTING_ROWS: LazyLock<Box<[Value]>> = LazyLock::new(|| {
     serde_json::from_str::<Vec<Value>>(include_str!("setting_schemas.json"))
         .unwrap_or_default()
         .into_boxed_slice()
+});
+
+static SETTING_BY_KEY: LazyLock<FxHashMap<&'static str, &'static Value>> = LazyLock::new(|| {
+    SETTING_ROWS
+        .iter()
+        .filter_map(|row| Some((row["key"].as_str()?, row)))
+        .collect()
 });
 
 pub fn catalog() -> &'static [Value] {
@@ -19,7 +34,7 @@ pub fn catalog() -> &'static [Value] {
 }
 
 pub fn entry(name: &str) -> Option<&'static Value> {
-    OLD_CATALOG.iter().find(|m| m["name"] == name)
+    OLD_BY_NAME.get(name).copied()
 }
 
 pub fn params(name: &str) -> Value {
@@ -30,7 +45,7 @@ pub fn params(name: &str) -> Value {
 }
 
 pub fn setting_row(key: &str) -> Option<&'static Value> {
-    SETTING_ROWS.iter().find(|row| row["key"] == key)
+    SETTING_BY_KEY.get(key).copied()
 }
 
 pub fn setting_keys() -> impl Iterator<Item = &'static str> {

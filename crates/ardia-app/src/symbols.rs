@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::{Arc, OnceLock};
 
 use ardia_ui::icon_picker::symbols::{SymbolRequest, SymbolWeight};
@@ -19,9 +19,9 @@ struct SymbolKey {
 
 const CACHE_LIMIT: usize = 512;
 
-fn cache() -> &'static Mutex<HashMap<SymbolKey, Option<Arc<Image>>>> {
-    static CACHE: OnceLock<Mutex<HashMap<SymbolKey, Option<Arc<Image>>>>> = OnceLock::new();
-    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+fn cache() -> &'static Mutex<FxHashMap<SymbolKey, Option<Arc<Image>>>> {
+    static CACHE: OnceLock<Mutex<FxHashMap<SymbolKey, Option<Arc<Image>>>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(FxHashMap::default()))
 }
 
 fn tenths(value: f32) -> u32 {

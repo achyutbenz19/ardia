@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::time::{Duration, Instant};
 
 use ardia_state::actions::Action;
@@ -153,7 +153,7 @@ pub struct HeldTab {
 
 #[derive(Default)]
 struct Holds {
-    leases: HashMap<String, Lease>,
+    leases: FxHashMap<String, Lease>,
 }
 
 static HOLDS: PerScope<Holds> = PerScope::new();
@@ -206,7 +206,7 @@ pub fn holds_left() -> Vec<HeldTab> {
 
 pub fn release_holds_of(connection: u64) -> usize {
     with_holds(|holds| {
-        let mut released: HashSet<TabId> = HashSet::new();
+        let mut released: FxHashSet<TabId> = FxHashSet::default();
         holds.leases.retain(|_, lease| {
             if lease.connection == Some(connection) {
                 released.extend(lease.tabs.iter().cloned());

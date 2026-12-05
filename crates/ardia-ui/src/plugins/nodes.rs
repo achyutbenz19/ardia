@@ -1,3 +1,4 @@
+use rustc_hash::FxHashSet;
 use serde_json::{Map, Value};
 
 use super::model::{
@@ -217,7 +218,7 @@ fn symbol_of(value: Option<&Value>) -> Option<String> {
 pub fn quick_pick_items_of(raw: &Value) -> Option<Vec<QuickPickItem>> {
     let list = raw.as_array().filter(|l| l.len() <= ITEMS)?;
     let mut items = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = FxHashSet::default();
     for value in list {
         let fields = value.as_object()?;
         let id = short_text(fields.get("id"), 200)?;

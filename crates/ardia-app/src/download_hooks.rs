@@ -1,4 +1,5 @@
-use std::collections::{HashSet, VecDeque};
+use rustc_hash::FxHashSet;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -19,7 +20,7 @@ pub type Claimant = Arc<dyn Fn(&Download) -> bool + Send + Sync>;
 #[derive(Default)]
 struct CappedSet {
     order: VecDeque<String>,
-    members: HashSet<String>,
+    members: FxHashSet<String>,
 }
 
 impl CappedSet {

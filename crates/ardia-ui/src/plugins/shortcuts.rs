@@ -1,5 +1,4 @@
-use std::collections::HashSet;
-
+use rustc_hash::FxHashSet;
 use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -119,7 +118,7 @@ pub fn parse_plugin_shortcut(raw: &Value) -> Option<(PluginShortcut, bool)> {
         return None;
     }
     let (modifiers, name) = parts_of(text)?;
-    let unique: HashSet<_> = modifiers.iter().map(|m| *m as u8).collect();
+    let unique: FxHashSet<_> = modifiers.iter().map(|m| *m as u8).collect();
     if unique.len() != modifiers.len() {
         return None;
     }
@@ -260,7 +259,7 @@ pub fn merge_bindings<A: Clone>(
 ) -> Vec<Binding<A>> {
     let mut ordered: Vec<&(usize, usize, Vec<Binding<A>>)> = registrations.iter().collect();
     ordered.sort_by_key(|(depth, seq, _)| (*depth, *seq));
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     let mut out = Vec::new();
     for (_, _, bindings) in ordered {
         for binding in bindings {

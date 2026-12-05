@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::path::{Path, PathBuf};
 
 use ardia_import_core::BookmarkNode;
@@ -17,21 +17,21 @@ pub struct Profile {
 }
 
 pub fn profiles(ini: &str) -> Vec<Profile> {
-    let mut sections: Vec<(String, HashMap<String, String>)> = Vec::new();
+    let mut sections: Vec<(String, FxHashMap<String, String>)> = Vec::new();
     for raw in ini.lines() {
         let line = raw.trim();
         if line.is_empty() || line.starts_with(';') || line.starts_with('#') {
             continue;
         }
         if line.starts_with('[') && line.ends_with(']') && line.len() >= 2 {
-            sections.push((line[1..line.len() - 1].to_owned(), HashMap::new()));
+            sections.push((line[1..line.len() - 1].to_owned(), FxHashMap::default()));
         } else if let Some((key, value)) = line.split_once('=')
             && let Some(last) = sections.last_mut()
         {
             last.1.insert(key.to_owned(), value.to_owned());
         }
     }
-    let install_defaults: HashSet<&String> = sections
+    let install_defaults: FxHashSet<&String> = sections
         .iter()
         .filter(|(name, _)| name.starts_with("Install"))
         .filter_map(|(_, values)| values.get("Default"))
@@ -86,9 +86,9 @@ pub fn bookmarks(places: &Path) -> Result<BookmarkNode, String> {
     if !db.table_exists("moz_bookmarks") {
         return Err("places.sqlite has no bookmarks".into());
     }
-    let mut children: HashMap<i64, Vec<Row>> = HashMap::new();
+    let mut children: FxHashMap<i64, Vec<Row>> = FxHashMap::default();
     let mut root_id = None;
-    let mut ids = HashSet::new();
+    let mut ids = FxHashSet::default();
     db.query(
         "SELECT b.id AS id, b.type AS type, b.parent AS parent, b.title AS title, p.url AS url, \
          b.dateAdded AS added, b.guid AS guid \
@@ -117,10 +117,10 @@ pub fn bookmarks(places: &Path) -> Result<BookmarkNode, String> {
         },
     )?;
     fn build(
-        children: &HashMap<i64, Vec<Row>>,
+        children: &FxHashMap<i64, Vec<Row>>,
         parent: i64,
         depth: usize,
-        opened: &mut HashSet<i64>,
+        opened: &mut FxHashSet<i64>,
     ) -> Vec<BookmarkNode> {
         if depth >= 64 || !opened.insert(parent) {
             return Vec::new();
@@ -147,7 +147,7 @@ pub fn bookmarks(places: &Path) -> Result<BookmarkNode, String> {
             })
             .collect()
     }
-    let mut opened = HashSet::new();
+    let mut opened = FxHashSet::default();
     let root_id = root_id.ok_or("places.sqlite has no bookmarks root")?;
     let mut top_rows: Vec<&Row> = children.get(&root_id).into_iter().flatten().collect();
     top_rows.sort_by_key(|row| {

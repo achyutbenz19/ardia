@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use ardia_state::tidy::{
     Tidied, TidyScope, can_undo_tidy, tidied_detail, tidied_in, tidied_message, tidy_plan_in,
@@ -17,7 +17,7 @@ pub const BROOM_SIZE: f32 = 11.0;
 const KEPT_RECORDS: u64 = 8;
 
 thread_local! {
-    static RECORDS: RefCell<(u64, HashMap<u64, Tidied>)> = RefCell::new((0, HashMap::new()));
+    static RECORDS: RefCell<(u64, FxHashMap<u64, Tidied>)> = RefCell::new((0, FxHashMap::default()));
 }
 
 const BROOM_PNG: &[u8] = include_bytes!("../../assets/sidebar/tidy-broom.png");

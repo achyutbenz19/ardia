@@ -1,5 +1,6 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::time::Duration;
 
 use ardia_state::settings::TabStripMode;
@@ -44,8 +45,8 @@ pub fn strip_room(page_width: f32, new_tab_room: f32) -> f32 {
     page_width + 0.5 - GAP - new_tab_room
 }
 
-pub fn fewest_folds(sleepers: &[TabId], fits: impl Fn(&HashSet<TabId>) -> bool) -> Vec<TabId> {
-    let first = |k: usize| -> HashSet<TabId> { sleepers[..k].iter().cloned().collect() };
+pub fn fewest_folds(sleepers: &[TabId], fits: impl Fn(&FxHashSet<TabId>) -> bool) -> Vec<TabId> {
+    let first = |k: usize| -> FxHashSet<TabId> { sleepers[..k].iter().cloned().collect() };
     if fits(&first(0)) {
         return Vec::new();
     }
@@ -247,7 +248,7 @@ pub fn whole_tab_offset(lefts: &[f32], offset: f32, max: f32) -> f32 {
 }
 
 pub fn inherit_closed_slot(before: &[TabId], after: &[TabId], folded: &[TabId]) -> Vec<TabId> {
-    let kept: HashSet<&TabId> = after.iter().collect();
+    let kept: FxHashSet<&TabId> = after.iter().collect();
     let Some(closed_at) = before.iter().position(|t| !kept.contains(t)) else {
         return folded.to_vec();
     };
@@ -332,7 +333,7 @@ pub struct ModeState {
 }
 
 thread_local! {
-    static MODES: RefCell<HashMap<WindowId, ModeState>> = RefCell::new(HashMap::new());
+    static MODES: RefCell<FxHashMap<WindowId, ModeState>> = RefCell::new(FxHashMap::default());
     static SNAP_TURNS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
@@ -704,8 +705,8 @@ pub fn group_member_spans(
     active: &TabId,
     widths: TabWidths,
     measures: &Measures,
-) -> HashMap<TabId, (f32, f32)> {
-    let mut out = HashMap::new();
+) -> FxHashMap<TabId, (f32, f32)> {
+    let mut out = FxHashMap::default();
     let rows = entries.iter().filter(|e| !matches!(e, Entry::Dock(_)));
     for (e, slot) in rows.zip(slots.iter()) {
         let Entry::Group {
@@ -761,7 +762,7 @@ mod tests {
     use ardia_state::GroupId;
 
     fn even(entries: &[Entry], active: &str, page: f32, folded: &[TabId]) -> StripLayout {
-        let folded: HashSet<TabId> = folded.iter().cloned().collect();
+        let folded: FxHashSet<TabId> = folded.iter().cloned().collect();
         let needs = |t: &TabId| !folded.contains(t);
         let m = Measures {
             group_chip: &none,
@@ -906,7 +907,7 @@ mod tests {
                 .iter()
                 .map(|n| Entry::Member(Member::Tab(id(n))))
                 .collect();
-            let folded: HashSet<TabId> = folded.iter().cloned().collect();
+            let folded: FxHashSet<TabId> = folded.iter().cloned().collect();
             let needs = |t: &TabId| !folded.contains(t);
             let m = Measures {
                 group_chip: &none,

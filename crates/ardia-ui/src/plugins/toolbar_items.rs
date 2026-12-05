@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use ardia_state::WindowId;
@@ -122,8 +123,8 @@ fn anchors(items: &[ToolbarEntry], position: ToolbarPosition, button: f32) -> Ve
 }
 
 thread_local! {
-    static SHOWN_ANCHORS: std::cell::RefCell<std::collections::HashMap<(WindowId, String), (Anchor, Anchor)>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static SHOWN_ANCHORS: std::cell::RefCell<FxHashMap<(WindowId, String), (Anchor, Anchor)>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 fn shown(window: &WindowId, plugin: &str, item: &str) -> Option<(Anchor, Anchor)> {

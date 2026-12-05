@@ -1,5 +1,8 @@
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
+use rustc_hash::FxHashMap;
+#[cfg(test)]
+use rustc_hash::FxHashSet;
 use serde_json::{Value, json};
 
 use crate::coordinator::AppCoordinator;
@@ -12,6 +15,72 @@ pub type Done = Box<dyn FnOnce(Result<Value, ControlError>) + Send + 'static>;
 pub type RunNow = fn(&AppCoordinator, u64, &Value) -> Result<Value, ControlError>;
 
 pub type RunLater = fn(&AppCoordinator, u64, Value, Done);
+
+macro_rules! old_now {
+    ($name:expr, $mutates:expr, $desc:expr, $res:expr, $run:expr) => {
+        $crate::control_ops::table::SocketMethod {
+            name: $name,
+            mutates: $mutates,
+            description: $desc,
+            params: || $crate::control_ops::old::params($name),
+            result: $res,
+            run: $crate::control_ops::table::Run::Now($run),
+            wait: None,
+        }
+    };
+}
+
+macro_rules! old_later {
+    ($name:expr, $mutates:expr, $desc:expr, $res:expr, $run:expr, $wait:expr) => {
+        $crate::control_ops::table::SocketMethod {
+            name: $name,
+            mutates: $mutates,
+            description: $desc,
+            params: || $crate::control_ops::old::params($name),
+            result: $res,
+            run: $crate::control_ops::table::Run::Later($run),
+            wait: $wait,
+        }
+    };
+}
+
+macro_rules! custom_now {
+    ($name:expr, $mutates:expr, $desc:expr, $params:expr, $res:expr, $run:expr) => {
+        $crate::control_ops::table::SocketMethod {
+            name: $name,
+            mutates: $mutates,
+            description: $desc,
+            params: $params,
+            result: $res,
+            run: $crate::control_ops::table::Run::Now($run),
+            wait: None,
+        }
+    };
+}
+
+macro_rules! custom_later {
+    ($name:expr, $mutates:expr, $desc:expr, $params:expr, $res:expr, $run:expr, $wait:expr) => {
+        $crate::control_ops::table::SocketMethod {
+            name: $name,
+            mutates: $mutates,
+            description: $desc,
+            params: $params,
+            result: $res,
+            run: $crate::control_ops::table::Run::Later($run),
+            wait: $wait,
+        }
+    };
+}
+
+macro_rules! socket_methods {
+    ($($kind:ident($($args:tt)*)),* $(,)?) => {
+        pub const METHODS: &[$crate::control_ops::table::SocketMethod] = &[
+            $($crate::control_ops::table::$kind!($($args)*)),*
+        ];
+    };
+}
+
+pub(crate) use {custom_later, custom_now, old_later, old_now, socket_methods};
 
 pub enum Run {
     Now(RunNow),
@@ -47,7 +116,7 @@ impl SocketMethod {
     pub fn checked(&self, params: &Value) -> Result<(), ControlError> {
         let empty = json!({});
         let params = if params.is_null() { &empty } else { params };
-        match super::schema::schema_problem(&(self.params)(), params, "params") {
+        match super::schema::schema_problem(cached_schema(self), params, "params") {
             Some(problem) => Err(ControlError::new(
                 "bad_request",
                 format!("{}: {problem}", self.name),
@@ -101,8 +170,20 @@ pub fn listed() -> impl Iterator<Item = &'static SocketMethod> {
     methods().filter(|m| !super::menus::UNLISTED.contains(&m.name))
 }
 
+static BY_NAME: LazyLock<FxHashMap<&'static str, &'static SocketMethod>> =
+    LazyLock::new(|| methods().map(|m| (m.name, m)).collect());
+
+static SCHEMAS: LazyLock<FxHashMap<&'static str, Value>> =
+    LazyLock::new(|| methods().map(|m| (m.name, (m.params)())).collect());
+
+fn cached_schema(method: &SocketMethod) -> &'static Value {
+    SCHEMAS
+        .get(method.name)
+        .expect("registered socket method schema")
+}
+
 pub fn find(name: &str) -> Option<&'static SocketMethod> {
-    methods().find(|m| m.name == name)
+    BY_NAME.get(name).copied()
 }
 
 pub fn answer_now(
@@ -150,7 +231,7 @@ mod tests {
 
     #[test]
     fn every_table_method_is_named_once_and_off_the_fixed_catalog() {
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = FxHashSet::default();
         for method in methods() {
             assert!(
                 seen.insert(method.name),

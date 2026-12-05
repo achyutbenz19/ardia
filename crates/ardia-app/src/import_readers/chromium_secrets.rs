@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use rustc_hash::FxHashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -405,7 +405,7 @@ pub fn logins(
         return Err("No saved passwords in this profile".into());
     }
     let mut out = Outcome::default();
-    let mut seen = HashSet::new();
+    let mut seen = FxHashSet::default();
     for file in files {
         let found = logins_in(&file, key, cancel)?;
         out.undecryptable += found.undecryptable;

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -134,9 +134,9 @@ pub struct BrowserWindowView {
     page_focus_attach_asked: bool,
     webkit_focus_restore: Option<Option<ardia_telemetry::consent::Consent>>,
     title: String,
-    toast_timers: HashMap<u64, Task<()>>,
-    toast_armed: HashMap<u64, i64>,
-    toast_seen: std::collections::HashSet<u64>,
+    toast_timers: FxHashMap<u64, Task<()>>,
+    toast_armed: FxHashMap<u64, i64>,
+    toast_seen: FxHashSet<u64>,
     toast_stack: crate::popovers::toast::ToastStack,
     toast_focus: [FocusHandle; 2],
     pub(crate) removed: bool,
@@ -146,9 +146,9 @@ pub struct BrowserWindowView {
     sidebar_state: Option<(Arc<BrowserState>, Rc<Sections>)>,
     applied_revision: u64,
     gpui_window: gpui::WindowId,
-    focus_watch: HashMap<usize, Subscription>,
+    focus_watch: FxHashMap<usize, Subscription>,
     switch_hold: Option<crate::window::switch_hold::SwitchHold>,
-    warmed_pages: HashMap<TabId, u64>,
+    warmed_pages: FxHashMap<TabId, u64>,
     last_bar: Option<CommandBarState>,
     find_tab: Option<TabId>,
     replace_drafts: crate::content::find_bar::ReplaceDrafts,
@@ -423,9 +423,9 @@ impl BrowserWindowView {
             page_focus_attach_asked: false,
             webkit_focus_restore: None,
             title: String::new(),
-            toast_timers: HashMap::new(),
-            toast_armed: HashMap::new(),
-            toast_seen: std::collections::HashSet::new(),
+            toast_timers: FxHashMap::default(),
+            toast_armed: FxHashMap::default(),
+            toast_seen: FxHashSet::default(),
             toast_stack: crate::popovers::toast::ToastStack::default(),
             toast_focus,
             removed: false,
@@ -435,9 +435,9 @@ impl BrowserWindowView {
             sidebar_state: None,
             applied_revision,
             gpui_window: window.window_handle().window_id(),
-            focus_watch: HashMap::new(),
+            focus_watch: FxHashMap::default(),
             switch_hold: None,
-            warmed_pages: HashMap::new(),
+            warmed_pages: FxHashMap::default(),
             last_bar: None,
             find_tab: None,
             replace_drafts: Default::default(),
@@ -3811,14 +3811,14 @@ impl BrowserWindowView {
         page_overhang: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) -> HashMap<TabId, (Option<NativeView>, Option<NativeView>)> {
+    ) -> FxHashMap<TabId, (Option<NativeView>, Option<NativeView>)> {
         let page_had_focus = self.natives.page_holds_focus(window, cx);
         for pointer in self.natives.release_retired(self.gpui_window, cx) {
             self.focus_watch.remove(&pointer);
         }
         self.drop_switch_hold_without_outgoing(cx);
         let held = self.settle_switch_hold(window);
-        let mut out = HashMap::new();
+        let mut out = FxHashMap::default();
         let background = self.look.p.card;
         let radius = layout.frame.radius;
         let top = if layout.toolbar > 0.0 { 0.0 } else { radius };
@@ -3995,7 +3995,7 @@ impl BrowserWindowView {
         chrome: &Chrome,
         native_page: Rect,
         glide: crate::content::auto_hide::PageGlide,
-        natives: &HashMap<TabId, (Option<NativeView>, Option<NativeView>)>,
+        natives: &FxHashMap<TabId, (Option<NativeView>, Option<NativeView>)>,
         slots: Option<&PageSlots>,
         window: &Window,
     ) -> AnyElement {

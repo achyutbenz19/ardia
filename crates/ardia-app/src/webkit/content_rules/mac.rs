@@ -1,5 +1,6 @@
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::cell::RefCell;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -120,7 +121,7 @@ struct Blocker {
     extras: Option<Rc<Extras>>,
     active: Option<Rc<Extras>>,
     extras_ready: bool,
-    strict_passes: HashMap<String, HashSet<String>>,
+    strict_passes: FxHashMap<String, FxHashSet<String>>,
     scripts: Scripts,
     user: UserFilters,
     rejected_user: Option<RejectedUserFilters>,
@@ -569,7 +570,7 @@ pub fn state() -> Value {
             "version": b.bundled.as_ref().map(|x| x.version.clone()).unwrap_or_default(),
             "strictHosts": b.active.as_ref().map_or(0, |e| e.strict.host_count()),
             "strictRules": b.active.as_ref().map_or(0, |e| e.strict.rules.len()),
-            "strictPasses": b.strict_passes.values().map(HashSet::len).sum::<usize>(),
+            "strictPasses": b.strict_passes.values().map(FxHashSet::len).sum::<usize>(),
             "scripted": b.active.as_ref().map_or(0, |e| e.index.selector_count()),
             "scriptletBytes": b.scripts.scriptlet_bytes,
             "cosmeticLookups": b.scripts.counts().0,
@@ -656,7 +657,7 @@ fn refresh_extras() {
         Load(
             Vec<String>,
             PathBuf,
-            HashMap<String, Vec<String>>,
+            FxHashMap<String, Vec<String>>,
             String,
             String,
         ),
@@ -691,7 +692,7 @@ fn refresh_extras() {
                 b.user.unhide.clone().into_iter().collect(),
             );
         } else {
-            super::extras::set_user_part(HashMap::new(), HashMap::new());
+            super::extras::set_user_part(FxHashMap::default(), FxHashMap::default());
         }
         if key == b.extras_key {
             return None;
@@ -855,7 +856,7 @@ fn load(rulesets: Vec<String>, wanted: String) {
 }
 
 struct Gather {
-    found: HashMap<usize, Retained<WKContentRuleList>>,
+    found: FxHashMap<usize, Retained<WKContentRuleList>>,
     left: usize,
     failure: Option<String>,
 }
@@ -866,7 +867,7 @@ fn look_up(identifiers: Vec<String>, wanted: String, rulesets: Vec<String>) {
     };
     let total = identifiers.len();
     let gather = Rc::new(RefCell::new(Gather {
-        found: HashMap::new(),
+        found: FxHashMap::default(),
         left: total,
         failure: None,
     }));
@@ -944,7 +945,7 @@ fn compile_lists(
     let total = encoded.len();
     let names = identifiers(&wanted, total);
     let gather = Rc::new(RefCell::new(Gather {
-        found: HashMap::new(),
+        found: FxHashMap::default(),
         left: total,
         failure: None,
     }));

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::GroupId;
@@ -102,13 +102,13 @@ impl FoldTiming {
 #[derive(Default)]
 pub struct GroupUi {
     hovered: Vec<Hovered>,
-    folds: HashMap<GroupId, Transition>,
-    boxes: HashMap<GroupId, Transition>,
-    timings: HashMap<GroupId, FoldTiming>,
+    folds: FxHashMap<GroupId, Transition>,
+    boxes: FxHashMap<GroupId, Transition>,
+    timings: FxHashMap<GroupId, FoldTiming>,
 }
 
 #[derive(Default)]
-struct GroupUis(HashMap<WindowId, GroupUi>);
+struct GroupUis(FxHashMap<WindowId, GroupUi>);
 
 impl Global for GroupUis {}
 

@@ -3,6 +3,7 @@ pub mod motion;
 pub mod personalize;
 pub mod power_up;
 
+use rustc_hash::FxHashMap;
 use std::sync::{Arc, OnceLock};
 
 use crate::primitives::a11y::Accessible;
@@ -199,8 +200,8 @@ pub fn intro_offsets(layer: MarkLayer, seconds: f64) -> (f32, f32) {
 }
 
 thread_local! {
-    static INTRO_STARTS: std::cell::RefCell<std::collections::HashMap<TabId, Option<std::time::Instant>>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static INTRO_STARTS: std::cell::RefCell<FxHashMap<TabId, Option<std::time::Instant>>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub const FRESH_TAB_MS: i64 = 2_000;

@@ -1,13 +1,13 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 
 pub const WORKERS_KEPT: usize = 200;
 
 pub fn shared_policy(
-    decisions: &HashMap<String, HashMap<String, bool>>,
+    decisions: &FxHashMap<String, FxHashMap<String, bool>>,
     origin: &str,
-    profiles: &HashSet<String>,
+    profiles: &FxHashSet<String>,
 ) -> Option<bool> {
-    let mut everyone: HashSet<&String> = profiles.iter().collect();
+    let mut everyone: FxHashSet<&String> = profiles.iter().collect();
     everyone.extend(decisions.keys());
     let answers: Vec<Option<bool>> = everyone
         .into_iter()
@@ -22,7 +22,6 @@ pub fn shared_policy(
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::{Cell, RefCell};
-    use std::collections::{HashMap, HashSet};
     use std::ffi::{CString, c_char, c_void};
 
     use block2::{DynBlock, RcBlock};
@@ -118,8 +117,8 @@ mod mac {
     }
 
     thread_local! {
-        static DELEGATES: RefCell<HashMap<usize, Retained<WorkerDelegate>>> = RefCell::new(HashMap::new());
-        static SHOWN: RefCell<HashMap<String, WorkerShown>> = RefCell::new(HashMap::new());
+        static DELEGATES: RefCell<FxHashMap<usize, Retained<WorkerDelegate>>> = RefCell::new(FxHashMap::default());
+        static SHOWN: RefCell<FxHashMap<String, WorkerShown>> = RefCell::new(FxHashMap::default());
         static ORDER: Cell<u64> = const { Cell::new(0) };
     }
 
@@ -178,14 +177,14 @@ mod mac {
         };
         let _: () = unsafe { msg_send![store, set_delegate: &*delegate] };
         DELEGATES.with(|d| d.borrow_mut().insert(key, delegate));
-        let decided: HashSet<String> = site_answers::all_origins(NOTIFICATIONS);
+        let decided = site_answers::all_origins(NOTIFICATIONS);
         for origin in decided {
             announce_policy(profile, &origin);
         }
         notifications::prime(profile);
     }
 
-    fn worker_profiles() -> HashSet<String> {
+    fn worker_profiles() -> FxHashSet<String> {
         DELEGATES.with(|d| {
             d.borrow()
                 .values()
@@ -298,7 +297,7 @@ mod mac {
         if profiles.is_empty() {
             return;
         }
-        let mut decisions: HashMap<String, HashMap<String, bool>> = HashMap::new();
+        let mut decisions: FxHashMap<String, FxHashMap<String, bool>> = FxHashMap::default();
         for profile in &profiles {
             if let Some(allowed) = site_answers::answer(profile, origin, NOTIFICATIONS) {
                 decisions
@@ -550,8 +549,8 @@ mod tests {
 
     #[test]
     fn the_shared_policy_needs_every_profile_to_allow() {
-        let mut decisions: HashMap<String, HashMap<String, bool>> = HashMap::new();
-        let profiles: HashSet<String> = ["", "p-1"].iter().map(|p| (*p).to_owned()).collect();
+        let mut decisions: FxHashMap<String, FxHashMap<String, bool>> = FxHashMap::default();
+        let profiles: FxHashSet<String> = ["", "p-1"].iter().map(|p| (*p).to_owned()).collect();
         assert_eq!(shared_policy(&decisions, "https://a.com", &profiles), None);
         decisions
             .entry(String::new())

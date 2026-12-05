@@ -1,82 +1,23 @@
 use ardia_state::BrowserState;
 use ardia_state::model::TabLayout;
 use ardia_state::settings::Settings;
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Step {
-    Intro,
-    Source,
-    Layout,
-    Tabs,
-    Look,
-    SearchPrivacy,
-    Pins,
-    Home,
-    Plugins,
-    Outro,
-}
-
-impl Step {
-    pub const ALL: [Step; 10] = [
-        Step::Intro,
-        Step::Source,
-        Step::Layout,
-        Step::Tabs,
-        Step::Look,
-        Step::SearchPrivacy,
-        Step::Pins,
-        Step::Home,
-        Step::Plugins,
-        Step::Outro,
-    ];
-
-    pub const fn key(self) -> &'static str {
-        match self {
-            Step::Intro => "intro",
-            Step::Source => "source",
-            Step::Layout => "layout",
-            Step::Tabs => "tabs",
-            Step::Look => "look",
-            Step::SearchPrivacy => "searchPrivacy",
-            Step::Pins => "pins",
-            Step::Home => "home",
-            Step::Plugins => "plugins",
-            Step::Outro => "outro",
+macro_rules! define_steps {
+    ($($v:ident => $k:literal),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Step { $($v),+ }
+        impl Step {
+            pub const ALL: [Step; 10] = [$(Step::$v),+];
+            pub const fn key(self) -> &'static str { match self { $(Step::$v => $k),+ } }
+            pub fn from_key(key: &str) -> Option<Step> { Self::ALL.into_iter().find(|s| s.key() == key) }
         }
-    }
-
-    pub fn from_key(key: &str) -> Option<Step> {
-        Step::ALL.into_iter().find(|step| step.key() == key)
-    }
+    };
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum QuestionId {
-    Source,
-    Tabs,
-    Color,
-    Style,
-    Address,
-    Cmdl,
-    NewTab,
-    NewTabPosition,
-    CtrlTab,
-    Tidy,
-    Quit,
-    Windows,
-    TabsMore,
-    Appearance,
-    Frame,
-    SiteColor,
-    LookMore,
-    Engine,
-    Crash,
-    Pins,
-    Default,
-    Links,
-    Plugins,
-    Outro,
+define_steps! {
+    Intro => "intro", Source => "source", Layout => "layout", Tabs => "tabs", Look => "look",
+    SearchPrivacy => "searchPrivacy", Pins => "pins", Home => "home", Plugins => "plugins", Outro => "outro",
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,118 +27,50 @@ pub struct Question {
     pub asked_with_preset: bool,
 }
 
-const fn ask(id: QuestionId, keys: &'static [&'static str]) -> Question {
-    Question {
-        id,
-        keys,
-        asked_with_preset: false,
-    }
+macro_rules! define_questions {
+    ($($step:ident => [$($id:ident ($asked:expr) [$($k:literal),*]),+ $(,)?];)+) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum QuestionId { $($($id),+),+ }
+        pub const QUESTION_ORDER: [QuestionId; 24] = [$($(QuestionId::$id),+),+];
+        pub fn all_questions(step: Step) -> &'static [Question] {
+            match step {
+                Step::Intro => &[],
+                $(Step::$step => &[$(Question { id: QuestionId::$id, keys: &[$($k),*], asked_with_preset: $asked }),+],)+
+            }
+        }
+    };
 }
 
-const fn always(id: QuestionId, keys: &'static [&'static str]) -> Question {
-    Question {
-        id,
-        keys,
-        asked_with_preset: true,
-    }
+define_questions! {
+    Source => [Source(false) []];
+    Layout => [
+        Tabs(false) ["tabLayout"],
+        Color(false) [],
+        Style(true) ["interfaceStyle", "glassTintWithTheme", "glassTintAmount"],
+        Address(false) ["addressBar"],
+        Cmdl(false) ["commandBarPlacement"],
+    ];
+    Tabs => [
+        NewTab(false) ["newTabOpens"],
+        NewTabPosition(false) ["newTabPosition", "newTabButtonPosition"],
+        CtrlTab(true) ["tabSwitcherOrder", "tabSwitcherView"],
+        Tidy(false) ["cleanUpInactiveTabsAfterMinutes"],
+        Quit(false) ["restoreSession"],
+        Windows(false) ["shareTabsAcrossWindows"],
+        TabsMore(false) ["balancedTopApps", "peekModifier", "undoReopensClosedTab", "cmdClickCreatesTabGroup"],
+    ];
+    Look => [
+        Appearance(false) ["appearance"],
+        Frame(true) ["pageFrame", "borderlessMode"],
+        SiteColor(false) ["extendWebsiteColor"],
+        LookMore(false) ["hideToolbarWhileScrolling", "bookmarksBar"],
+    ];
+    SearchPrivacy => [Engine(false) ["searchEngine"], Crash(false) []];
+    Pins => [Pins(false) []];
+    Home => [Default(false) [], Links(false) ["openLinksInLittleArdia"]];
+    Plugins => [Plugins(false) []];
+    Outro => [Outro(false) []];
 }
-
-const SOURCE_QUESTIONS: &[Question] = &[ask(QuestionId::Source, &[])];
-const LAYOUT_QUESTIONS: &[Question] = &[
-    ask(QuestionId::Tabs, &["tabLayout"]),
-    ask(QuestionId::Color, &[]),
-    always(
-        QuestionId::Style,
-        &["interfaceStyle", "glassTintWithTheme", "glassTintAmount"],
-    ),
-    ask(QuestionId::Address, &["addressBar"]),
-    ask(QuestionId::Cmdl, &["commandBarPlacement"]),
-];
-const TABS_QUESTIONS: &[Question] = &[
-    ask(QuestionId::NewTab, &["newTabOpens"]),
-    ask(
-        QuestionId::NewTabPosition,
-        &["newTabPosition", "newTabButtonPosition"],
-    ),
-    always(
-        QuestionId::CtrlTab,
-        &["tabSwitcherOrder", "tabSwitcherView"],
-    ),
-    ask(QuestionId::Tidy, &["cleanUpInactiveTabsAfterMinutes"]),
-    ask(QuestionId::Quit, &["restoreSession"]),
-    ask(QuestionId::Windows, &["shareTabsAcrossWindows"]),
-    ask(
-        QuestionId::TabsMore,
-        &[
-            "balancedTopApps",
-            "peekModifier",
-            "undoReopensClosedTab",
-            "cmdClickCreatesTabGroup",
-        ],
-    ),
-];
-const LOOK_QUESTIONS: &[Question] = &[
-    ask(QuestionId::Appearance, &["appearance"]),
-    always(QuestionId::Frame, &["pageFrame", "borderlessMode"]),
-    ask(QuestionId::SiteColor, &["extendWebsiteColor"]),
-    ask(
-        QuestionId::LookMore,
-        &["hideToolbarWhileScrolling", "bookmarksBar"],
-    ),
-];
-const SEARCH_QUESTIONS: &[Question] = &[
-    ask(QuestionId::Engine, &["searchEngine"]),
-    ask(QuestionId::Crash, &[]),
-];
-const PINS_QUESTIONS: &[Question] = &[ask(QuestionId::Pins, &[])];
-const HOME_QUESTIONS: &[Question] = &[
-    ask(QuestionId::Default, &[]),
-    ask(QuestionId::Links, &["openLinksInLittleArdia"]),
-];
-const PLUGINS_QUESTIONS: &[Question] = &[ask(QuestionId::Plugins, &[])];
-const OUTRO_QUESTIONS: &[Question] = &[ask(QuestionId::Outro, &[])];
-
-pub fn all_questions(step: Step) -> &'static [Question] {
-    match step {
-        Step::Intro => &[],
-        Step::Source => SOURCE_QUESTIONS,
-        Step::Layout => LAYOUT_QUESTIONS,
-        Step::Tabs => TABS_QUESTIONS,
-        Step::Look => LOOK_QUESTIONS,
-        Step::SearchPrivacy => SEARCH_QUESTIONS,
-        Step::Pins => PINS_QUESTIONS,
-        Step::Home => HOME_QUESTIONS,
-        Step::Plugins => PLUGINS_QUESTIONS,
-        Step::Outro => OUTRO_QUESTIONS,
-    }
-}
-
-pub const QUESTION_ORDER: [QuestionId; 24] = [
-    QuestionId::Source,
-    QuestionId::Tabs,
-    QuestionId::Color,
-    QuestionId::Style,
-    QuestionId::Address,
-    QuestionId::Cmdl,
-    QuestionId::NewTab,
-    QuestionId::NewTabPosition,
-    QuestionId::CtrlTab,
-    QuestionId::Tidy,
-    QuestionId::Quit,
-    QuestionId::Windows,
-    QuestionId::TabsMore,
-    QuestionId::Appearance,
-    QuestionId::Frame,
-    QuestionId::SiteColor,
-    QuestionId::LookMore,
-    QuestionId::Engine,
-    QuestionId::Crash,
-    QuestionId::Pins,
-    QuestionId::Default,
-    QuestionId::Links,
-    QuestionId::Plugins,
-    QuestionId::Outro,
-];
 
 pub fn question_keys(id: QuestionId) -> &'static [&'static str] {
     Step::ALL
@@ -207,230 +80,73 @@ pub fn question_keys(id: QuestionId) -> &'static [&'static str] {
         .map_or(&[], |q| q.keys)
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Source {
-    Arc,
-    Dia,
-    Chrome,
-    Safari,
-    Firefox,
-    Zen,
-    Brave,
-    Edge,
-    Helium,
-    Chromium,
-    Vivaldi,
-    Opera,
-    Fresh,
+macro_rules! define_sources {
+    ($($v:ident => ($k:literal, $n:literal)),+ $(,)?) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Source { $($v),+ }
+        impl Source {
+            pub const ALL: [Source; 13] = [$(Source::$v),+];
+            pub const fn key(self) -> &'static str { match self { $(Source::$v => $k),+ } }
+            pub const fn name(self) -> &'static str { match self { $(Source::$v => $n),+ } }
+            pub fn from_key(key: &str) -> Option<Source> { Self::ALL.into_iter().find(|s| s.key() == key) }
+        }
+    };
+}
+
+define_sources! {
+    Arc => ("arc", "Arc"), Dia => ("dia", "Dia"), Chrome => ("chrome", "Chrome"),
+    Safari => ("safari", "Safari"), Firefox => ("firefox", "Firefox"), Zen => ("zen", "Zen"),
+    Brave => ("brave", "Brave"), Edge => ("edge", "Edge"), Helium => ("helium", "Helium"),
+    Chromium => ("chromium", "Chromium"), Vivaldi => ("vivaldi", "Vivaldi"), Opera => ("opera", "Opera"),
+    Fresh => ("fresh", "Ardia"),
+}
+
+fn json_map(raw: &str) -> Map<String, Value> {
+    serde_json::from_str(raw).unwrap_or_default()
 }
 
 impl Source {
-    pub const ALL: [Source; 13] = [
-        Source::Arc,
-        Source::Dia,
-        Source::Chrome,
-        Source::Safari,
-        Source::Firefox,
-        Source::Zen,
-        Source::Brave,
-        Source::Edge,
-        Source::Helium,
-        Source::Chromium,
-        Source::Vivaldi,
-        Source::Opera,
-        Source::Fresh,
-    ];
-
-    pub const fn key(self) -> &'static str {
-        match self {
-            Source::Arc => "arc",
-            Source::Dia => "dia",
-            Source::Chrome => "chrome",
-            Source::Safari => "safari",
-            Source::Firefox => "firefox",
-            Source::Zen => "zen",
-            Source::Brave => "brave",
-            Source::Edge => "edge",
-            Source::Helium => "helium",
-            Source::Chromium => "chromium",
-            Source::Vivaldi => "vivaldi",
-            Source::Opera => "opera",
-            Source::Fresh => "fresh",
-        }
-    }
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Source::Arc => "Arc",
-            Source::Dia => "Dia",
-            Source::Chrome => "Chrome",
-            Source::Safari => "Safari",
-            Source::Firefox => "Firefox",
-            Source::Zen => "Zen",
-            Source::Brave => "Brave",
-            Source::Edge => "Edge",
-            Source::Helium => "Helium",
-            Source::Chromium => "Chromium",
-            Source::Vivaldi => "Vivaldi",
-            Source::Opera => "Opera",
-            Source::Fresh => "Ardia",
-        }
-    }
-
-    pub fn from_key(key: &str) -> Option<Source> {
-        Source::ALL.into_iter().find(|source| source.key() == key)
-    }
-
     pub fn sets_up_like_browser(source: Option<Source>) -> bool {
         source.is_some_and(|s| s != Source::Fresh)
     }
 
     pub fn preset(self) -> Map<String, Value> {
-        let mut values = match self {
-            Source::Dia => object(json!({
-                "tabLayout": "sidebar",
-                "addressBar": "toolbar",
-                "commandBarPlacement": "field",
-                "newTabOpens": "page",
-                "newTabPosition": "bottom",
-                "newTabButtonPosition": "bottom",
-                "cleanUpInactiveTabsAfterMinutes": null,
-                "restoreSession": true,
-                "shareTabsAcrossWindows": false,
-                "balancedTopApps": false,
-                "peekModifier": "shift",
-                "undoReopensClosedTab": false,
-                "appearance": "auto",
-                "extendWebsiteColor": true,
-                "hideToolbarWhileScrolling": true,
-                "bookmarksBar": "never",
-                "searchEngine": "google",
-                "openLinksInLittleArdia": true,
-                "peekLinksToOtherSites": true,
-                "newTabLinksOpenIn": "peek",
-                "tabSwitcherOrder": "recent",
-                "tabSwitcherView": "thumbnails",
-            })),
-            Source::Arc => object(json!({
-                "tabLayout": "sidebar",
-                "addressBar": "sidebar",
-                "commandBarPlacement": "centred",
-                "newTabOpens": "commandBar",
-                "newTabPosition": "top",
-                "newTabButtonPosition": "top",
-                "cleanUpInactiveTabsAfterMinutes": 720,
-                "restoreSession": true,
-                "shareTabsAcrossWindows": true,
-                "balancedTopApps": true,
-                "peekModifier": "shift",
-                "undoReopensClosedTab": true,
-                "cmdClickCreatesTabGroup": false,
-                "appearance": "auto",
-                "extendWebsiteColor": false,
-                "hideToolbarWhileScrolling": true,
-                "bookmarksBar": "never",
-                "searchEngine": "google",
-                "openLinksInLittleArdia": true,
-                "peekLinksToOtherSites": true,
-                "newTabLinksOpenIn": "peek",
-                "tabSwitcherOrder": "recent",
-                "tabSwitcherView": "thumbnails",
-            })),
-            Source::Zen => object(json!({
-                "tabLayout": "sidebar",
-                "addressBar": "sidebar",
-                "commandBarPlacement": "centred",
-                "newTabOpens": "commandBar",
-                "newTabPosition": "top",
-                "newTabButtonPosition": "top",
-                "cleanUpInactiveTabsAfterMinutes": null,
-                "restoreSession": true,
-                "shareTabsAcrossWindows": false,
-                "balancedTopApps": true,
-                "peekModifier": "alt",
-                "undoReopensClosedTab": false,
-                "cmdClickCreatesTabGroup": false,
-                "appearance": "auto",
-                "extendWebsiteColor": false,
-                "hideToolbarWhileScrolling": false,
-                "bookmarksBar": "never",
-                "searchEngine": "google",
-                "openLinksInLittleArdia": false,
-                "peekLinksToOtherSites": true,
-                "newTabLinksOpenIn": "peek",
-                "tabSwitcherOrder": "inOrder",
-                "tabSwitcherView": "none",
-            })),
-            Source::Fresh => object(json!({
-                "addressBar": "sidebar",
-                "commandBarPlacement": "centred",
-                "newTabPosition": "nextToCurrent",
-                "newTabButtonPosition": "bottom",
-            })),
-            Source::Chrome
-            | Source::Firefox
-            | Source::Safari
-            | Source::Brave
-            | Source::Edge
-            | Source::Helium
-            | Source::Chromium
-            | Source::Vivaldi
-            | Source::Opera => classic_tabs(),
-        };
-        match self {
-            Source::Safari => {
-                values.insert("extendWebsiteColor".into(), json!(true));
-                values.insert("bookmarksBar".into(), json!("never"));
-            }
-            Source::Brave => {
-                values.insert("searchEngine".into(), json!("brave"));
-            }
-            Source::Edge => {
-                values.insert("searchEngine".into(), json!("bing"));
-            }
-            Source::Vivaldi | Source::Opera => {
-                values.insert("tabSwitcherOrder".into(), json!("recent"));
-                values.insert("tabSwitcherView".into(), json!("thumbnails"));
-            }
-            _ => {}
+        if self == Source::Fresh {
+            return json_map(
+                r#"{"addressBar":"sidebar","commandBarPlacement":"centred","newTabPosition":"nextToCurrent","newTabButtonPosition":"bottom"}"#,
+            );
         }
-        values
+        let mut v = json_map(
+            r#"{"tabLayout":"top","addressBar":"toolbar","commandBarPlacement":"field","newTabOpens":"page","newTabPosition":"bottom","newTabButtonPosition":"bottom","cleanUpInactiveTabsAfterMinutes":null,"restoreSession":true,"shareTabsAcrossWindows":false,"balancedTopApps":false,"peekModifier":"alt","undoReopensClosedTab":false,"cmdClickCreatesTabGroup":false,"appearance":"auto","extendWebsiteColor":false,"hideToolbarWhileScrolling":false,"bookmarksBar":"newTab","searchEngine":"google","openLinksInLittleArdia":false,"peekLinksToOtherSites":false,"newTabLinksOpenIn":"tab","tabSwitcherOrder":"inOrder","tabSwitcherView":"none"}"#,
+        );
+        if matches!(self, Source::Zen | Source::Arc) {
+            v.extend(json_map(
+                r#"{"tabLayout":"sidebar","addressBar":"sidebar","commandBarPlacement":"centred","newTabOpens":"commandBar","newTabPosition":"top","newTabButtonPosition":"top","balancedTopApps":true,"bookmarksBar":"never","peekLinksToOtherSites":true,"newTabLinksOpenIn":"peek"}"#,
+            ));
+        }
+        let extra = match self {
+            Source::Dia => {
+                v.remove("cmdClickCreatesTabGroup");
+                Some(
+                    r#"{"tabLayout":"sidebar","peekModifier":"shift","extendWebsiteColor":true,"hideToolbarWhileScrolling":true,"bookmarksBar":"never","openLinksInLittleArdia":true,"peekLinksToOtherSites":true,"newTabLinksOpenIn":"peek","tabSwitcherOrder":"recent","tabSwitcherView":"thumbnails"}"#,
+                )
+            }
+            Source::Arc => Some(
+                r#"{"cleanUpInactiveTabsAfterMinutes":720,"shareTabsAcrossWindows":true,"peekModifier":"shift","undoReopensClosedTab":true,"hideToolbarWhileScrolling":true,"openLinksInLittleArdia":true,"tabSwitcherOrder":"recent","tabSwitcherView":"thumbnails"}"#,
+            ),
+            Source::Safari => Some(r#"{"extendWebsiteColor":true,"bookmarksBar":"never"}"#),
+            Source::Brave => Some(r#"{"searchEngine":"brave"}"#),
+            Source::Edge => Some(r#"{"searchEngine":"bing"}"#),
+            Source::Vivaldi | Source::Opera => {
+                Some(r#"{"tabSwitcherOrder":"recent","tabSwitcherView":"thumbnails"}"#)
+            }
+            _ => None,
+        };
+        if let Some(raw) = extra {
+            v.extend(json_map(raw));
+        }
+        v
     }
-}
-
-fn object(value: Value) -> Map<String, Value> {
-    match value {
-        Value::Object(map) => map,
-        _ => Map::new(),
-    }
-}
-
-fn classic_tabs() -> Map<String, Value> {
-    object(json!({
-        "tabLayout": "top",
-        "addressBar": "toolbar",
-        "commandBarPlacement": "field",
-        "newTabOpens": "page",
-        "newTabPosition": "bottom",
-        "newTabButtonPosition": "bottom",
-        "cleanUpInactiveTabsAfterMinutes": null,
-        "restoreSession": true,
-        "shareTabsAcrossWindows": false,
-        "balancedTopApps": false,
-        "peekModifier": "alt",
-        "undoReopensClosedTab": false,
-        "cmdClickCreatesTabGroup": false,
-        "appearance": "auto",
-        "extendWebsiteColor": false,
-        "hideToolbarWhileScrolling": false,
-        "bookmarksBar": "newTab",
-        "searchEngine": "google",
-        "openLinksInLittleArdia": false,
-        "peekLinksToOtherSites": false,
-        "newTabLinksOpenIn": "tab",
-        "tabSwitcherOrder": "inOrder",
-        "tabSwitcherView": "none",
-    }))
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

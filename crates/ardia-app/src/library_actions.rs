@@ -1,4 +1,5 @@
-use std::collections::{HashMap, VecDeque};
+use rustc_hash::FxHashMap;
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -253,7 +254,7 @@ struct FileIconAsk {
 
 #[derive(Default)]
 pub struct FileIcons {
-    entries: HashMap<String, FileIconEntry>,
+    entries: FxHashMap<String, FileIconEntry>,
     waiting: VecDeque<crate::counted::Counted<FileIconJob>>,
     drawing: bool,
     requests: u64,
@@ -964,7 +965,7 @@ struct DownloadFlow {
     interrupted: bool,
 }
 
-static DOWNLOAD_FLOWS: parking_lot::Mutex<Option<std::collections::HashMap<String, DownloadFlow>>> =
+static DOWNLOAD_FLOWS: parking_lot::Mutex<Option<FxHashMap<String, DownloadFlow>>> =
     parking_lot::Mutex::new(None);
 
 fn download_speed_field(bytes: f64, ms: f64) -> Option<&'static str> {
@@ -1103,7 +1104,7 @@ fn note_download_flow(download: &Download) {
     let now = ardia_state::store::now_ms() as f64;
     settle_follow_ups(now);
     let mut flows = DOWNLOAD_FLOWS.lock();
-    let flows = flows.get_or_insert_with(std::collections::HashMap::new);
+    let flows = flows.get_or_insert_with(FxHashMap::default);
     let id = download.id.as_str();
     let Some(before) = flows.get_mut(id) else {
         if download.state != DownloadState::Downloading {

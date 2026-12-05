@@ -1,5 +1,5 @@
+use rustc_hash::FxHashMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 
 use crate::primitives::a11y::Accessible;
 use crate::scale::px;
@@ -213,8 +213,8 @@ pub fn place(anchor: Option<(f32, f32, f32, f32)>, room: (f32, f32), height: f32
 }
 
 thread_local! {
-    static OPEN: RefCell<HashMap<String, TabId>> = RefCell::new(HashMap::new());
-    static ANCHORS: RefCell<HashMap<(String, TabId), Bounds<Pixels>>> = RefCell::new(HashMap::new());
+    static OPEN: RefCell<FxHashMap<String, TabId>> = RefCell::new(FxHashMap::default());
+    static ANCHORS: RefCell<FxHashMap<(String, TabId), Bounds<Pixels>>> = RefCell::new(FxHashMap::default());
 }
 
 pub fn open(window: &str, tab: Option<TabId>) {

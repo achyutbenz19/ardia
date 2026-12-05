@@ -1,11 +1,11 @@
 use ardia_engine::{EngineTabId, EngineWindowId};
+use rustc_hash::FxHashSet;
 
 use crate::coordinator::AppCoordinator;
 
 #[cfg(target_os = "macos")]
 pub mod mac {
     use std::cell::RefCell;
-    use std::collections::HashMap;
     use std::ffi::c_void;
 
     use ardia_engine::EngineTabId;
@@ -19,8 +19,8 @@ pub mod mac {
     type ShelfEntry = (Weak<AnyObject>, Retained<AnyObject>);
 
     thread_local! {
-        static SHELVES: RefCell<HashMap<usize, ShelfEntry>> = RefCell::new(HashMap::new());
-        static PARKED: RefCell<HashMap<EngineTabId, (usize, Retained<AnyObject>)>> = RefCell::new(HashMap::new());
+        static SHELVES: RefCell<rustc_hash::FxHashMap<usize, ShelfEntry>> = RefCell::new(rustc_hash::FxHashMap::default());
+        static PARKED: RefCell<rustc_hash::FxHashMap<EngineTabId, (usize, Retained<AnyObject>)>> = RefCell::new(rustc_hash::FxHashMap::default());
     }
 
     fn shelf_in(host: *mut c_void) -> Option<Retained<AnyObject>> {
@@ -243,7 +243,7 @@ impl AppCoordinator {
     pub(crate) fn release_closed_hidden_pages(&self) {
         #[cfg(target_os = "macos")]
         {
-            let bound: std::collections::HashSet<EngineTabId> = self
+            let bound: FxHashSet<EngineTabId> = self
                 .bridge
                 .lock()
                 .tabs

@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap, FxHashSet};
 use std::io::{self, BufReader, Write};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
@@ -46,8 +46,8 @@ pub(crate) use io_pipe::Pipe;
 
 #[derive(Default)]
 struct OpenPipes {
-    slots: HashMap<usize, Pipe>,
-    peers: HashSet<u64>,
+    slots: FxHashMap<usize, Pipe>,
+    peers: FxHashSet<u64>,
 }
 
 struct PipeServer {
@@ -998,7 +998,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let socket = dir.path().join(crate::control_protocol::SOCKET_NAME);
         let server = ControlServer::start(socket, &app).unwrap();
-        let names: HashSet<_> = pipe_names(dir.path(), server.pipe()).into_iter().collect();
+        let names: FxHashSet<_> = pipe_names(dir.path(), server.pipe()).into_iter().collect();
         assert_eq!(names.len(), PIPE_INSTANCES);
         assert!(names.contains(server.pipe()));
         let sid = identity::sid_string(&identity::current_user().unwrap()).unwrap();

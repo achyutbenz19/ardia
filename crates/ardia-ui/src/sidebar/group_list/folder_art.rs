@@ -1,3 +1,4 @@
+use rustc_hash::FxHashMap;
 use std::time::{Duration, Instant};
 
 use ardia_state::groups::GroupColor;
@@ -326,8 +327,8 @@ pub fn folder_palette(
 type PaletteKey = (Option<u32>, bool, u32, bool, Vec<u32>);
 
 thread_local! {
-    static PALETTES: std::cell::RefCell<std::collections::HashMap<PaletteKey, FolderPalette>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
+    static PALETTES: std::cell::RefCell<FxHashMap<PaletteKey, FolderPalette>> =
+        std::cell::RefCell::new(FxHashMap::default());
 }
 
 pub fn cached_palette(

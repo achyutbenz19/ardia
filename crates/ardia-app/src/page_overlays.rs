@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use rustc_hash::FxHashMap;
 use std::sync::atomic::Ordering;
 
 use ardia_engine::{EngineEvent, TabCommand};
@@ -10,7 +10,7 @@ use crate::coordinator::AppCoordinator;
 
 #[derive(Debug, Default)]
 pub struct PageOverlayBook {
-    pages: HashMap<TabId, PageOverlay>,
+    pages: FxHashMap<TabId, PageOverlay>,
 }
 
 impl PageOverlayBook {
