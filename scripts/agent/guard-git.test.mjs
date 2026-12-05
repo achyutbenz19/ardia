@@ -1007,106 +1007,115 @@ test("the launcher leaves a pre-push hook it didn't write, and a core.hooksPath,
   assert.equal(existsSync(join(commonOf(other.tree), "hooks", "pre-push")), false);
 });
 
-const bundle = join(root, "bundle");
-const bundleTree = join(bundle, "tree");
-const bundleOrigin = join(bundle, "origin.git");
-const bundleSource = "packages/sync/src/index.ts";
-const bundleCopy = "packages/phone/ios/ArdiaKit/Sources/ArdiaShared/Scripts/ardia-sync.js";
-const bundleGenerator = "apps/phone/scripts/bundle-shared.mjs";
-const fakeBundle = `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-if (process.env.FAKE_BUNDLE_LOG) appendFileSync(process.env.FAKE_BUNDLE_LOG, process.cwd() + "\\n");
-const source = readFileSync("${bundleSource}", "utf8");
+const meadow = join(root, "meadow");
+const meadowTree = join(meadow, "tree");
+const meadowOrigin = join(meadow, "origin.git");
+const meadowScene = "apps/site/src/scripts/meadow/scene.ts";
+const meadowCopy = "packages/shaders/assets/meadow/index.html";
+const fakeMeadow = `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+if (process.env.FAKE_MEADOW_LOG) appendFileSync(process.env.FAKE_MEADOW_LOG, process.cwd() + "\\n");
+const scene = readFileSync("${meadowScene}", "utf8");
 let copy = null;
-try {
-  copy = readFileSync("${bundleCopy}", "utf8");
-} catch {}
+try { copy = readFileSync("${meadowCopy}", "utf8"); } catch {}
 if (process.argv.includes("--check")) {
-  if (copy !== source) {
-    console.error("packages/phone/ios/ArdiaKit/Sources/ArdiaShared/Scripts is out of date: run node apps/phone/scripts/bundle-shared.mjs");
-    process.exit(1);
-  }
+  if (copy !== scene) { console.error("packages/shaders/assets/meadow is out of date (index.html): run node packages/shaders/scripts/meadow.mjs"); process.exit(1); }
 } else {
-  mkdirSync("packages/phone/ios/ArdiaKit/Sources/ArdiaShared/Scripts", { recursive: true });
-  writeFileSync("${bundleCopy}", source);
+  mkdirSync("packages/shaders/assets/meadow", { recursive: true });
+  writeFileSync("${meadowCopy}", scene);
 }
 `;
 
-function bundleGenerate() {
-  execFileSync("node", [bundleGenerator], { cwd: bundleTree });
+function meadowGenerate() {
+  execFileSync("node", ["packages/shaders/scripts/meadow.mjs"], { cwd: meadowTree });
 }
 
-function bundleCommit(message) {
-  rustGit(bundleTree, "add", "-A", "apps", "packages");
-  rustGit(bundleTree, "commit", "-q", "-m", message);
+function meadowCommit(message) {
+  rustGit(meadowTree, "add", "-A", "apps", "packages");
+  rustGit(meadowTree, "commit", "-q", "-m", message);
 }
 
-function bundleVerdict(command = "git push", extraEnv = {}) {
-  const result = spawnSync("python3", [guardOf(shared)], { input: JSON.stringify({ tool_input: { command }, cwd: bundleTree }), encoding: "utf8", env: quietEnv(extraEnv) });
+function meadowVerdict(command = "git push", extraEnv = {}) {
+  const result = spawnSync("python3", [guardOf(shared)], { input: JSON.stringify({ tool_input: { command }, cwd: meadowTree }), encoding: "utf8", env: quietEnv(extraEnv) });
   return { verdict: result.status === 2 ? "blocked" : result.status === 0 ? "allowed" : `status ${result.status}: ${result.stderr}`, message: result.stderr };
 }
 
-mkdirSync(join(bundleTree, "apps", "phone", "scripts"), { recursive: true });
-mkdirSync(join(bundleTree, "packages", "sync", "src"), { recursive: true });
-writeFileSync(join(bundleTree, bundleGenerator), fakeBundle);
-writeFileSync(join(bundleTree, bundleSource), "export const dawn = 1;\n");
-bundleGenerate();
-execFileSync("git", ["init", "-q", "--bare", "-b", "main", bundleOrigin], { env: quietEnv() });
-rustGit(bundleTree, "init", "-q", "-b", "main");
-rustGit(bundleTree, "add", ".");
-rustGit(bundleTree, "commit", "-q", "-m", "init");
-rustGit(bundleTree, "remote", "add", "origin", bundleOrigin);
-rustGit(bundleTree, "push", "-q", "-u", "origin", "main");
-rustGit(bundleTree, "switch", "-q", "-c", "sync");
+mkdirSync(join(meadowTree, "packages", "shaders", "scripts"), { recursive: true });
+mkdirSync(join(meadowTree, "apps", "site", "src", "scripts", "meadow"), { recursive: true });
+mkdirSync(join(meadowTree, "node_modules", "esbuild"), { recursive: true });
+writeFileSync(join(meadowTree, ".gitignore"), "node_modules\n");
+writeFileSync(join(meadowTree, "packages", "shaders", "scripts", "meadow.mjs"), fakeMeadow);
+writeFileSync(join(meadowTree, meadowScene), "export const dawn = 1;\n");
+meadowGenerate();
+execFileSync("git", ["init", "-q", "--bare", "-b", "main", meadowOrigin], { env: quietEnv() });
+rustGit(meadowTree, "init", "-q", "-b", "main");
+rustGit(meadowTree, "add", ".");
+rustGit(meadowTree, "commit", "-q", "-m", "init");
+rustGit(meadowTree, "remote", "add", "origin", meadowOrigin);
+rustGit(meadowTree, "push", "-q", "-u", "origin", "main");
+rustGit(meadowTree, "switch", "-q", "-c", "site");
 
-test("a push that changes shared phone sources without regenerating its bundles is refused with the command that fixes it", () => {
-  writeFileSync(join(bundleTree, bundleSource), "export const dawn = 2;\n");
-  bundleCommit("sync: new dawn");
-  for (const command of ["git push", "git push -u origin sync", "git push origin HEAD:main"]) {
-    assert.equal(bundleVerdict(command).verdict, "blocked", command);
+test("a push that changes the site's meadow without regenerating its copies is refused with the command that fixes it", () => {
+  writeFileSync(join(meadowTree, meadowScene), "export const dawn = 2;\n");
+  meadowCommit("site: new dawn");
+  for (const command of ["git push", "git push -u origin site", "git push origin HEAD:main"]) {
+    assert.equal(meadowVerdict(command).verdict, "blocked", command);
   }
-  const { message } = bundleVerdict();
+  const { message } = meadowVerdict();
   assert.equal(message.trim().split("\n").length, 1);
-  assert.match(message, /packages\/phone\/ios\/ArdiaKit\/Sources\/ArdiaShared\/Scripts/);
-  assert.match(message, /packages\/sync\/src\/index\.ts/);
-  assert.match(message, /`node apps\/phone\/scripts\/bundle-shared\.mjs`/);
+  assert.match(message, /packages\/shaders\/assets\/meadow and packages\/shaders\/windows\/meadow\/page\.ts/);
+  assert.match(message, /apps\/site\/src\/scripts\/meadow\/scene\.ts/);
+  assert.match(message, /`node packages\/shaders\/scripts\/meadow\.mjs`/);
 });
 
 test("a regenerated copy in a working tree the push does not carry still leaves the push refused", () => {
-  bundleGenerate();
-  assert.equal(bundleVerdict().verdict, "blocked");
+  meadowGenerate();
+  assert.equal(meadowVerdict().verdict, "blocked");
 });
 
-test("a push that regenerates the shared bundles with the change is allowed", () => {
-  bundleCommit("bundle: regenerate");
-  assert.equal(bundleVerdict().verdict, "allowed");
-  assert.equal(bundleVerdict("git push origin HEAD:main").verdict, "allowed");
+test("a push that regenerates the meadow's copies with the change is allowed", () => {
+  meadowCommit("meadow: regenerate");
+  assert.equal(meadowVerdict().verdict, "allowed");
+  assert.equal(meadowVerdict("git push origin HEAD:main").verdict, "allowed");
 });
 
-test("a hand edit of a generated shared bundle copy is refused", () => {
-  writeFileSync(join(bundleTree, bundleCopy), "edited by hand\n");
-  bundleCommit("bundle: hand edit");
-  assert.equal(bundleVerdict().verdict, "blocked");
-  rustGit(bundleTree, "revert", "--no-edit", "HEAD");
-  assert.equal(bundleVerdict().verdict, "allowed");
+test("a hand edit of a generated meadow copy is refused", () => {
+  writeFileSync(join(meadowTree, meadowCopy), "edited by hand\n");
+  meadowCommit("meadow: hand edit");
+  assert.equal(meadowVerdict().verdict, "blocked");
+  rustGit(meadowTree, "revert", "--no-edit", "HEAD");
+  assert.equal(meadowVerdict().verdict, "allowed");
 });
 
-test("only the session environment skips the generated copy check, and the skip is logged once", () => {
-  writeFileSync(join(bundleTree, bundleSource), "export const dawn = 4;\n");
-  bundleCommit("sync: dawn 4");
-  assert.equal(bundleVerdict("ARDIA_SKIP_PUSH_CHECKS=1 git push").verdict, "blocked");
-  assert.equal(bundleVerdict("git push", { ARDIA_SKIP_PUSH_CHECKS: "1" }).verdict, "allowed");
-  const log = join(rustGit(bundleTree, "rev-parse", "--path-format=absolute", "--git-common-dir"), "ardia-skipped-push-checks.log");
+test("a meadow change with no node_modules says how to install them", () => {
+  writeFileSync(join(meadowTree, meadowScene), "export const dawn = 3;\n");
+  meadowGenerate();
+  meadowCommit("site: dawn 3");
+  rmSync(join(meadowTree, "node_modules"), { recursive: true, force: true });
+  const { verdict, message } = meadowVerdict();
+  assert.equal(verdict, "blocked");
+  assert.match(message, /needs the esbuild package/);
+  assert.match(message, /scripts\/agent\/worktree-setup/);
+  mkdirSync(join(meadowTree, "node_modules", "esbuild"), { recursive: true });
+  assert.equal(meadowVerdict().verdict, "allowed");
+});
+
+test("only the session environment skips the meadow check, and the skip is logged once", () => {
+  writeFileSync(join(meadowTree, meadowScene), "export const dawn = 4;\n");
+  meadowCommit("site: dawn 4");
+  assert.equal(meadowVerdict("ARDIA_SKIP_PUSH_CHECKS=1 git push").verdict, "blocked");
+  assert.equal(meadowVerdict("git push", { ARDIA_SKIP_PUSH_CHECKS: "1" }).verdict, "allowed");
+  const log = join(rustGit(meadowTree, "rev-parse", "--path-format=absolute", "--git-common-dir"), "ardia-skipped-push-checks.log");
   assert.equal(readFileSync(log, "utf8").split("\n").filter(Boolean).length, 1);
 });
 
-test("shared bundle changes that came from origin/main are not the pusher's", () => {
-  rustGit(bundleTree, "push", "-q", "origin", "HEAD:main");
-  rustGit(bundleTree, "fetch", "-q", "origin");
-  rustGit(bundleTree, "switch", "-q", "-c", "after-main", "origin/main");
-  writeFileSync(join(bundleTree, "README.md"), "docs\n");
-  rustGit(bundleTree, "add", "README.md");
-  rustGit(bundleTree, "commit", "-q", "-m", "docs");
-  assert.equal(bundleVerdict().verdict, "allowed");
+test("meadow changes that came from origin/main are not the pusher's", () => {
+  rustGit(meadowTree, "push", "-q", "origin", "HEAD:main");
+  rustGit(meadowTree, "fetch", "-q", "origin");
+  rustGit(meadowTree, "switch", "-q", "-c", "after-main", "origin/main");
+  writeFileSync(join(meadowTree, "README.md"), "docs\n");
+  rustGit(meadowTree, "add", "README.md");
+  rustGit(meadowTree, "commit", "-q", "-m", "docs");
+  assert.equal(meadowVerdict().verdict, "allowed");
 });
 
 const conventions = join(root, "conventions");
@@ -1141,6 +1150,7 @@ for (const name of ["houseRules.mjs", "scanners.mjs"]) {
   write(conventionsTree, `apps/browser/scripts/conventions/${name}`, readFileSync(join(checkerSources, "scripts", "conventions", name), "utf8"));
 }
 write(conventionsTree, "apps/browser/src/conventions-baseline.json", `${JSON.stringify({ "bare-sleep": { "scripts/old-wait.sh": 1 } })}\n`);
+write(conventionsTree, "packages/ardiacore/src/engine/generated/manifest.json", '{"modules":{}}\n');
 write(conventionsTree, "scripts/old-wait.sh", "#!/bin/sh\nsleep 5\n");
 write(conventionsTree, helloFile, "export const hello = 1;\n");
 execFileSync("git", ["init", "-q", "--bare", "-b", "main", conventionsOrigin], { env: quietEnv() });
@@ -1215,27 +1225,29 @@ test("only the session environment skips the conventions check", () => {
 });
 
 test("a copy check reads the pushed commit from an archive, never the working tree", () => {
-  rustGit(bundleTree, "switch", "-q", "-c", "archived", "origin/main");
-  writeFileSync(join(bundleTree, bundleSource), "export const dawn = 5;\n");
-  bundleGenerate();
-  bundleCommit("sync: dawn 5 with its copy");
-  const log = join(bundle, "cwd.log");
-  assert.equal(bundleVerdict("git push", { FAKE_BUNDLE_LOG: log }).verdict, "allowed");
+  rustGit(meadowTree, "switch", "-q", "-c", "archived", "origin/main");
+  writeFileSync(join(meadowTree, meadowScene), "export const dawn = 5;\n");
+  meadowGenerate();
+  meadowCommit("site: dawn 5 with its copy");
+  const log = join(meadow, "cwd.log");
+  assert.equal(meadowVerdict("git push", { FAKE_MEADOW_LOG: log }).verdict, "allowed");
   const ran = readFileSync(log, "utf8").trim().split("\n");
   assert.equal(ran.length, 1);
-  assert.ok(!ran[0].startsWith(bundleTree) && !ran[0].startsWith(realpathSync(bundleTree)), ran[0]);
+  assert.ok(!ran[0].startsWith(meadowTree) && !ran[0].startsWith(realpathSync(meadowTree)), ran[0]);
   assert.equal(existsSync(ran[0]), false, "the archive is removed after the check");
 });
 
 function brokenFixture(name = "broken") {
   const tree = join(root, name, "tree");
   const origin = join(root, name, "origin.git");
-  write(tree, bundleGenerator, fakeBundle);
-  write(tree, bundleSource, "export const dawn = 1;\n");
+  write(tree, "packages/shaders/scripts/meadow.mjs", fakeMeadow);
+  write(tree, meadowScene, "export const dawn = 1;\n");
   write(tree, "scripts/gpui-checks.sh", "#!/bin/sh\nexit 0\n");
   chmodSync(join(tree, "scripts", "gpui-checks.sh"), 0o644);
   write(tree, "crates/ardia-ui/src/lib.rs", "pub fn ui() {}\n");
-  execFileSync("node", [bundleGenerator], { cwd: tree });
+  write(tree, ".gitignore", "node_modules\n");
+  mkdirSync(join(tree, "node_modules", "esbuild"), { recursive: true });
+  execFileSync("node", ["packages/shaders/scripts/meadow.mjs"], { cwd: tree });
   execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin], { env: quietEnv() });
   rustGit(tree, "init", "-q", "-b", "main");
   rustGit(tree, "add", ".");
@@ -1253,11 +1265,11 @@ function verdictIn(tree, command = "git push") {
 
 test("a Rust check that cannot start refuses a Rust push and leaves the other checks running", () => {
   const tree = brokenFixture();
-  write(tree, bundleSource, "export const dawn = 2;\n");
-  rustGit(tree, "commit", "-q", "-am", "stale bundle");
+  write(tree, meadowScene, "export const dawn = 2;\n");
+  rustGit(tree, "commit", "-q", "-am", "stale meadow");
   const stale = verdictIn(tree);
   assert.equal(stale.verdict, "blocked");
-  assert.match(stale.message, /shared bundles/);
+  assert.match(stale.message, /meadow copies/);
   rustGit(tree, "reset", "-q", "--hard", "origin/main");
   write(tree, "crates/ardia-ui/src/lib.rs", "pub fn more() {}\n");
   rustGit(tree, "commit", "-q", "-am", "rust");
@@ -1283,13 +1295,13 @@ test("a conventions checker that cannot scope a push refuses it instead of letti
 });
 
 test("a push that deletes a check's generator while changing its inputs is refused, not skipped", () => {
-  rustGit(bundleTree, "switch", "-q", "-c", "no-generator", "origin/main");
-  writeFileSync(join(bundleTree, bundleSource), "export const dawn = 6;\n");
-  rmSync(join(bundleTree, bundleGenerator));
-  bundleCommit("sync: dawn 6 without the generator");
-  const { verdict, message } = bundleVerdict();
+  rustGit(meadowTree, "switch", "-q", "-c", "no-generator", "origin/main");
+  writeFileSync(join(meadowTree, meadowScene), "export const dawn = 6;\n");
+  rmSync(join(meadowTree, "packages", "shaders", "scripts", "meadow.mjs"));
+  meadowCommit("site: dawn 6 without the generator");
+  const { verdict, message } = meadowVerdict();
   assert.equal(verdict, "blocked");
-  assert.match(message, /deletes apps\/phone\/scripts\/bundle-shared\.mjs/);
+  assert.match(message, /deletes packages\/shaders\/scripts\/meadow\.mjs/);
 });
 
 test("a push that deletes the conventions baseline while changing scanned files is refused, not skipped", () => {
@@ -1317,10 +1329,10 @@ test("a push from a checkout git cannot resolve is refused, in both hooks", () =
 
 test("a diff git cannot compute refuses the push instead of reading as no changes", () => {
   const tree = brokenFixture("unreadable");
-  write(tree, "packages/sync/src/extra/scene.ts", "export const deep = 1;\n");
+  write(tree, "apps/site/src/scripts/meadow/extra/scene.ts", "export const deep = 1;\n");
   rustGit(tree, "add", "-A");
   rustGit(tree, "commit", "-q", "-m", "deep scene");
-  const subtree = rustGit(tree, "rev-parse", "HEAD:packages/sync/src/extra");
+  const subtree = rustGit(tree, "rev-parse", "HEAD:apps/site/src/scripts/meadow/extra");
   rmSync(join(tree, ".git", "objects", subtree.slice(0, 2), subtree.slice(2)));
   const { verdict, message } = verdictIn(tree);
   assert.equal(verdict, "blocked");
