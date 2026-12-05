@@ -94,6 +94,8 @@ pub fn start(
     config: LaunchConfig,
 ) -> anyhow::Result<()> {
     anyhow::ensure!(!is_running(), "the app already runs on this thread");
+    #[cfg(target_os = "linux")]
+    crate::control_peer::remember_own_executable();
     let (instance, store_dir) = prepare_profile(&config)?;
     let mut config = config;
     config.store_dir = store_dir;
