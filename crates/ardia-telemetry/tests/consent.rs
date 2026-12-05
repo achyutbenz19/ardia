@@ -739,7 +739,7 @@ fn a_launch_while_sharing_was_off_is_not_sent_when_the_hardware_probe_finishes_a
         client.persist_now(SETTLE);
         local_lines(dir.path()).contains("\"event\":\"app_launched\"")
     }));
-    let _ = client.flush_now(Duration::from_secs(2));
+    assert!(client.flush_now(Duration::from_secs(2)));
     assert!(!poster.names().contains(&"app_launched".to_owned()));
     let local = local_lines(dir.path());
     let launched = local
