@@ -1719,6 +1719,10 @@ class LinuxAppHost : public BrowserCollectionObserver,
       }
     }
     hosted.shown.clear();
+    if (ui::BaseWindow* window = browser->GetWindow();
+        window && window->IsVisible()) {
+      window->Hide();
+    }
     const uint32_t xid = X11WindowOf(browser);
     if (xid != 0 && (!hosted.app_owned_placement || reparent_to_root)) {
       HideX11PageWindow(xid, reparent_to_root);

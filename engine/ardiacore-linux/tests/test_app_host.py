@@ -354,6 +354,9 @@ Log("stop_fn_(now)", 'x', 1'000);
         placement_end = show.index('hosted.parent = parent;', placement)
         self.assertLess(placement_end, show.index('ShowInactive()'))
         self.assertLess(show.index('ShowInactive()'), show.index('NoteTabShownByHost(contents, true);'))
+        hide = host[host.index('void HidePage('):host.index('void CreateTab(')]
+        self.assertIn('window && window->IsVisible()) {\n      window->Hide();', hide)
+        self.assertLess(hide.index('window->Hide();'), hide.index('X11WindowOf(browser)'))
 
     def test_app_host_wires_v2_api_never_dlcloses_and_hooks_lifecycle(self):
         host = (LINUX / 'ac_linux_app_host.cc').read_text()
