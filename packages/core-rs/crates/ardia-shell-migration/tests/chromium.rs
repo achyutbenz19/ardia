@@ -639,13 +639,7 @@ struct RelaunchContext<'a> {
     rnw_before: &'a Snapshot,
 }
 
-fn finish_relaunch(
-    ctx: &RelaunchContext<'_>,
-    mut kept: Snapshot,
-    mut fresh: u32,
-    second: Option<Stop>,
-    label: &str,
-) {
+fn finish_relaunch(ctx: &RelaunchContext<'_>, mut kept: Snapshot, mut fresh: u32, second: Option<Stop>, label: &str) {
     for stopped in second.into_iter() {
         let outcome = migrate_chromium(ctx.layout, ctx.sealer, &faults(Some(stopped))).outcome;
         assert_write_once(&kept, &kept_snapshot(ctx.layout), label);
