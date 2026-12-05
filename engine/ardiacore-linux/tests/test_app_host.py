@@ -345,6 +345,14 @@ Log("stop_fn_(now)", 'x', 1'000);
         self.assertLess(early_return, guard_close)
         self.assertLess(guard_close, first_work)
 
+    def test_a_page_placed_in_the_app_window_is_shown_to_chromium_without_taking_focus(self):
+        x11_host = (LINUX / 'ac_linux_x11_host.cc').read_text()
+        place = x11_host[x11_host.index('bool ShowX11PageInParent('):x11_host.index('void HideX11PageWindow(')]
+        self.assertIn('if (!window->IsVisible()) {\n      window->ShowInactive();', place)
+        self.assertNotIn('->Show()', place)
+        self.assertLess(place.index('MapWindow({page})'), place.index('ShowInactive()'))
+        self.assertLess(place.index('SetBoundsInPixels('), place.index('ShowInactive()'))
+
     def test_app_host_wires_v2_api_never_dlcloses_and_hooks_lifecycle(self):
         host = (LINUX / 'ac_linux_app_host.cc').read_text()
         self.assertIn('dlopen(library_path.value().c_str(), RTLD_NOW | RTLD_LOCAL)', host)
