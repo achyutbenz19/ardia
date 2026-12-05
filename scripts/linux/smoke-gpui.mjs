@@ -18,6 +18,8 @@ Verifies a packaged Linux GPUI Ardia build end to end under Xvfb:
      - hello (protocol 4, app Ardia, optional --expected-version)
      - status (started=true, windows>=1)
      - new_tab + list_tabs against a loopback HTTP server (title "Ardia GPUI Smoke", loading=false)
+     - the page painted: at least 40000 pixels of its solid rgb(31,161,91) on the X screen
+       (scripts/linux/screen_color.py reads the root window Ardia runs on)
      - quit (quitting=true, clean exit code 0)
   4. Checks scratch-data/logs/launch.log for app start failures.
   When Ardia dies from a signal before opening its socket, it runs once more under gdb
@@ -33,6 +35,8 @@ Options:
   --layout-only          verify package extraction and layout only without launching Chromium
   --no-xvfb              run directly on the current DISPLAY instead of wrapping in xvfb-run
   --no-sandbox           pass --no-sandbox to Ardia
+  --allow-unpainted      report a page that loaded but never reached the screen as WARN instead of FAIL, for an
+                         engine that isn't this commit's own (Linux CI's nearest engine)
   --compositor           run on a compositing display (composited-start): reuse the compositing manager that owns
                          _NET_WM_CM_S<default screen> or start xcompmgr and wait for it, so Chromium sees a
                          compositing desktop as on GNOME, KDE and XWayland and hosted pages take the frame-hint path;
@@ -42,6 +46,9 @@ Options:
 export const SOCKET_NAME = "ArdiaControl.sock";
 export const CONTROL_PROTOCOL = 4;
 export const SMOKE_TITLE = "Ardia GPUI Smoke";
+export const SMOKE_RGB = [31, 161, 91];
+export const PAINT_MIN_PIXELS = 40_000;
+export const SCREEN_COLOR = fileURLToPath(new URL("./screen_color.py", import.meta.url));
 
 export function parseArgs(argv) {
   const options = {
@@ -55,6 +62,7 @@ export function parseArgs(argv) {
     xvfb: true,
     noSandbox: false,
     compositor: false,
+    allowUnpainted: false,
     help: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -78,6 +86,7 @@ export function parseArgs(argv) {
     else if (flag === "--no-xvfb") options.xvfb = false;
     else if (flag === "--no-sandbox") options.noSandbox = true;
     else if (flag === "--compositor") options.compositor = true;
+    else if (flag === "--allow-unpainted") options.allowUnpainted = true;
     else if (flag === "-h" || flag === "--help") options.help = true;
     else throw new Error(`unknown argument ${flag}`);
   }
@@ -319,7 +328,7 @@ function startSmokeServer() {
   let smokeHits = 0;
   const server = http.createServer((req, res) => {
     if ((req.url || "").split("?")[0] === "/smoke") smokeHits += 1;
-    const body = Buffer.from(`<!doctype html><html><head><title>${SMOKE_TITLE}</title></head><body>ok</body></html>`, "utf8");
+    const body = Buffer.from(`<!doctype html><html><head><title>${SMOKE_TITLE}</title></head><body style="margin:0;background:rgb(${SMOKE_RGB.join(",")})">ok</body></html>`, "utf8");
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Content-Length": body.length });
     res.end(body);
   });
@@ -647,6 +656,66 @@ function waitTick(ms) {
   return new Promise((resolvePromise) => setTimeout(resolvePromise, ms));
 }
 
+export function xDisplayOf(environs, inherited = {}) {
+  for (const environ of environs) {
+    const vars = new Map();
+    for (const entry of environ.split("\0")) {
+      const at = entry.indexOf("=");
+      if (at > 0) vars.set(entry.slice(0, at), entry.slice(at + 1));
+    }
+    const display = vars.get("DISPLAY");
+    if (!display || display === inherited.DISPLAY) continue;
+    return { DISPLAY: display, XAUTHORITY: vars.get("XAUTHORITY") ?? "" };
+  }
+  return null;
+}
+
+function markedEnvirons(marker) {
+  const environs = [];
+  for (const pid of markedPids(marker)) {
+    try {
+      environs.push(readFileSync(`/proc/${pid}/environ`, "latin1"));
+    } catch {}
+  }
+  return environs;
+}
+
+export function sampleScreenWithX11(display) {
+  if (!display?.DISPLAY) throw new Error("no X display found for Ardia");
+  const env = { ...process.env, DISPLAY: display.DISPLAY };
+  if (display.XAUTHORITY) env.XAUTHORITY = display.XAUTHORITY;
+  const res = spawnSync("python3", ["-I", SCREEN_COLOR, "--display", display.DISPLAY, "--rgb", SMOKE_RGB.join(",")], { encoding: "utf8", env, timeout: 20_000 });
+  if (res.error) throw res.error;
+  if (res.status !== 0) throw new Error((res.stderr || `screen_color.py exited ${res.status}`).trim());
+  return JSON.parse(res.stdout);
+}
+
+export async function waitForPaint(display, sample, deadline) {
+  let last = null;
+  let lastError = null;
+  for (;;) {
+    try {
+      last = await sample(display);
+      lastError = null;
+      if (last.matched >= PAINT_MIN_PIXELS) return { painted: true, sample: last, error: null };
+    } catch (error) {
+      lastError = error;
+    }
+    if (Date.now() >= deadline) return { painted: false, sample: last, error: lastError };
+    await waitTick(500);
+  }
+}
+
+export function paintVerdict(paint, allowUnpainted) {
+  const seen = paint.error
+    ? paint.error.message
+    : `${paint.sample.matched} px of rgb(${SMOKE_RGB.join(",")}) on the ${paint.sample.width}x${paint.sample.height} screen`;
+  if (paint.painted) return `PASS  page painted -> ${seen}`;
+  const missing = `the loaded page never reached the screen: ${seen}, need ${PAINT_MIN_PIXELS}`;
+  if (allowUnpainted) return `WARN  ${missing} (allowed by --allow-unpainted)`;
+  throw new Error(missing);
+}
+
 export async function runSmoke(options) {
   mkdirSync(options.out, { recursive: true });
   const outRoot = resolve(options.out);
@@ -788,6 +857,12 @@ export async function runSmoke(options) {
       throw new Error(`tab ${opened.tab} did not finish loading ${server.url} (hits=${server.hits()}, tab=${JSON.stringify(lastTab)})`);
     }
     results.push(`PASS  new_tab + list_tabs -> loaded ${loadedTab.id} (${loadedTab.url}, title='${loadedTab.title}', hits=${server.hits()}, total tabs=${tabs.length})`);
+
+    const display = options.xvfb
+      ? xDisplayOf(markedEnvirons(env[RUN_MARKER]), process.env)
+      : { DISPLAY: process.env.DISPLAY ?? "", XAUTHORITY: process.env.XAUTHORITY ?? "" };
+    const paint = await waitForPaint(display, options.sampleScreen ?? sampleScreenWithX11, Date.now() + 15_000);
+    results.push(paintVerdict(paint, options.allowUnpainted));
 
     quitSent = true;
     const quit = await client.request(reqId, "quit", {});

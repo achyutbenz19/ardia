@@ -234,9 +234,13 @@ bool ShowX11PageInParent(uint32_t page_xid,
   connection->Flush();
 
   if (browser && browser->GetWindow()) {
-    gfx::NativeWindow native = browser->GetWindow()->GetNativeWindow();
+    ui::BaseWindow* window = browser->GetWindow();
+    gfx::NativeWindow native = window->GetNativeWindow();
     if (native && native->GetHost()) {
       native->GetHost()->SetBoundsInPixels(gfx::Rect(x, y, safe_w, safe_h));
+    }
+    if (!window->IsVisible()) {
+      window->ShowInactive();
     }
   }
   return true;
