@@ -1,7 +1,7 @@
 packages:
-  - apps/browser
-  - packages/*
-  - "!packages/phone"
+  - packages/core
+  - packages/plugin-sdk
+  - packages/sync
 
 nodeLinker: hoisted
 

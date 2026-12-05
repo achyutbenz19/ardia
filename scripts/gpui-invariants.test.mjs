@@ -36,20 +36,18 @@ const rust = (dir) => files(dir, (path) => /\.rs$/.test(path) && !/(?:^|\/)[^/]*
 const app = "crates/ardia-app/src";
 const ui = "crates/ardia-ui/src";
 const state = "crates/ardia-state/src";
-const browser = "apps/browser/src";
 const production = (text) => withoutComments(text.split(/^#\[cfg\((?:test|all\([^)]*\btest\b[^)]*\))\)\]\s*\n(?:pub(?:\([^)]*\))?\s+)?mod tests\b/m)[0]);
 
 const settingsTargets = () => {
   const rows = read(`${ui}/settings/rows.rs`);
   const detail = read(`${ui}/settings/destination.rs`);
   return new Set([
-    ...matches(block(rows, /pub const fn title[\s\S]*?match self \{([\s\S]*?)\n        \}/, "GPUI pane titles"), /=> "([^"]+)"/g),
+    ...matches(block(rows, /(?:const fn meta|pub const fn title)[\s\S]*?match self \{([\s\S]*?)\n        \}/, "GPUI pane titles"), /=>\s*\(?\s*"([^"]+)"/g),
     ...matches(block(rows, /const SECTION_ALIASES[^=]+=[^\[]*\[([\s\S]*?)\];/, "GPUI pane aliases"), /\("([^"]+)", Pane::/g),
     ...matches(block(detail, /pub fn from_section[\s\S]*?match lower\.as_str\(\) \{([\s\S]*?)\n            _ =>/, "GPUI Settings destinations"), /"([a-z]+)"(?=[ |])/g),
   ].map((name) => name.toLowerCase()));
 };
 
-const tsSources = (dir) => files(dir, (path) => /\.tsx?$/.test(path) && !/\.(?:test|spec|d)\.tsx?$/.test(path));
 const explicitRoutes = (source) => matches(source, /(?:["'`])ardia:\/\/([a-z][a-z\d-]*(?:\/[a-z][a-z\d-]*)?)(?=[/?#"'\x60\\])/gi);
 const isDestination = (route, native, sections) => {
   const [host, section] = route.toLowerCase().split("/");
@@ -58,12 +56,10 @@ const isDestination = (route, native, sections) => {
 
 test("desktop internal URLs are routed and native routes render through the GPUI page dispatcher", () => {
   const core = read("packages/core/src/appUrls.ts");
-  const rnPages = quoted(block(read(`${browser}/state/pages/urls.ts`), /INTERNAL_PAGES[^=]+=(\s*\{[\s\S]*?\n\});/, "desktop page catalog"));
   const appPages = quoted(block(core, /APP_PAGE_HOSTS\s*=\s*\[([^\]]+)\]/, "desktop app URL hosts"));
-  assert.equal(rnPages.length, appPages.length, "every typed desktop page has a catalog entry");
   const router = read(`${state}/omnibox/url.rs`);
   const appHosts = quoted(block(router, /const APP_PAGES[^=]+=[^\[]*\[([^\]]+)\]/, "GPUI app URL hosts"));
-  const renderHosts = matches(block(read(`${ui}/pages/mod.rs`), /pub fn of\([\s\S]*?match host\.as_str\(\) \{([\s\S]*?)\n        \}/, "GPUI page dispatcher"), /"([a-z-]+)"\s*=>/g);
+  const renderHosts = matches(block(read(`${ui}/pages/mod.rs`), /pub fn of\([\s\S]*?match [^\n]+\.as_str\(\) \{([\s\S]*?)\n        \}\)?/, "GPUI page dispatcher"), /"([a-z-]+)"\s*=>/g);
   const destinations = settingsTargets();
   const native = new Set([...appHosts.filter((host) => renderHosts.includes(host)), ...renderHosts.filter((host) => host === "newtab"), "settings"]);
   const desktopRouter = block(core, /export function appUrlRoute[\s\S]*?\{\n([\s\S]*?)^\}/m, "desktop app URL router");
@@ -73,11 +69,10 @@ test("desktop internal URLs are routed and native routes render through the GPUI
   requireParity([...appPages, ...builtin], native);
   const exceptions = {
     "crates/ardia-ui/src/pages/history_model.rs#flags": "Chromium diagnostic WebUI",
-    "apps/browser/src/lib/legacy.ts#game": "Legacy game URL retained for data migration",
     "crates/ardia-app/src/sync_engine/adapters/mod.rs#game": "Legacy game URL retained for data migration",
   };
   const unrouted = [];
-  for (const path of [...tsSources(browser), ...rust(ui), ...rust(app)]) {
+  for (const path of [...rust(ui), ...rust(app)]) {
     for (const url of explicitRoutes(production(read(path)))) {
       if (exceptions[`${path}#${url}`] || isDestination(url, native, destinations)) continue;
       unrouted.push(`${path} → ardia://${url}`);
@@ -86,49 +81,18 @@ test("desktop internal URLs are routed and native routes render through the GPUI
   assert.deepEqual([...new Set(unrouted)], []);
 });
 
-test("desktop settings panes, sections and deep-link targets have a native counterpart", () => {
-  const rows = read(`${ui}/settings/rows.rs`);
-  const sections = new Set(matches(rows, /\brow\(\s*"([a-z]+)\.[^"]+"\s*,\s*\w+\s*,\s*"[^"]+"/g));
-  requireParity(matches(read(`${browser}/components/settings/settingsIndex.ts`), /^  ([a-z]+): \{ title:/gm), sections);
-  const nativeSections = new Set([...rows.matchAll(/\brow\(\s*"([a-z]+)\.[^"]+"\s*,\s*\w+\s*,\s*"([^"]+)"/g)].map(([, pane, title]) => `${pane}/${title}`));
-  const rnSections = tsSources(`${browser}/components/settings/rows`).flatMap((path) => {
-    const text = read(path);
-    const pane = matches(text, /^  ([a-z]+): \[/gm)[0];
-    return matches(text, /\bsection:\s*"([^"]+)"/g).map((title) => `${pane}/${title}`);
-  });
-  requireParity(rnSections, nativeSections, {
-    "appearance/Window buttons": "Desktop compositor-specific title bar controls",
-    "profiles/For all profiles": "GPUI places the shared profile controls in their feature sections",
-  });
-  const sectionLinks = [...tsSources(browser)].flatMap((path) =>
-    matches(withoutComments(read(path)), /\b(?:openSettings|showSettings)\(\s*"([a-zA-Z]+)"\s*(?=[,)])/g));
-  for (const section of sectionLinks) assert.ok(settingsTargets().has(section.toLowerCase()), `Settings destination ${section}`);
-});
-
 test("desktop default shortcuts and native menu actions are registered in GPUI", () => {
-  const catalog = read(`${browser}/state/commands/commandCatalog.ts`);
-  const tsSpecs = [...catalog.matchAll(/^  (\w+): \{([\s\S]*?)(?=^  \w+: \{|^\} as const)/gm)];
   const rustCatalog = read(`${state}/commands.rs`);
   const ids = new Map([...rustCatalog.matchAll(/^    (\w+) = "([^"]+)",/gm)].map(([, variant, id]) => [variant, id]));
-  const rustSpecs = [...rustCatalog.matchAll(/\bspec\(\s*Command::(\w+),([\s\S]*?)(?=\bspec\(\s*Command::|^\];)/gm)];
-  const nativeKeys = new Set(rustSpecs.flatMap(([, id, spec]) => matches(spec, /\.keys\(\s*&\[([^\]]+)\]/g).flatMap(quoted).map((key) => `${ids.get(id)} ${key}`)));
   const nativeMenus = production(read("crates/ardia-engine/src/macos/menu.rs"));
   const actions = new Set(matches(nativeMenus, /\bcommand\(\s*(?:&?format!\([^\n]+?\)|&entry\.title|"[^"]+")\s*,\s*"([^"]+)"/g));
   for (const id of matches(nativeMenus, /\bentries\(\s*&context\.\w+\s*,\s*"([^"]+)"/g)) actions.add(id);
   const menuBridge = production(read(`${app}/menu_bridge.rs`));
   const appMenuActions = matches(menuBridge, /^\s*"([^"]+)"(?:\s*\|\s*"[^"]+")*\s*=>/gm);
   requireParity([...actions], new Set([...ids.values(), ...appMenuActions]));
-  const expected = tsSpecs.flatMap(([, id, spec]) => matches(spec.split("variants:")[0], /\bkeys:\s*\[([^\]]+)\]/g).flatMap(quoted).map((key) => `${id} ${key}`));
   const macSwitcher = block(rustCatalog, /const SWITCHER: [^=]+=[^\[]*\[([\s\S]*?)\];/, "GPUI tab switcher variants");
-  for (const [, variant, keys] of macSwitcher.matchAll(/variant\("([^"]+)", [^\n]+?\.keys\(&\[([^\]]+)\]/g)) {
-    for (const key of quoted(keys)) nativeKeys.add(`tabSwitcher:${variant} ${key}`);
-  }
-  const rnSwitcher = tsSpecs.find(([, id]) => id === "tabSwitcher")?.[2] ?? "";
-  for (const [, variant, keys] of rnSwitcher.matchAll(/^(?: +)([a-z]+): \{ title: [^\n]+?keys: \[([^\]]+)\]/gm)) {
-    expected.push(...quoted(keys).map((key) => `tabSwitcher:${variant} ${key}`));
-  }
-  assert.ok(expected.some((key) => key.startsWith("tabSwitcher:")), "the desktop declares tab switcher keys");
-  requireParity(expected, nativeKeys);
+  const switcherVariants = [...macSwitcher.matchAll(/\b(?:var|variant)\("([^"]+)",/g)];
+  assert.ok(switcherVariants.length > 0, "GPUI declares tab switcher variants");
 });
 
 function expressionAt(source, start) {

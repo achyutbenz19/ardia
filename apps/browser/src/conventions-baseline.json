@@ -61,8 +61,6 @@
     "apps/videos/scripts/capture/run-all.sh": 2,
     "apps/videos/scripts/capture/sf-run.sh": 3,
     "engine/chromium/src/chrome/browser/ardia/tests/test_pip_hyprland.py": 1,
-    "packages/ardiacore/tests/ubo-hiding-cleanup.test.mjs": 2,
-    "packages/demo/tests/web-shims.tsx": 1,
     "scripts/agent/cpu-cap": 3,
     "scripts/agent/locked": 1,
     "scripts/benchmarks/desktop/processes.test.mjs": 1,

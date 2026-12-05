@@ -1352,27 +1352,6 @@ def shown_paths(paths):
 
 GENERATED_COPIES = (
     {
-        "what": "the meadow copies packages/shaders/assets/meadow and packages/shaders/windows/meadow/page.ts",
-        "generator": "packages/shaders/scripts/meadow.mjs",
-        "check": ("node", "packages/shaders/scripts/meadow.mjs", "--check"),
-        "regenerate": "node packages/shaders/scripts/meadow.mjs",
-        "inputs": (
-            "apps/site/src/scripts/meadow",
-            "apps/site/src/scripts/meadowApp.ts",
-            "apps/site/src/data/heroPoster.ts",
-            "apps/site/src/data/heroFrames.mjs",
-            "apps/site/src/assets/hero",
-            "apps/browser/assets/app-icon.png",
-            "packages/shaders/scripts/meadow.mjs",
-            "packages/shaders/src/meadowPage",
-            "packages/shaders/assets/meadow",
-            "packages/shaders/windows/meadow/page.ts",
-        ),
-        "reads": ("apps/site/src/scripts", "apps/site/src/data", "apps/site/src/assets/hero", "apps/browser/assets/app-icon.png", "packages/shaders"),
-        "package": "packages/shaders",
-        "modules": ("esbuild",),
-    },
-    {
         "what": "the iPhone app's shared bundles in packages/phone/ios/ArdiaKit/Sources/ArdiaShared/Scripts",
         "generator": "apps/phone/scripts/bundle-shared.mjs",
         "check": ("node", "--no-warnings", "apps/phone/scripts/bundle-shared.mjs", "--check"),
@@ -1460,7 +1439,11 @@ CONVENTIONS = {
     "package": "apps/browser",
     "modules": (),
 }
-CONVENTIONS_FULL_SCAN = ("apps/browser/src/conventions.test.mjs", "apps/browser/src/conventions-baseline.json", "apps/browser/scripts/conventions/", "packages/ardiacore/src/engine/generated/manifest.json")
+CONVENTIONS_FULL_SCAN = (
+    "apps/browser/src/conventions.test.mjs",
+    "apps/browser/src/conventions-baseline.json",
+    "apps/browser/scripts/conventions/",
+)
 CONVENTIONS_BASELINE = "apps/browser/src/conventions-baseline.json"
 CONVENTIONS_CHECKER_FILES = ("apps/browser/src/conventions.test.mjs", "apps/browser/scripts/conventions/")
 CONVENTIONS_TIMEOUT_SECONDS = 120
