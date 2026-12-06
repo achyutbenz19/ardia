@@ -227,6 +227,7 @@ def package(output, app_lib, destination, content_blocker=None, version=None, cl
         glibc_baseline.check(plugin_host)
     if not os.access(output / 'chrome', os.X_OK):
         raise ValueError('chrome is not executable')
+    runtime_files.check_shared_wayland(output)
     for path in (destination, deb, appimage, rpm, flatpak):
         if path is not None and path.exists():
             raise ValueError(f'refusing to overwrite {path}')
