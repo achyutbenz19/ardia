@@ -295,6 +295,49 @@ pub const HIDE_PASSKEYS: &str = r#"(() => {
   }
 })();"#;
 
+pub const MODAL_PASSKEYS_ONLY: &str = r#"(() => {
+  const credential = window.PublicKeyCredential;
+  if (credential) {
+    Object.defineProperty(credential, "isConditionalMediationAvailable", {
+      configurable: true, writable: true,
+      value: { isConditionalMediationAvailable() { return Promise.resolve(false); } }.isConditionalMediationAvailable,
+    });
+    const capabilities = credential.getClientCapabilities;
+    if (typeof capabilities === "function") {
+      Object.defineProperty(credential, "getClientCapabilities", {
+        configurable: true, writable: true,
+        value: {
+          getClientCapabilities() {
+            return capabilities.apply(this, arguments).then((found) => ({ ...found, conditionalGet: false }));
+          },
+        }.getClientCapabilities,
+      });
+    }
+  }
+  const container = window.CredentialsContainer && CredentialsContainer.prototype;
+  if (!container || typeof container.get !== "function") return;
+  const original = container.get;
+  Object.defineProperty(container, "get", {
+    configurable: true, writable: true,
+    value: {
+      get(options) {
+        if (options && typeof options === "object" && "publicKey" in options && options.mediation === "conditional") {
+          return Promise.reject(new DOMException("Passkey autofill isn't available in this browser.", "NotSupportedError"));
+        }
+        return original.apply(this, arguments);
+      },
+    }.get,
+  });
+})();"#;
+
+pub fn passkey_script(entitled: bool) -> &'static str {
+    if entitled {
+        MODAL_PASSKEYS_ONLY
+    } else {
+        HIDE_PASSKEYS
+    }
+}
+
 pub fn swallows_paused_video_click(class_name: &str) -> bool {
     class_name == "VKCImageSubjectHighlightView"
 }
@@ -1703,14 +1746,12 @@ mod mac {
             let passkeys =
                 WKUserScript::initWithSource_injectionTime_forMainFrameOnly_inContentWorld(
                     WKUserScript::alloc(mtm),
-                    &NSString::from_str(HIDE_PASSKEYS),
+                    &NSString::from_str(passkey_script(crate::webkit::passkeys::entitled())),
                     WKUserScriptInjectionTime::AtDocumentStart,
                     false,
                     &WKContentWorld::pageWorld(mtm),
                 );
-            if !crate::webkit::passkeys::entitled() {
-                controller.addUserScript(&passkeys);
-            }
+            controller.addUserScript(&passkeys);
             controller.addScriptMessageHandler_contentWorld_name(
                 ProtocolObject::from_ref(&*bridge(mtm)),
                 &world,
@@ -3800,6 +3841,71 @@ mod tests {
             assert_eq!(note(bad), Some(PageNote::Theme(None)));
         }
         assert!(count_script("a\"b").contains("\"a\\\"b\""));
+    }
+
+    const PASSKEY_SCRIPT_HARNESS: &str = r#"
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+const source = readFileSync(process.argv[1], "utf8");
+const reached = [];
+class CredentialsContainer {
+  get(options) { reached.push(["get", options?.mediation ?? "modal"]); return Promise.resolve("system"); }
+  create() { reached.push(["create"]); return Promise.resolve("system"); }
+}
+class PublicKeyCredential {
+  static isConditionalMediationAvailable() { return Promise.resolve(true); }
+  static getClientCapabilities() { return Promise.resolve({ conditionalGet: true, passkeyPlatformAuthenticator: true }); }
+}
+const window = { CredentialsContainer, PublicKeyCredential, DOMException, Promise };
+window.window = window;
+runInNewContext(source, window);
+const credentials = new CredentialsContainer();
+const settled = (promise) => promise.then((value) => value, (error) => error.name);
+const out = {
+  offered: typeof window.PublicKeyCredential === "function",
+  autofill_available: await window.PublicKeyCredential.isConditionalMediationAvailable(),
+  capabilities: await window.PublicKeyCredential.getClientCapabilities(),
+  autofill_get: await settled(credentials.get({ mediation: "conditional", publicKey: {} })),
+  modal_get: await settled(credentials.get({ publicKey: {} })),
+  password_autofill_get: await settled(credentials.get({ mediation: "conditional", password: true })),
+  create: await settled(credentials.create({ publicKey: {} })),
+  reached,
+};
+process.stdout.write(JSON.stringify(out));
+"#;
+
+    #[test]
+    fn an_entitled_page_keeps_passkey_sheets_and_never_holds_an_autofill_passkey_request_open() {
+        assert_eq!(passkey_script(false), HIDE_PASSKEYS);
+        let dir = std::env::temp_dir().join(format!("ardia-passkey-page-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let script = dir.join("passkeys.js");
+        std::fs::write(&script, passkey_script(true)).expect("script");
+        let output = std::process::Command::new("node")
+            .args(["--input-type=module", "-e", PASSKEY_SCRIPT_HARNESS])
+            .arg(&script)
+            .output()
+            .expect("node runs the passkey script");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let out: serde_json::Value = serde_json::from_slice(&output.stdout).expect("json");
+        assert_eq!(
+            out,
+            serde_json::json!({
+                "offered": true,
+                "autofill_available": false,
+                "capabilities": {"conditionalGet": false, "passkeyPlatformAuthenticator": true},
+                "autofill_get": "NotSupportedError",
+                "modal_get": "system",
+                "password_autofill_get": "system",
+                "create": "system",
+                "reached": [["get", "modal"], ["get", "conditional"], ["create"]],
+            })
+        );
     }
 
     #[test]
