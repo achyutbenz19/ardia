@@ -705,7 +705,7 @@ export async function waitForPaint(display, sample, deadline) {
     } catch (error) {
       lastError = error;
     }
-    if (Date.now() >= deadline) return { painted: false, sample: last, error: lastError };
+    if (Date.now() >= deadline) return { painted: false, sample: last, error: last ? null : lastError };
     await waitTick(500);
   }
 }

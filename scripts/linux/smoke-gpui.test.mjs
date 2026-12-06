@@ -209,6 +209,14 @@ test("the paint check keeps sampling until the page shows, and a screen it can't
   for (const allowUnpainted of [false, true]) {
     assert.throws(() => paintVerdict(broken, allowUnpainted), /could not read the X screen to check the page painted: XGetImage failed on :9/);
   }
+  let flaky = 0;
+  const readOnce = await waitForPaint({ DISPLAY: ":9" }, () => {
+    flaky += 1;
+    if (flaky > 1) throw new Error("XGetImage failed on :9");
+    return { width: 10, height: 10, matched: 0 };
+  }, Date.now() + 700);
+  assert.equal(readOnce.error, null);
+  assert.match(paintVerdict(readOnce, true), /^WARN  the loaded page never reached the screen: 0 px/);
 });
 
 test("the X display is read from the processes xvfb-run started, not the one the smoke inherited", () => {
