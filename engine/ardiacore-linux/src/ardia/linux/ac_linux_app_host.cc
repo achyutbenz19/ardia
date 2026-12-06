@@ -158,6 +158,7 @@ using linux_app::FocusedX11Window;
 using linux_app::FocusX11PageWindow;
 using linux_app::FormatDecimalUint64;
 using linux_app::FrameRect;
+using linux_app::HandX11FocusToTopLevel;
 using linux_app::HideX11PageWindow;
 using linux_app::IsRunningOnX11;
 using linux_app::LinuxDisplayInfo;
@@ -1727,6 +1728,7 @@ class LinuxAppHost : public BrowserCollectionObserver,
     hosted.shown.clear();
     if (ui::BaseWindow* window = browser->GetWindow();
         window && window->IsVisible()) {
+      HandX11FocusToTopLevel(X11WindowOf(browser));
       window->Hide();
     }
     const uint32_t xid = X11WindowOf(browser);
