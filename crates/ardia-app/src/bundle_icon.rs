@@ -169,11 +169,75 @@ pub fn has_regular_custom_icon(bundle: &Path) -> bool {
     std::fs::symlink_metadata(custom_icon_path(bundle)).is_ok_and(|meta| meta.file_type().is_file())
 }
 
+pub const FINDER_INFO: &str = "com.apple.FinderInfo";
+const HAS_CUSTOM_ICON_BYTE: usize = 8;
+const HAS_CUSTOM_ICON_BIT: u8 = 0x04;
+
+pub fn finder_info_has_custom_icon(finder_info: &[u8]) -> bool {
+    finder_info
+        .get(HAS_CUSTOM_ICON_BYTE)
+        .is_some_and(|flags| flags & HAS_CUSTOM_ICON_BIT != 0)
+}
+
+#[cfg(target_os = "macos")]
+pub fn has_custom_icon_flag(bundle: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let (Ok(path), Ok(name)) = (
+        std::ffi::CString::new(bundle.as_os_str().as_bytes()),
+        std::ffi::CString::new(FINDER_INFO),
+    ) else {
+        return false;
+    };
+    let mut info = [0u8; 32];
+    let read = unsafe {
+        libc::getxattr(
+            path.as_ptr(),
+            name.as_ptr(),
+            info.as_mut_ptr().cast(),
+            info.len(),
+            0,
+            libc::XATTR_NOFOLLOW,
+        )
+    };
+    read > 0 && finder_info_has_custom_icon(&info[..read as usize])
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn has_custom_icon_flag(_bundle: &Path) -> bool {
+    false
+}
+
+#[cfg(all(test, target_os = "macos"))]
+pub fn set_custom_icon_flag(bundle: &Path) {
+    use std::os::unix::ffi::OsStrExt;
+    let path = std::ffi::CString::new(bundle.as_os_str().as_bytes()).unwrap();
+    let name = std::ffi::CString::new(FINDER_INFO).unwrap();
+    let mut info = [0u8; 32];
+    info[HAS_CUSTOM_ICON_BYTE] = HAS_CUSTOM_ICON_BIT;
+    let set = unsafe {
+        libc::setxattr(
+            path.as_ptr(),
+            name.as_ptr(),
+            info.as_ptr().cast(),
+            info.len(),
+            0,
+            0,
+        )
+    };
+    assert_eq!(set, 0);
+}
+
 pub fn probe_icon(bundle: &Path, decodes: impl Fn(&[u8]) -> bool) -> IconProbe {
     let file = custom_icon_path(bundle);
     let meta = match std::fs::symlink_metadata(&file) {
         Ok(meta) => meta,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return IconProbe::None,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return if has_custom_icon_flag(bundle) {
+                IconProbe::Damaged
+            } else {
+                IconProbe::None
+            };
+        }
         Err(_) => return IconProbe::Foreign,
     };
     if !meta.file_type().is_file() {
@@ -235,6 +299,38 @@ pub fn remembered(
     kept
 }
 
+pub const UNREADABLE_ICON: &str = "unreadable";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pick {
+    pub id: String,
+    pub replaces: Option<String>,
+}
+
+pub fn pick_key(bundle: &Path) -> String {
+    format!("ACAppIconChosen:{}", bundle.display())
+}
+
+pub fn foreign_seen(probe: &IconProbe, disk: &Disk) -> Option<String> {
+    match (disk, probe) {
+        (Disk::Foreign, IconProbe::Valid(fingerprint)) => Some(fingerprint.clone()),
+        (Disk::Foreign, _) => Some(UNREADABLE_ICON.to_owned()),
+        _ => None,
+    }
+}
+
+pub fn pick_allows(pick: &Pick, shown: &str, seen: Option<&str>) -> bool {
+    pick.id == shown && seen == pick.replaces.as_deref()
+}
+
+pub fn pick_outlived(pick: &Pick, seen: Option<&str>) -> bool {
+    seen.is_some() && seen != pick.replaces.as_deref()
+}
+
+pub fn pick_after(pick: Option<Pick>, shown: &str, seen: Option<&str>, ok: bool) -> Option<Pick> {
+    pick.filter(|pick| !pick_outlived(pick, seen) && !(pick.id == shown && ok))
+}
+
 pub trait IconDisk: Send + Sync {
     fn written(&self) -> Vec<(String, String)>;
     fn remember(&self, written: Vec<(String, String)>);
@@ -248,12 +344,16 @@ pub trait IconDisk: Send + Sync {
         false
     }
     fn set_refresh_pending(&self, _pending: bool) {}
+    fn pick(&self) -> Option<Pick> {
+        None
+    }
+    fn set_pick(&self, _pick: Option<&Pick>) {}
 }
 
 #[derive(Default)]
 struct Queue {
     latest: u64,
-    pending_chosen: bool,
+    picked: Option<String>,
 }
 
 pub struct BundleIconWriter {
@@ -261,6 +361,7 @@ pub struct BundleIconWriter {
     queue: Mutex<Queue>,
     work: Mutex<()>,
     refresh: Mutex<Refresh>,
+    pick: Mutex<Option<Pick>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -271,12 +372,18 @@ pub struct Synced {
 
 impl BundleIconWriter {
     pub fn new(disk: Arc<dyn IconDisk>) -> Arc<Self> {
+        let pick = disk.pick();
         Arc::new(BundleIconWriter {
             disk,
             queue: Mutex::new(Queue::default()),
             work: Mutex::new(()),
             refresh: Mutex::new(Refresh::Unknown),
+            pick: Mutex::new(pick),
         })
+    }
+
+    pub fn waiting_pick(&self) -> Option<Pick> {
+        self.pick.lock().unwrap_or_else(|p| p.into_inner()).clone()
     }
 
     fn disk_now(&self) -> Disk {
@@ -288,25 +395,41 @@ impl BundleIconWriter {
         state(shown, &self.disk_now())
     }
 
-    fn ticket(&self, chosen: bool) -> u64 {
+    fn ticket(&self, picked: Option<&str>) -> u64 {
         let mut queue = self.queue.lock().unwrap_or_else(|p| p.into_inner());
         queue.latest += 1;
-        queue.pending_chosen |= chosen;
+        if let Some(picked) = picked {
+            queue.picked = Some(picked.to_owned());
+        }
         queue.latest
     }
 
-    fn claim(&self, ticket: u64) -> Option<bool> {
+    fn claim(&self, ticket: u64) -> Option<Option<String>> {
         let mut queue = self.queue.lock().unwrap_or_else(|p| p.into_inner());
         if ticket != queue.latest {
             return None;
         }
-        Some(std::mem::take(&mut queue.pending_chosen))
+        Some(queue.picked.take())
     }
 
     pub fn sync_now(&self, ticket: u64, shown: &str) -> Option<Synced> {
         let _turn = self.work.lock().unwrap_or_else(|p| p.into_inner());
-        let chosen = self.claim(ticket)?;
-        let disk = self.disk_now();
+        let picked = self.claim(ticket)?;
+        let probe = self.disk.probe();
+        let disk = disk_of_probe(&probe, &self.disk.written());
+        let seen = foreign_seen(&probe, &disk);
+        let mut waiting = self.pick.lock().unwrap_or_else(|p| p.into_inner());
+        let before = waiting.clone();
+        let pick = match picked {
+            Some(id) => Some(Pick {
+                id,
+                replaces: seen.clone(),
+            }),
+            None => before.clone(),
+        };
+        let chosen = pick
+            .as_ref()
+            .is_some_and(|pick| pick_allows(pick, shown, seen.as_deref()));
         let step = step(shown, &disk, chosen);
         let can_write = step == Step::Keep || self.disk.writable();
         let ok = match step {
@@ -321,6 +444,11 @@ impl BundleIconWriter {
             }
             Step::Clear => can_write && self.disk.set_icon(None),
         };
+        *waiting = pick_after(pick, shown, seen.as_deref(), ok);
+        if *waiting != before {
+            self.disk.set_pick(waiting.as_ref());
+        }
+        drop(waiting);
         let writable = if step == Step::Keep {
             self.disk.writable()
         } else {
@@ -351,8 +479,8 @@ impl BundleIconWriter {
         Some(Synced { step, ok })
     }
 
-    pub fn sync(self: &Arc<Self>, shown: &str, chosen: bool) {
-        let ticket = self.ticket(chosen);
+    pub fn sync(self: &Arc<Self>, shown: &str, picked: Option<&str>) {
+        let ticket = self.ticket(picked);
         let me = Arc::clone(self);
         let shown = shown.to_owned();
         let carried = crate::counted::carried();
@@ -450,6 +578,8 @@ mod tests {
         refusals: std::sync::atomic::AtomicUsize,
         pending: Mutex<bool>,
         damaged: std::sync::atomic::AtomicBool,
+        fails_writes: std::sync::atomic::AtomicBool,
+        pick: Mutex<Option<Pick>>,
     }
 
     impl IconDisk for FakeDisk {
@@ -472,6 +602,9 @@ mod tests {
             self.writable
         }
         fn set_icon(&self, id: Option<&str>) -> bool {
+            if self.fails_writes.load(Ordering::SeqCst) {
+                return false;
+            }
             self.damaged.store(false, Ordering::SeqCst);
             *self.icon.lock().unwrap() = id.map(str::to_owned);
             true
@@ -494,6 +627,12 @@ mod tests {
         fn set_refresh_pending(&self, pending: bool) {
             *self.pending.lock().unwrap() = pending;
         }
+        fn pick(&self) -> Option<Pick> {
+            self.pick.lock().unwrap().clone()
+        }
+        fn set_pick(&self, pick: Option<&Pick>) {
+            *self.pick.lock().unwrap() = pick.cloned();
+        }
     }
 
     fn fake(icon: Option<&str>, writable: bool) -> Arc<FakeDisk> {
@@ -508,11 +647,13 @@ mod tests {
             refusals: std::sync::atomic::AtomicUsize::new(0),
             pending: Mutex::new(false),
             damaged: std::sync::atomic::AtomicBool::new(false),
+            fails_writes: std::sync::atomic::AtomicBool::new(false),
+            pick: Mutex::new(None),
         })
     }
 
     fn sync(writer: &BundleIconWriter, shown: &str, chosen: bool) -> Option<Step> {
-        let t = writer.ticket(chosen);
+        let t = writer.ticket(chosen.then_some(shown));
         writer.sync_now(t, shown).map(|s| s.step)
     }
 
@@ -588,19 +729,19 @@ mod tests {
     fn a_written_or_cleared_icon_is_registered_again_so_notifications_draw_it() {
         let disk = fake(None, true);
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("flat"));
         assert_eq!(
             writer.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Write)
         );
         assert_eq!(reregistered(&disk), 1);
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("noir"));
         assert_eq!(
             writer.sync_now(t, "noir").map(|s| s.step),
             Some(Step::Write)
         );
         assert_eq!(reregistered(&disk), 2);
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("default"));
         assert_eq!(
             writer.sync_now(t, "default").map(|s| s.step),
             Some(Step::Clear)
@@ -612,7 +753,7 @@ mod tests {
     fn a_launch_that_finds_the_pick_on_disk_registers_it_once() {
         let disk = fake(None, true);
         let picked = BundleIconWriter::new(disk.clone());
-        let t = picked.ticket(true);
+        let t = picked.ticket(Some("flat"));
         assert_eq!(
             picked.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Write)
@@ -620,13 +761,13 @@ mod tests {
         disk.reregistered.store(0, Ordering::SeqCst);
 
         let relaunched = BundleIconWriter::new(disk.clone());
-        let t = relaunched.ticket(false);
+        let t = relaunched.ticket(None);
         assert_eq!(
             relaunched.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Keep)
         );
         assert_eq!(reregistered(&disk), 1);
-        let t = relaunched.ticket(false);
+        let t = relaunched.ticket(None);
         assert_eq!(
             relaunched.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Keep)
@@ -638,13 +779,13 @@ mod tests {
     fn nothing_is_registered_when_the_icon_on_disk_is_not_ours_or_unchanged() {
         let users = fake(Some("mine"), true);
         let writer = BundleIconWriter::new(users.clone());
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(writer.sync_now(t, "flat").map(|s| s.step), Some(Step::Keep));
         assert_eq!(reregistered(&users), 0);
 
         let plain = fake(None, true);
         let writer = BundleIconWriter::new(plain.clone());
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(
             writer.sync_now(t, "default").map(|s| s.step),
             Some(Step::Keep)
@@ -653,7 +794,7 @@ mod tests {
 
         let read_only = fake(None, false);
         let writer = BundleIconWriter::new(read_only.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("flat"));
         assert_eq!(
             writer.sync_now(t, "flat"),
             Some(Synced {
@@ -772,7 +913,7 @@ mod tests {
     fn a_refused_refresh_of_a_second_pick_is_retried_after_the_first_succeeded() {
         let disk = fake(None, true);
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("flat"));
         assert_eq!(
             writer.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Write)
@@ -780,7 +921,7 @@ mod tests {
         assert_eq!(reregistered(&disk), 1);
 
         disk.refuses_registration.store(true, Ordering::SeqCst);
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("noir"));
         assert_eq!(
             writer.sync_now(t, "noir").map(|s| s.step),
             Some(Step::Write)
@@ -788,11 +929,11 @@ mod tests {
         assert_eq!(reregistered(&disk), 2);
 
         disk.refuses_registration.store(false, Ordering::SeqCst);
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(writer.sync_now(t, "noir").map(|s| s.step), Some(Step::Keep));
         assert_eq!(reregistered(&disk), 3);
 
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(writer.sync_now(t, "noir").map(|s| s.step), Some(Step::Keep));
         assert_eq!(reregistered(&disk), 3);
     }
@@ -801,7 +942,7 @@ mod tests {
     fn a_refused_refresh_after_clearing_to_default_is_retried() {
         let disk = fake(None, true);
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("flat"));
         assert_eq!(
             writer.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Write)
@@ -809,7 +950,7 @@ mod tests {
         assert_eq!(reregistered(&disk), 1);
 
         disk.refuses_registration.store(true, Ordering::SeqCst);
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("default"));
         assert_eq!(
             writer.sync_now(t, "default").map(|s| s.step),
             Some(Step::Clear)
@@ -818,14 +959,14 @@ mod tests {
         assert_eq!(reregistered(&disk), 2);
 
         disk.refuses_registration.store(false, Ordering::SeqCst);
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(
             writer.sync_now(t, "default").map(|s| s.step),
             Some(Step::Keep)
         );
         assert_eq!(reregistered(&disk), 3);
 
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(
             writer.sync_now(t, "default").map(|s| s.step),
             Some(Step::Keep)
@@ -838,7 +979,7 @@ mod tests {
         let disk = fake(None, true);
         let writer = BundleIconWriter::new(disk.clone());
         for _ in 0..3 {
-            let t = writer.ticket(false);
+            let t = writer.ticket(None);
             assert_eq!(
                 writer.sync_now(t, "default").map(|s| s.step),
                 Some(Step::Keep)
@@ -852,7 +993,7 @@ mod tests {
         let disk = fake(Some("flat"), false);
         *disk.written.lock().unwrap() = vec![("fp-flat".to_owned(), "flat".to_owned())];
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(writer.state_now("flat"), "picked");
         assert_eq!(writer.sync_now(t, "flat").map(|s| s.step), Some(Step::Keep));
         assert_eq!(reregistered(&disk), 0);
@@ -863,7 +1004,7 @@ mod tests {
         let disk = fake(None, true);
         disk.refuses_registration.store(true, Ordering::SeqCst);
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("flat"));
         assert_eq!(
             writer.sync_now(t, "flat").map(|s| s.step),
             Some(Step::Write)
@@ -871,11 +1012,11 @@ mod tests {
         assert_eq!(reregistered(&disk), 1);
 
         disk.refuses_registration.store(false, Ordering::SeqCst);
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("flat"));
         assert_eq!(writer.sync_now(t, "flat").map(|s| s.step), Some(Step::Keep));
         assert_eq!(reregistered(&disk), 2);
 
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(writer.sync_now(t, "flat").map(|s| s.step), Some(Step::Keep));
         assert_eq!(reregistered(&disk), 2);
     }
@@ -920,7 +1061,7 @@ mod tests {
     fn a_pick_writes_owns_and_clears_only_its_own_icon() {
         let disk = fake(None, true);
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("plum"));
         assert_eq!(
             writer.sync_now(t, "plum"),
             Some(Synced {
@@ -929,7 +1070,7 @@ mod tests {
             })
         );
         assert_eq!(writer.state_now("plum"), "picked");
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(
             writer.sync_now(t, "default").map(|s| s.step),
             Some(Step::Clear)
@@ -942,11 +1083,11 @@ mod tests {
     fn a_users_finder_icon_is_replaced_only_by_a_pick() {
         let disk = fake(Some("mine"), true);
         let writer = BundleIconWriter::new(disk);
-        let t = writer.ticket(false);
+        let t = writer.ticket(None);
         assert_eq!(writer.sync_now(t, "plum").map(|s| s.step), Some(Step::Keep));
         assert_eq!(writer.state_now("plum"), "other");
-        let picked = writer.ticket(true);
-        let launch = writer.ticket(false);
+        let picked = writer.ticket(Some("plum"));
+        let launch = writer.ticket(None);
         assert_eq!(writer.sync_now(picked, "plum"), None, "a later sync wins");
         assert_eq!(
             writer.sync_now(launch, "plum").map(|s| s.step),
@@ -959,7 +1100,7 @@ mod tests {
     fn a_read_only_install_is_left_alone() {
         let disk = fake(None, false);
         let writer = BundleIconWriter::new(disk.clone());
-        let t = writer.ticket(true);
+        let t = writer.ticket(Some("plum"));
         assert_eq!(
             writer.sync_now(t, "plum"),
             Some(Synced {
@@ -983,7 +1124,7 @@ mod tests {
             let disk = fake(None, true);
             disk.damaged.store(true, Ordering::SeqCst);
             let writer = BundleIconWriter::new(disk.clone());
-            let t = writer.ticket(chosen);
+            let t = writer.ticket(chosen.then_some(shown));
             assert_eq!(
                 writer.sync_now(t, shown),
                 Some(Synced {
@@ -996,6 +1137,211 @@ mod tests {
             assert_eq!(reregistered(&disk), 1);
             assert_eq!(writer.state_now(shown), settled);
         }
+    }
+
+    fn picked_under_tinted(disk: &Arc<FakeDisk>) -> Arc<BundleIconWriter> {
+        let writer = BundleIconWriter::new(disk.clone());
+        let t = writer.ticket(Some("plum"));
+        assert_eq!(
+            writer.sync_now(t, "default").map(|s| s.step),
+            Some(Step::Keep)
+        );
+        writer
+    }
+
+    #[test]
+    fn a_pick_made_under_tinted_replaces_the_users_icon_once_the_style_returns() {
+        let disk = fake(Some("mine"), true);
+        let writer = picked_under_tinted(&disk);
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("mine"));
+        assert_eq!(
+            writer.waiting_pick().map(|pick| pick.id),
+            Some("plum".into())
+        );
+        assert_eq!(sync(&writer, "plum", false), Some(Step::Write));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("plum"));
+        assert_eq!(writer.waiting_pick(), None);
+        assert_eq!(*disk.pick.lock().unwrap(), None);
+    }
+
+    #[test]
+    fn a_pick_waiting_under_tinted_survives_a_relaunch() {
+        let disk = fake(Some("mine"), true);
+        drop(picked_under_tinted(&disk));
+        assert_eq!(
+            *disk.pick.lock().unwrap(),
+            Some(Pick {
+                id: "plum".into(),
+                replaces: Some("fp-mine".into())
+            })
+        );
+        let relaunched = BundleIconWriter::new(disk.clone());
+        assert_eq!(sync(&relaunched, "plum", false), Some(Step::Write));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("plum"));
+        assert_eq!(*disk.pick.lock().unwrap(), None);
+    }
+
+    #[test]
+    fn a_pick_that_couldnt_be_written_still_replaces_the_users_icon_once_it_can_be() {
+        let disk = fake(Some("mine"), true);
+        disk.fails_writes.store(true, Ordering::SeqCst);
+        let writer = BundleIconWriter::new(disk.clone());
+        let t = writer.ticket(Some("plum"));
+        assert_eq!(
+            writer.sync_now(t, "plum"),
+            Some(Synced {
+                step: Step::Write,
+                ok: false
+            })
+        );
+        assert!(disk.pick.lock().unwrap().is_some());
+
+        disk.fails_writes.store(false, Ordering::SeqCst);
+        let relaunched = BundleIconWriter::new(disk.clone());
+        assert_eq!(sync(&relaunched, "plum", false), Some(Step::Write));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("plum"));
+        assert_eq!(*disk.pick.lock().unwrap(), None);
+    }
+
+    #[test]
+    fn a_finder_icon_set_while_a_pick_waits_stays_the_users() {
+        let disk = fake(Some("mine"), true);
+        let writer = picked_under_tinted(&disk);
+        *disk.icon.lock().unwrap() = Some("newer".into());
+        assert_eq!(sync(&writer, "plum", false), Some(Step::Keep));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("newer"));
+        assert_eq!(writer.waiting_pick(), None);
+
+        *disk.icon.lock().unwrap() = Some("mine".into());
+        assert_eq!(sync(&writer, "plum", false), Some(Step::Keep));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("mine"));
+    }
+
+    #[test]
+    fn a_finder_icon_set_on_a_plain_bundle_while_a_pick_waits_stays_the_users() {
+        let disk = fake(None, true);
+        let writer = picked_under_tinted(&disk);
+        assert_eq!(
+            writer.waiting_pick(),
+            Some(Pick {
+                id: "plum".into(),
+                replaces: None
+            })
+        );
+        *disk.icon.lock().unwrap() = Some("mine".into());
+        assert_eq!(sync(&writer, "plum", false), Some(Step::Keep));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("mine"));
+        assert_eq!(writer.waiting_pick(), None);
+    }
+
+    #[test]
+    fn a_newer_pick_takes_over_the_waiting_one() {
+        let disk = fake(Some("mine"), true);
+        let writer = picked_under_tinted(&disk);
+        let t = writer.ticket(Some("ocean"));
+        assert_eq!(
+            writer.sync_now(t, "default").map(|s| s.step),
+            Some(Step::Keep)
+        );
+        assert_eq!(
+            writer.waiting_pick().map(|pick| pick.id),
+            Some("ocean".into())
+        );
+        assert_eq!(sync(&writer, "plum", false), Some(Step::Keep));
+        assert_eq!(sync(&writer, "ocean", false), Some(Step::Write));
+        assert_eq!(disk.icon.lock().unwrap().as_deref(), Some("ocean"));
+    }
+
+    #[test]
+    fn picks_follow_the_icon_they_were_made_over() {
+        let plum = |replaces: Option<&str>| Pick {
+            id: "plum".into(),
+            replaces: replaces.map(str::to_owned),
+        };
+        assert!(pick_allows(&plum(Some("a")), "plum", Some("a")));
+        assert!(!pick_allows(&plum(Some("a")), "plum", Some("b")));
+        assert!(!pick_allows(&plum(Some("a")), "default", Some("a")));
+        assert!(!pick_allows(&plum(None), "plum", Some("a")));
+        assert!(pick_outlived(&plum(None), Some("a")));
+        assert!(pick_outlived(&plum(Some("a")), Some("b")));
+        assert!(!pick_outlived(&plum(Some("a")), Some("a")));
+        assert!(!pick_outlived(&plum(Some("a")), None));
+        assert_eq!(pick_after(Some(plum(None)), "plum", None, true), None);
+        assert_eq!(
+            pick_after(Some(plum(None)), "plum", None, false),
+            Some(plum(None))
+        );
+        assert_eq!(
+            pick_after(Some(plum(None)), "default", None, true),
+            Some(plum(None))
+        );
+        assert_eq!(
+            foreign_seen(&IconProbe::Valid("fp".into()), &Disk::Foreign),
+            Some("fp".into())
+        );
+        assert_eq!(
+            foreign_seen(&IconProbe::Foreign, &Disk::Foreign),
+            Some(UNREADABLE_ICON.into())
+        );
+        assert_eq!(
+            foreign_seen(&IconProbe::Valid("fp".into()), &Disk::Ours("plum".into())),
+            None
+        );
+        assert_ne!(
+            pick_key(Path::new("/Applications/Ardia.app")),
+            pick_key(Path::new("/Applications/Ardia copy.app"))
+        );
+    }
+
+    #[test]
+    fn the_custom_icon_bit_is_read_from_finder_info() {
+        let mut info = [0u8; 32];
+        assert!(!finder_info_has_custom_icon(&info));
+        info[8] = 0x04;
+        assert!(finder_info_has_custom_icon(&info));
+        info[8] = 0x40;
+        assert!(!finder_info_has_custom_icon(&info));
+        assert!(!finder_info_has_custom_icon(&info[..8]));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_custom_icon_flag_without_its_icon_file_is_damaged() {
+        let dir = tempfile::tempdir().unwrap();
+        let bundle = dir.path().join("Flagged.app");
+        std::fs::create_dir_all(&bundle).unwrap();
+        let decodes = |_: &[u8]| true;
+        assert_eq!(probe_icon(&bundle, decodes), IconProbe::None);
+        assert!(!has_custom_icon_flag(&bundle));
+        set_custom_icon_flag(&bundle);
+        assert!(has_custom_icon_flag(&bundle));
+        assert_eq!(probe_icon(&bundle, decodes), IconProbe::Damaged);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_icon_fork_that_cant_be_read_is_someone_elses() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let bundle = dir.path().join("Locked.app");
+        std::fs::create_dir_all(&bundle).unwrap();
+        let icon = custom_icon_path(&bundle);
+        std::fs::write(&icon, []).unwrap();
+        let mut fork = icon.clone().into_os_string();
+        fork.push("/..namedfork/rsrc");
+        std::fs::write(fork, b"....icnsGOOD....").unwrap();
+        std::fs::set_permissions(&icon, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let probed = probe_icon(&bundle, |_| true);
+        std::fs::set_permissions(&icon, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(probed, IconProbe::Foreign);
+        assert_eq!(
+            step("plum", &disk_of_probe(&probed, &[]), false),
+            Step::Keep
+        );
+        assert_eq!(
+            step("default", &disk_of_probe(&probed, &[]), false),
+            Step::Keep
+        );
     }
 
     #[cfg(target_os = "macos")]
