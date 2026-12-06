@@ -1719,10 +1719,6 @@ class LinuxAppHost : public BrowserCollectionObserver,
       }
     }
     hosted.shown.clear();
-    if (ui::BaseWindow* window = browser->GetWindow();
-        window && window->IsVisible()) {
-      window->Hide();
-    }
     const uint32_t xid = X11WindowOf(browser);
     if (xid != 0 && (!hosted.app_owned_placement || reparent_to_root)) {
       HideX11PageWindow(xid, reparent_to_root);
@@ -1925,10 +1921,6 @@ class LinuxAppHost : public BrowserCollectionObserver,
     hosted.parent = parent;
     if (placed_rect) {
       hosted.place = *placed_rect;
-    }
-    if (ui::BaseWindow* window = browser->GetWindow();
-        window && !window->IsVisible()) {
-      window->ShowInactive();
     }
     hosted.shown = key;
     performance_manager::PageLiveStateDecorator::SetIsActiveTab(contents, true);
