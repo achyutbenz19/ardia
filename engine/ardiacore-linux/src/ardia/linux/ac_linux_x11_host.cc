@@ -337,41 +337,6 @@ void FocusX11PageWindow(uint32_t page_xid) {
 #endif
 }
 
-void HandX11FocusToTopLevel(uint32_t page_xid) {
-  if (page_xid == 0) {
-    return;
-  }
-#if BUILDFLAG(SUPPORTS_OZONE_X11)
-  x11::Connection* connection = ActiveX11Connection();
-  if (!connection) {
-    return;
-  }
-  const uint32_t focused = FocusedX11Window();
-  if (focused != page_xid && !X11WindowIsDescendantOf(focused, page_xid)) {
-    return;
-  }
-  constexpr int kMaxDepth = 64;
-  auto top_level = static_cast<x11::Window>(page_xid);
-  for (int depth = 0; depth < kMaxDepth; ++depth) {
-    auto tree = connection->QueryTree({top_level}).Sync();
-    if (!tree || tree->parent == x11::Window::None ||
-        tree->parent == tree->root) {
-      break;
-    }
-    top_level = tree->parent;
-  }
-  if (top_level == static_cast<x11::Window>(page_xid)) {
-    return;
-  }
-  connection->SetInputFocus({
-      .revert_to = x11::InputFocus::Parent,
-      .focus = top_level,
-      .time = x11::Time::CurrentTime,
-  });
-  connection->Flush();
-#endif
-}
-
 uint32_t FocusedX11Window() {
 #if BUILDFLAG(SUPPORTS_OZONE_X11)
   x11::Connection* connection = ActiveX11Connection();

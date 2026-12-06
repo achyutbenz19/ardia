@@ -354,17 +354,13 @@ Log("stop_fn_(now)", 'x', 1'000);
         placement_end = show.index('hosted.parent = parent;', placement)
         self.assertLess(placement_end, show.index('ShowInactive()'))
         self.assertLess(show.index('ShowInactive()'), show.index('NoteTabShownByHost(contents, true);'))
-        hide = host[host.index('void HidePage('):host.index('void CreateTab(')]
-        self.assertIn('window && window->IsVisible()) {\n      HandX11FocusToTopLevel(X11WindowOf(browser));\n      window->Hide();', hide)
-        self.assertLess(hide.index('window->Hide();'), hide.index('const uint32_t xid = X11WindowOf(browser);'))
+        self.assertLess(show.index('ShowInactive()'), show.index('contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);'))
 
-    def test_hiding_a_focused_page_leaves_focus_on_its_top_level_window_not_nowhere(self):
-        x11 = (LINUX / 'ac_linux_x11_host.cc').read_text()
-        hand = x11[x11.index('void HandX11FocusToTopLevel('):x11.index('uint32_t FocusedX11Window() {')]
-        self.assertIn('if (focused != page_xid && !X11WindowIsDescendantOf(focused, page_xid)) {\n    return;', hand)
-        self.assertIn('tree->parent == tree->root', hand)
-        self.assertIn('.revert_to = x11::InputFocus::Parent,\n      .focus = top_level,', hand)
-        self.assertNotIn('BackgroundInstance', hand)
+    def test_a_hidden_page_stops_rendering_but_its_window_stays_mapped_for_gpui(self):
+        host = (LINUX / 'ac_linux_app_host.cc').read_text()
+        hide = host[host.index('void HidePage('):host.index('void CreateTab(')]
+        self.assertIn('NoteTabShownByHost(shown, false);\n      shown->UpdateWebContentsVisibility(content::Visibility::HIDDEN);', hide)
+        self.assertNotIn('->Hide()', hide)
 
     def test_app_host_wires_v2_api_never_dlcloses_and_hooks_lifecycle(self):
         host = (LINUX / 'ac_linux_app_host.cc').read_text()

@@ -112,6 +112,7 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/ssl_status.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -158,7 +159,6 @@ using linux_app::FocusedX11Window;
 using linux_app::FocusX11PageWindow;
 using linux_app::FormatDecimalUint64;
 using linux_app::FrameRect;
-using linux_app::HandX11FocusToTopLevel;
 using linux_app::HideX11PageWindow;
 using linux_app::IsRunningOnX11;
 using linux_app::LinuxDisplayInfo;
@@ -1720,17 +1720,13 @@ class LinuxAppHost : public BrowserCollectionObserver,
     }
     if (content::WebContents* shown = FindTab(hosted.shown)) {
       NoteTabShownByHost(shown, false);
+      shown->UpdateWebContentsVisibility(content::Visibility::HIDDEN);
       performance_manager::PageLiveStateDecorator::SetIsActiveTab(shown, false);
       if (ExclusiveAccessManager* manager = ExclusiveAccessManager::From(browser)) {
         manager->OnTabDeactivated(shown);
       }
     }
     hosted.shown.clear();
-    if (ui::BaseWindow* window = browser->GetWindow();
-        window && window->IsVisible()) {
-      HandX11FocusToTopLevel(X11WindowOf(browser));
-      window->Hide();
-    }
     const uint32_t xid = X11WindowOf(browser);
     if (xid != 0 && (!hosted.app_owned_placement || reparent_to_root)) {
       HideX11PageWindow(xid, reparent_to_root);
@@ -1938,6 +1934,7 @@ class LinuxAppHost : public BrowserCollectionObserver,
         window && !window->IsVisible()) {
       window->ShowInactive();
     }
+    contents->UpdateWebContentsVisibility(content::Visibility::VISIBLE);
     hosted.shown = key;
     performance_manager::PageLiveStateDecorator::SetIsActiveTab(contents, true);
     NoteTabInShownSlot(contents);
