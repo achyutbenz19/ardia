@@ -659,6 +659,7 @@ function waitTick(ms) {
 }
 
 export function xDisplayOf(environs, inherited = {}) {
+  const candidates = [];
   for (const environ of environs) {
     const vars = new Map();
     for (const entry of environ.split("\0")) {
@@ -666,11 +667,11 @@ export function xDisplayOf(environs, inherited = {}) {
       if (at > 0) vars.set(entry.slice(0, at), entry.slice(at + 1));
     }
     const display = vars.get("DISPLAY");
-    const xauthority = vars.get("XAUTHORITY") ?? "";
-    if (!display || (display === inherited.DISPLAY && xauthority === (inherited.XAUTHORITY ?? ""))) continue;
-    return { DISPLAY: display, XAUTHORITY: xauthority };
+    if (display) candidates.push({ DISPLAY: display, XAUTHORITY: vars.get("XAUTHORITY") ?? "" });
   }
-  return null;
+  const movedDisplay = candidates.find((found) => found.DISPLAY !== inherited.DISPLAY);
+  const movedAuthorityOnly = candidates.find((found) => found.XAUTHORITY !== (inherited.XAUTHORITY ?? ""));
+  return movedDisplay ?? movedAuthorityOnly ?? null;
 }
 
 function markedEnvirons(marker) {

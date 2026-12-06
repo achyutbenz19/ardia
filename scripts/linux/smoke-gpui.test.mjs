@@ -219,6 +219,10 @@ test("the X display is read from the processes xvfb-run started, not the one the
   assert.equal(xDisplayOf([xvfbRun], { DISPLAY: ":0" }), null);
   const staleInherited = { DISPLAY: ":99" };
   assert.deepEqual(xDisplayOf(["DISPLAY=:99\0ARDIA_SMOKE_RUN_ID=x\0", chrome], staleInherited), { DISPLAY: ":99", XAUTHORITY: "/tmp/xvfb-run.abc/Xauthority" });
+  const xvfbServer = "DISPLAY=:0\0XAUTHORITY=/tmp/xvfb-run.abc/Xauthority\0ARDIA_SMOKE_RUN_ID=x\0";
+  for (const environs of [[xvfbRun, xvfbServer, chrome], [chrome, xvfbServer, xvfbRun]]) {
+    assert.deepEqual(xDisplayOf(environs, { DISPLAY: ":0" }), { DISPLAY: ":99", XAUTHORITY: "/tmp/xvfb-run.abc/Xauthority" });
+  }
   assert.throws(() => sampleScreenWithX11(null), /no X display found for Ardia/);
 });
 
